@@ -28,7 +28,12 @@ public static class AsusContent
             rows.Add(new("gpu-fan", "Ekran kartı fanı", Speed(gpuFan)));
         if (mode is null && rows.Count == 0)
             return null;
-        return new IslandContent(ContentId, mode ?? "Isı ve fanlar", mode is null ? null : "Güç modu", Icon, PanelOnly: true, Rows: rows,
+        var facts = new List<IslandFact>();
+        if (mode is not null)
+            facts.Add(new(ClosedSlot.Mode, mode, Icon));
+        if (sensors?.CpuTemperature is { } heat)
+            facts.Add(new(ClosedSlot.Cpu, string.Create(CultureInfo.InvariantCulture, $"{heat}°"), new("\uE9CA")));
+        return new IslandContent(ContentId, mode ?? "Isı ve fanlar", mode is null ? null : "Güç modu", Icon, PanelOnly: true, Rows: rows, Facts: facts,
             Actions: canSwitch ? [new IslandAction(NextModeAction, "Sonraki mod")] : null);
     }
 

@@ -5,6 +5,9 @@ namespace DynamicBaba.Core.Content;
 /// eklentiler de bunu kullanır; bu yüzden yalnızca serileştirilebilir veri taşır.
 /// </summary>
 /// <param name="PanelOnly">Yalnızca açık panelde sayfa olarak durur, haplarda yer kaplamaz.</param>
+/// <param name="Layout">Sayfanın düzeni; verilmezse içerikte ne varsa ona göre seçilir.</param>
+/// <param name="Playing">Müzik şu an çalıyor.</param>
+/// <param name="Facts">Kapalı adanın bölümlerinde durabilecek kısa bilgiler.</param>
 public sealed record IslandContent(
     string Id,
     string Title,
@@ -15,7 +18,21 @@ public sealed record IslandContent(
     IslandTimeline? Timeline = null,
     IReadOnlyList<IslandSlider>? Sliders = null,
     bool PanelOnly = false,
-    IReadOnlyList<IslandRow>? Rows = null);
+    IReadOnlyList<IslandRow>? Rows = null,
+    IslandLayout Layout = IslandLayout.Auto,
+    bool Playing = false,
+    IReadOnlyList<IslandFact>? Facts = null);
+
+public enum IslandLayout
+{
+    Auto,
+    /// <summary>Büyük kapak, süre ve oynatma düğmeleri. Kapalı adada müzik bölümlerini kullanır.</summary>
+    Media,
+    /// <summary>Başlık dev yazılır.</summary>
+    Number,
+    /// <summary>Düğmeler büyük seçenek kutularıdır.</summary>
+    Choices,
+}
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>
 /// <param name="Selected">Seçenekler arasında etkin olan; ör. geçerli EQ ayarı.</param>

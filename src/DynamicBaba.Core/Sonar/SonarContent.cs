@@ -6,7 +6,7 @@ namespace DynamicBaba.Core.Sonar;
 /// <summary>Sonar durumunu panel sayfasına, kullanıcı hareketlerini Sonar isteklerine çevirir.</summary>
 public static class SonarContent
 {
-    public const string ContentId = "mixer";
+    public const string ContentId = "mixer", PresetsId = "eq";
     public const string StreamerNote = "Yayıncı modu desteklenmiyor";
 
     private const string ChatMixId = "chatMix", MutePrefix = "mute:", PresetPrefix = "eq:";
@@ -26,6 +26,15 @@ public static class SonarContent
         if (state.ChatMix is { } balance)
             sliders.Add(new IslandSlider(ChatMixId, "ChatMix", (balance + 1) / 2));
 
+        return new IslandContent(ContentId, "Sonar", Icon: icon, Sliders: sliders, PanelOnly: true);
+    }
+
+    /// <summary>EQ ayarları ayrı bir sayfadır; kanallarla birlikte sabit boya sığmaz.</summary>
+    /// <returns>Seçecek ayar yoksa <c>null</c>.</returns>
+    public static IslandContent? BuildPresets(SonarState state)
+    {
+        if (state.Mode != SonarMode.Classic)
+            return null;
         // Seçili ayar favori değilse de görünmeli; yoksa hiçbiri seçili değilmiş gibi durur.
         var presets = state.Presets.Take(ContentRules.MaxActions).ToList();
         if (state.SelectedPreset is { } selected && presets.TrueForAll(p => p.Id != selected.Id))
@@ -34,8 +43,8 @@ public static class SonarContent
                 presets.RemoveAt(presets.Count - 1);
             presets.Insert(0, selected);
         }
-        return new IslandContent(ContentId, "Sonar", Icon: icon, Sliders: sliders, PanelOnly: true,
-            Actions: presets.Select(p => new IslandAction(PresetPrefix + p.Id, ShortName(p.Name),
+        return presets.Count == 0 ? null : new IslandContent(PresetsId, "EQ", "Müzik kanalı", new IslandIcon("\uE9D9"), PanelOnly: true,
+            Layout: IslandLayout.Choices, Actions: presets.Select(p => new IslandAction(PresetPrefix + p.Id, ShortName(p.Name),
                 Selected: p.Id == state.SelectedPreset?.Id)).ToArray());
     }
 

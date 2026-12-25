@@ -25,6 +25,12 @@ public interface IIslandModule : IAsyncDisposable
     /// <summary>Açık panel göründü veya kapandı. Yoklama gereken modüller yalnızca açıkken okumalı.</summary>
     Task OnPanelAsync(bool open, CancellationToken ct) => Task.CompletedTask;
 
+    /// <summary>
+    /// Kullanıcının kapalı adada seçtiği bilgiler. Panel kapalıyken yalnızca burada olan bilgi
+    /// için yoklama yapılabilir, o da seyrek.
+    /// </summary>
+    Task OnSlotsAsync(IReadOnlyCollection<ClosedSlot> slots, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Kullanıcı süre çubuğunu bıraktı. Yalnızca <c>CanSeek</c> verildiyse gelir.</summary>
     Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => Task.CompletedTask;
 }

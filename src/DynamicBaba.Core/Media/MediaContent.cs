@@ -38,7 +38,8 @@ public sealed class MediaContent(string contentId)
             Actions: actions.OfType<IslandAction>().ToArray(),
             Timeline: position is { } p && media.Timeline is { } t && t.Duration > TimeSpan.Zero
                 ? new IslandTimeline(t.Duration, p, media.IsPlaying ? 1 : 0, CanSeek: media.CanSeek)
-                : null);
+                : null,
+            Layout: IslandLayout.Media, Playing: media.IsPlaying);
 
         if (_last is not null && IsSame(_last, next, now - _lastAt))
             return null;
@@ -84,7 +85,7 @@ public sealed class MediaContent(string contentId)
 
     private static bool IsSame(IslandContent a, IslandContent b, TimeSpan elapsed)
     {
-        if (a.Title != b.Title || a.Text != b.Text || a.Icon?.Glyph != b.Icon?.Glyph
+        if (a.Playing != b.Playing || a.Title != b.Title || a.Text != b.Text || a.Icon?.Glyph != b.Icon?.Glyph
             || !ReferenceEquals(a.Icon?.Png, b.Icon?.Png) || !a.Actions!.SequenceEqual(b.Actions!))
             return false;
         if (a.Timeline is not { } x || b.Timeline is not { } y)

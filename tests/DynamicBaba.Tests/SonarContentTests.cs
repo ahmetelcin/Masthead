@@ -37,7 +37,8 @@ public class SonarContentTests
         var c = SonarContent.Build(State(SonarMode.Streamer));
         Assert.Equal(SonarContent.StreamerNote, c.Text);
         Assert.Null(c.Sliders);
-        Assert.Null(c.Actions);
+        Assert.Null(SonarContent.BuildPresets(State(SonarMode.Streamer, presets: [Pop])));
+        Assert.Null(SonarContent.BuildPresets(State()));
     }
 
     [Theory]
@@ -68,11 +69,11 @@ public class SonarContentTests
     [Fact]
     public void Selected_preset_is_visible_even_if_not_favorite()
     {
-        var c = SonarContent.Build(State(selected: new("9", "Özel"), presets: [Pop, Flat]));
+        var c = SonarContent.BuildPresets(State(selected: new("9", "Özel"), presets: [Pop, Flat]))!;
         Assert.Equal(["Özel", "Pop", "Flat"], c.Actions!.Select(a => a.Label));
         Assert.Equal([true, false, false], c.Actions!.Select(a => a.Selected));
         var full = Enumerable.Range(0, 6).Select(i => new SonarPreset($"p{i}", $"P{i}")).ToArray();
-        Assert.Equal(ContentRules.MaxActions, SonarContent.Build(State(selected: new("9", "Özel"), presets: full)).Actions!.Count);
+        Assert.Equal(ContentRules.MaxActions, SonarContent.BuildPresets(State(selected: new("9", "Özel"), presets: full))!.Actions!.Count);
     }
 
     [Fact]

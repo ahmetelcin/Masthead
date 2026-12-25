@@ -24,6 +24,7 @@ public sealed class ModuleHost(
     private readonly Action<string, string, Exception?> _log = log;
     private readonly ConcurrentDictionary<string, Runner> _runners = new(StringComparer.Ordinal);
     private bool _panelOpen;
+    private IReadOnlyCollection<ClosedSlot> _slots = [];
 
     public void Start(IIslandModule module)
     {
@@ -42,6 +43,7 @@ public sealed class ModuleHost(
         if (_runners.TryAdd(id, runner))
         {
             runner.Start();
+            runner.SetSlots(_slots);
             if (_panelOpen)
                 runner.SetPanelOpen(true);
         }
@@ -76,6 +78,13 @@ public sealed class ModuleHost(
             runner.SetPanelOpen(open);
     }
 
+    public void SetSlots(IReadOnlyCollection<ClosedSlot> slots)
+    {
+        _slots = slots;
+        foreach (var runner in _runners.Values)
+            runner.SetSlots(slots);
+    }
+
     public Task StopAsync(string moduleId) =>
         _runners.TryGetValue(moduleId, out var runner) ? runner.StopAsync() : Task.CompletedTask;
 
@@ -105,6 +114,9 @@ public sealed class ModuleHost(
 
         public void SetPanelOpen(bool open) =>
             PostValue(typeof(IslandMode), "OnPanelAsync", () => module.OnPanelAsync(open, _cts.Token));
+
+        public void SetSlots(IReadOnlyCollection<ClosedSlot> slots) =>
+            PostValue(typeof(ClosedSlot), "OnSlotsAsync", () => module.OnSlotsAsync(slots, _cts.Token));
 
         private void PostValue(object key, string step, Func<Task> run) =>
             _values.Post(key, () => _stopped == 0 ? Guard(step, run) : Task.CompletedTask);

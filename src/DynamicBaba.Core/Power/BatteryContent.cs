@@ -39,8 +39,17 @@ public static class BatteryContent
             rows.Add(Side("left", "Sol kulaklık", earbuds.Left));
             rows.Add(Side("right", "Sağ kulaklık", earbuds.Right));
         }
-        return rows.Count == 0 ? null : new IslandContent(ContentId, "Pil", laptop is null ? null : Describe(laptop),
-            new IslandIcon(laptop is null ? HeadsetGlyph : Glyph(laptop.State)), PanelOnly: true, Rows: rows);
+        if (rows.Count == 0)
+            return null;
+        var facts = new List<IslandFact>();
+        if (laptop is not null)
+            facts.Add(new(ClosedSlot.Laptop, Percent(laptop.Percent), new(Glyph(laptop.State))));
+        // Önce biten kulaklık önemlidir.
+        if (new[] { earbuds?.Left, earbuds?.Right }.Min() is { } lowest)
+            facts.Add(new(ClosedSlot.Earbuds, Percent(lowest), new(HeadsetGlyph)));
+        return new IslandContent(ContentId, "Pil", laptop is null ? null : Describe(laptop),
+            new IslandIcon(laptop is null ? HeadsetGlyph : Glyph(laptop.State)), PanelOnly: true, Rows: rows,
+            Layout: IslandLayout.Number, Facts: facts);
     }
 
     public static string Describe(LaptopBattery b) => b.State switch

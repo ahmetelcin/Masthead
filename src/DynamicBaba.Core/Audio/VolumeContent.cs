@@ -23,7 +23,8 @@ public static class VolumeContent
 
     public static IslandContent Build(VolumeState state) => new(ContentId, "Ses", Name(state), Icon(state),
         PanelOnly: true,
-        Sliders: [new IslandSlider(SliderId, "Ana ses", state.Level, new IslandAction(MuteAction, "Ana sesi sustur", Icon(state), state.Muted))]);
+        Sliders: [new IslandSlider(SliderId, "Ana ses", state.Level, new IslandAction(MuteAction, "Ana sesi sustur", Icon(state), state.Muted))],
+        Facts: [new IslandFact(ClosedSlot.Volume, state.Muted ? "Sessiz" : PercentText(state), Icon(state))]);
 
     /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? Notice(VolumeState? before, VolumeState now)
@@ -35,11 +36,13 @@ public static class VolumeContent
             return new IslandContent("device", "Ses çıkışı", Name(now), Icon(now));
         if (Percent(before) == Percent(now) && before.Muted == now.Muted)
             return null;
-        return new IslandContent("level", now.Muted ? "Sessiz" : string.Create(CultureInfo.InvariantCulture, $"%{Percent(now)}"),
+        return new IslandContent("level", now.Muted ? "Sessiz" : PercentText(now),
             Name(now), Icon(now), now.Muted ? 0 : now.Level);
     }
 
     private static int Percent(VolumeState state) => (int)Math.Round(state.Level * 100);
+
+    private static string PercentText(VolumeState state) => string.Create(CultureInfo.InvariantCulture, $"%{Percent(state)}");
 
     private static string Name(VolumeState state) => state.Source == VolumeSource.Sonar ? "Sonar ana ses" : state.Device;
 

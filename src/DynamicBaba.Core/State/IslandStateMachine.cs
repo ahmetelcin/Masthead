@@ -11,7 +11,9 @@ public sealed record NotificationEntry(ContentKey Key, IslandContent Content, Ti
 
 /// <param name="Contents">Paneldeki sayfalar, kullanıcının sırasıyla.</param>
 /// <param name="Main">Ana hap: ilk etkinlik, etkinlik yoksa boşta içeriği (saat).</param>
-/// <param name="Mini">Küçük hap: ikinci etkinlik, yalnızca bölünmüşken.</param>
+/// <param name="Mini">Küçük hap: bölünmüşken ikinci etkinlik, bildirim varken ana etkinlik.</param>
+/// <param name="Face">Ana hapın bölümleri; müzik dışında bir etkinlik gösteriliyorsa <c>null</c>.</param>
+/// <param name="MiniFace">Küçük hap müzikse bölümleri.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -21,7 +23,9 @@ public sealed record IslandSnapshot(
     ContentEntry? Mini = null,
     ControlRef? Drag = null,
     int ContentPage = 0,
-    bool ShowsNotificationPage = false)
+    bool ShowsNotificationPage = false,
+    ClosedFace? Face = null,
+    ClosedFace? MiniFace = null)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -39,7 +43,8 @@ public sealed record IslandSnapshot(
 /// </summary>
 /// <param name="idle">Yalnızca başka içerik yokken ana hapta duran içerik; küçük hapa hiç geçmez.</param>
 public sealed class IslandStateMachine(
-    ContentOrder order, TimeProvider? time = null, ContentKey? idle = null, ContentKey? page = null)
+    ContentOrder order, TimeProvider? time = null, ContentKey? idle = null, ContentKey? page = null,
+    ClosedLayouts? layouts = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
@@ -77,6 +82,20 @@ public sealed class IslandStateMachine(
     public IReadOnlyList<ContentKey> Order => order.Known;
 
     public ContentKey? LastPage => _page;
+
+    /// <summary>Kapalı adanın bölümleri.</summary>
+    public ClosedLayouts Layouts { get; private set; } = layouts ?? ClosedLayouts.Default;
+
+    public event Action? LayoutsChanged;
+
+    public void SetLayouts(ClosedLayouts value)
+    {
+        if (value == Layouts)
+            return;
+        Layouts = value;
+        LayoutsChanged?.Invoke();
+        Update();
+    }
 
     private bool IsOpen => _hovered || _pinned || _drag is not null;
 
@@ -294,8 +313,14 @@ public sealed class IslandStateMachine(
         int page = Array.FindIndex(sorted, e => e.Key == _page);
         if (page < 0)
             page = Math.Max(0, Array.IndexOf(sorted, main));
-        Current = new IslandSnapshot(mode, sorted, _notification, main, mode == IslandMode.Split ? activities[1] : null,
-            _drag?.Control, page, _notification is not null && !_notificationSkipped);
+        // Bildirim gelince müzik kaybolmaz, yandaki küçük hapa geçer.
+        var mini = mode == IslandMode.Split ? activities[1] : mode == IslandMode.Notification ? activities.FirstOrDefault() : null;
+        var song = main?.Content is { Layout: IslandLayout.Media } media ? media : null;
+        var face = activities.Length > 0 && song is null ? null
+            : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
+        Current = new IslandSnapshot(mode, sorted, _notification, main, mini,
+            _drag?.Control, page, _notification is not null && !_notificationSkipped, face,
+            mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null);
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

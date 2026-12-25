@@ -20,6 +20,17 @@ public class SettingsTests
         Assert.Null(IslandSettings.Parse(IslandSettings.Empty.Serialize())!.Page);
     }
 
+    [Fact]
+    public void Closed_slots_round_trip_and_unknown_names_fall_back()
+    {
+        var closed = new ClosedLayouts(new(ClosedSlot.Cpu, ClosedSlot.Date, ClosedSlot.Empty), new(ClosedSlot.Bars, ClosedSlot.Time, ClosedSlot.Cover));
+        Assert.Equal(closed, IslandSettings.Parse(new IslandSettings([], null, [], closed).Serialize())!.Closed);
+        Assert.Null(IslandSettings.Parse(IslandSettings.Empty.Serialize())!.Closed);
+        var read = IslandSettings.Parse("""{"closedIdle":{"left":"Yok","center":"99","right":"Cpu"}}""")!.Closed!;
+        Assert.Equal(new ClosedLayout(ClosedSlot.Laptop, ClosedSlot.Time, ClosedSlot.Cpu), read.Idle);
+        Assert.Equal(ClosedLayouts.Default.Music, read.Music);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{\"order\":[{\"modu")]
