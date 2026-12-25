@@ -15,6 +15,15 @@ public interface IIslandModule : IAsyncDisposable
 
     /// <summary>Kullanıcı bu modülün içeriğindeki bir butona bastı.</summary>
     Task OnActionAsync(string contentId, string actionId, CancellationToken ct);
+
+    /// <summary>
+    /// Kullanıcı kaydırıcıyı oynatıyor. Çağrılar sırayla gelir; modül yetişemezse ara değerler
+    /// atlanır, son değer her zaman gelir. Modül uyguladığı değeri yeniden yayınlamalıdır.
+    /// </summary>
+    Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>Kullanıcı süre çubuğunu bıraktı. Yalnızca <c>CanSeek</c> verildiyse gelir.</summary>
+    Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>Modülün adaya erişebildiği tek yer. Her thread'den çağrılabilir.</summary>

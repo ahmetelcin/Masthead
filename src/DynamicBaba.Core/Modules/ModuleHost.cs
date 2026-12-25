@@ -50,6 +50,18 @@ public sealed class ModuleHost(
             runner.InvokeAction(key.ContentId, actionId);
     }
 
+    public void ChangeSlider(ContentKey key, string sliderId, double value)
+    {
+        if (_runners.TryGetValue(key.ModuleId, out var runner))
+            runner.ChangeSlider(key.ContentId, sliderId, value);
+    }
+
+    public void Seek(ContentKey key, TimeSpan position)
+    {
+        if (_runners.TryGetValue(key.ModuleId, out var runner))
+            runner.Seek(key.ContentId, position);
+    }
+
     public Task StopAsync(string moduleId) =>
         _runners.TryGetValue(moduleId, out var runner) ? runner.StopAsync() : Task.CompletedTask;
 
@@ -59,6 +71,7 @@ public sealed class ModuleHost(
     private sealed class Runner(ModuleHost host, IIslandModule module, string id) : IIslandContext
     {
         private readonly CancellationTokenSource _cts = new();
+        private readonly LatestWorkQueue _values = new();
         private int _stopped;
 
         // Modül kodu hep havuzda çalışır: içinde beklese bile arayüzü dondurmaz.
@@ -69,6 +82,15 @@ public sealed class ModuleHost(
             if (_stopped == 0)
                 _ = Task.Run(() => Guard("OnActionAsync", () => module.OnActionAsync(contentId, actionId, _cts.Token)));
         }
+
+        public void ChangeSlider(string contentId, string sliderId, double value) =>
+            PostValue((contentId, sliderId), "OnSliderAsync", () => module.OnSliderAsync(contentId, sliderId, value, _cts.Token));
+
+        public void Seek(string contentId, TimeSpan position) =>
+            PostValue(contentId, "OnSeekAsync", () => module.OnSeekAsync(contentId, position, _cts.Token));
+
+        private void PostValue(object key, string step, Func<Task> run) =>
+            _values.Post(key, () => _stopped == 0 ? Guard(step, run) : Task.CompletedTask);
 
         private async Task Guard(string step, Func<Task> run)
         {

@@ -11,11 +11,15 @@ public class ModuleHostTests
     {
         public readonly TaskCompletionSource Disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Func<string, Task> Action = _ => Task.CompletedTask;
+        public Func<string, double, Task> Slider = (_, _) => Task.CompletedTask;
+        public TimeSpan? SoughtTo;
         public bool ThrowOnDispose;
         public IIslandContext? Context;
         public string Id => id;
         public Task StartAsync(IIslandContext context, CancellationToken ct) { Context = context; return start(context, ct); }
         public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Action(actionId);
+        public Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) => Slider(sliderId, value);
+        public Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) { SoughtTo = position; return Task.CompletedTask; }
         public ValueTask DisposeAsync()
         {
             Disposed.TrySetResult();
@@ -83,6 +87,40 @@ public class ModuleHostTests
         PumpUntil(() => _state.Current.Main is not null);
         _host.InvokeAction(_state.Current.Main!.Key, "go");
         PumpUntil(() => got == "go");
+    }
+
+    [Fact]
+    public void Slow_module_gets_latest_value_of_each_slider_in_order()
+    {
+        var got = new ConcurrentQueue<string>();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var module = new FakeModule("m", (c, _) => Publish(c))
+        {
+            Slider = async (id, value) => { got.Enqueue($"{id}{value}"); await gate.Task; },
+        };
+        _host.Start(module);
+        PumpUntil(() => _state.Current.Main is not null);
+        var key = _state.Current.Main!.Key;
+        _host.ChangeSlider(key, "a", 0);
+        PumpUntil(() => got.Count == 1);
+        for (int i = 1; i <= 50; i++)
+            _host.ChangeSlider(key, "a", i);
+        _host.ChangeSlider(key, "b", 7);
+        _host.Seek(key, TimeSpan.FromSeconds(9));
+        gate.SetResult();
+        PumpUntil(() => module.SoughtTo is not null);
+        Assert.Equal(["a0", "a50", "b7"], got);
+        Assert.Equal(TimeSpan.FromSeconds(9), module.SoughtTo);
+    }
+
+    [Fact]
+    public void Failing_slider_closes_module()
+    {
+        var bad = new FakeModule("bad", (c, _) => Publish(c)) { Slider = (_, _) => throw new InvalidOperationException() };
+        _host.Start(bad);
+        PumpUntil(() => _state.Current.Main is not null);
+        _host.ChangeSlider(_state.Current.Main!.Key, "a", 1);
+        PumpUntil(() => _state.Current.Main is null);
     }
 
     [Fact]
