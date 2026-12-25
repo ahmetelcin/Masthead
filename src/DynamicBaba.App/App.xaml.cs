@@ -29,7 +29,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
         // Deneme kipi: tray simgesi olmadan, sahte içeriklerle ayrı bir ada açar.
-        // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" gerçek modülü kullanır.
+        // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" ve "sonar" gerçek modülleri çalıştırır.
         string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
         _singleInstance = new Mutex(initiallyOwned: true, test is null ? @"Local\DynamicBaba" : @"Local\DynamicBaba.Test", out bool first);
         if (!first)
@@ -63,6 +63,8 @@ public partial class App : System.Windows.Application
         _modules.Start(new ClockModule());
         if (test is null || test.Contains("spotify"))
             _modules.Start(new SpotifyModule());
+        if (test is null || test.Contains("sonar"))
+            _modules.Start(new SonarModule());
         var testModule = new TestModule(test ?? []);
         _modules.Start(testModule);
         if (test is not null)

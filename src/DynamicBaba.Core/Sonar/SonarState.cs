@@ -1,0 +1,99 @@
+using System.Text.Json;
+
+namespace DynamicBaba.Core.Sonar;
+
+public enum SonarMode { Classic, Streamer, Unknown }
+
+public sealed record SonarChannel(string Id, double Volume, bool Muted);
+
+public sealed record SonarPreset(string Id, string Name);
+
+/// <summary>EQ ayarının yalnızca gereken alanları; asıl veri (yanıt 1 MB'tan büyük) okunmadan atlanır.</summary>
+public sealed record SonarConfig(string? Id, string? Name, string? VirtualAudioDevice, bool? IsFavorite, double? FavoritePosition);
+
+/// <param name="ChatMix">-1 = yalnızca oyun, 1 = yalnızca sohbet; aygıt desteklemiyorsa <c>null</c>.</param>
+/// <param name="SelectedPreset">Medya kanalında seçili EQ ayarı.</param>
+public sealed record SonarState(
+    SonarMode Mode,
+    IReadOnlyList<SonarChannel> Channels,
+    double? ChatMix,
+    IReadOnlyList<SonarPreset> Presets,
+    SonarPreset? SelectedPreset);
+
+/// <summary>Sonar'ın yerel arayüzünün yanıtlarını okur. Resmî değildir; beklenmeyen alanlar atlanır.</summary>
+public static class SonarJson
+{
+    /// <summary>EQ ayarları bu kanaldan gösterilir.</summary>
+    public const string PresetChannel = "media";
+
+    /// <summary>Gösterim sırası; adlar arayüzdeki kanal kimlikleridir.</summary>
+    public static readonly string[] ChannelIds = ["game", "chatRender", "media", "aux", "chatCapture"];
+
+    /// <returns>GG adresi (127.0.0.1:port); dosya bozuk veya adres başka makineyse <c>null</c>.</returns>
+    public static Uri? GgAddress(string coreProps)
+    {
+        using var doc = JsonDocument.Parse(coreProps);
+        return Text(doc.RootElement, "ggEncryptedAddress") is { } address ? Local($"https://{address}") : null;
+    }
+
+    /// <returns>Sonar çalışmıyorsa <c>null</c>.</returns>
+    public static Uri? SonarAddress(string subApps)
+    {
+        using var doc = JsonDocument.Parse(subApps);
+        return Get(Get(doc.RootElement, "subApps"), "sonar") is { } sonar
+            && Get(sonar, "isRunning") is { ValueKind: JsonValueKind.True }
+            && Text(Get(sonar, "metadata"), "webServerAddress") is { } address ? Local(address) : null;
+    }
+
+    private static Uri? Local(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Host == "127.0.0.1"
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? uri : null;
+
+    public static SonarMode Mode(string json) => json.Trim().Trim('"') switch
+    {
+        "classic" => SonarMode.Classic,
+        "stream" or "streamer" => SonarMode.Streamer,
+        _ => SonarMode.Unknown,
+    };
+
+    public static SonarChannel[] ClassicVolumes(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var devices = Get(doc.RootElement, "devices");
+        var channels = new List<SonarChannel>();
+        foreach (string id in ChannelIds)
+        {
+            if (Get(Get(devices, id), "classic") is { } values && Number(values, "volume") is { } volume)
+                channels.Add(new SonarChannel(id, Math.Clamp(volume, 0, 1), Get(values, "muted") is { ValueKind: JsonValueKind.True }));
+        }
+        return [.. channels];
+    }
+
+    public static double? ChatMix(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return Text(doc.RootElement, "state") == "enabled" && Number(doc.RootElement, "balance") is { } balance
+            ? Math.Clamp(balance, -1, 1) : null;
+    }
+
+    /// <summary>Medya kanalının favorileri, kullanıcının Sonar'daki sırasıyla.</summary>
+    public static SonarPreset[] Favorites(IEnumerable<SonarConfig?> configs) => ForMedia(configs)
+        .Where(c => c.IsFavorite == true)
+        .OrderBy(c => c.FavoritePosition ?? double.MaxValue)
+        .Select(c => new SonarPreset(c.Id!, c.Name ?? c.Id!)).ToArray();
+
+    public static SonarPreset? Selected(IEnumerable<SonarConfig?> configs) =>
+        ForMedia(configs).Select(c => new SonarPreset(c.Id!, c.Name ?? c.Id!)).FirstOrDefault();
+
+    private static IEnumerable<SonarConfig> ForMedia(IEnumerable<SonarConfig?> configs) =>
+        configs.OfType<SonarConfig>().Where(c => c.VirtualAudioDevice == PresetChannel && !string.IsNullOrEmpty(c.Id));
+
+    private static JsonElement? Get(JsonElement? parent, string name) =>
+        parent is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value) ? value : null;
+
+    private static string? Text(JsonElement? parent, string name) =>
+        Get(parent, name) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
+
+    private static double? Number(JsonElement? parent, string name) =>
+        Get(parent, name) is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : null;
+}

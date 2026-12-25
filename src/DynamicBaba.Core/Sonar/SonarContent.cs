@@ -1,0 +1,89 @@
+using System.Globalization;
+using DynamicBaba.Core.Content;
+
+namespace DynamicBaba.Core.Sonar;
+
+/// <summary>Sonar durumunu panel sayfasına, kullanıcı hareketlerini Sonar isteklerine çevirir.</summary>
+public static class SonarContent
+{
+    public const string ContentId = "mixer";
+    public const string StreamerNote = "Yayıncı modu desteklenmiyor";
+
+    private const string ChatMixId = "chatMix", MutePrefix = "mute:", PresetPrefix = "eq:";
+    private const string SoundGlyph = "\uE767", MuteGlyph = "\uE74F";
+
+    public static IslandContent Build(SonarState state)
+    {
+        var icon = new IslandIcon("\uE9E9");
+        if (state.Mode != SonarMode.Classic)
+        {
+            return new IslandContent(ContentId, "Sonar",
+                state.Mode == SonarMode.Streamer ? StreamerNote : "Sonar'ın modu tanınmadı.", icon, PanelOnly: true);
+        }
+
+        var sliders = state.Channels.Select(c => new IslandSlider(c.Id, Label(c.Id), c.Volume,
+            new IslandAction(MutePrefix + c.Id, $"{Label(c.Id)} sustur", new IslandIcon(c.Muted ? MuteGlyph : SoundGlyph), c.Muted))).ToList();
+        if (state.ChatMix is { } balance)
+            sliders.Add(new IslandSlider(ChatMixId, "ChatMix", (balance + 1) / 2));
+
+        // Seçili ayar favori değilse de görünmeli; yoksa hiçbiri seçili değilmiş gibi durur.
+        var presets = state.Presets.Take(ContentRules.MaxActions).ToList();
+        if (state.SelectedPreset is { } selected && presets.TrueForAll(p => p.Id != selected.Id))
+        {
+            if (presets.Count == ContentRules.MaxActions)
+                presets.RemoveAt(presets.Count - 1);
+            presets.Insert(0, selected);
+        }
+        return new IslandContent(ContentId, "Sonar", Icon: icon, Sliders: sliders, PanelOnly: true,
+            Actions: presets.Select(p => new IslandAction(PresetPrefix + p.Id, ShortName(p.Name),
+                Selected: p.Id == state.SelectedPreset?.Id)).ToArray());
+    }
+
+    /// <returns>Değer artık geçerli değilse <c>null</c>.</returns>
+    public static string? SliderRequest(string sliderId, double value) =>
+        sliderId == ChatMixId ? $"v1/chatMix?balance={Format(value * 2 - 1)}"
+        : SonarJson.ChannelIds.Contains(sliderId) ? $"volumeSettings/classic/{sliderId}/Volume/{Format(value)}"
+        : null;
+
+    public static string? ActionRequest(string actionId, SonarState state)
+    {
+        if (actionId.StartsWith(PresetPrefix, StringComparison.Ordinal))
+            return $"configs/{Uri.EscapeDataString(actionId[PresetPrefix.Length..])}/select";
+        if (actionId.StartsWith(MutePrefix, StringComparison.Ordinal)
+            && state.Channels.FirstOrDefault(c => c.Id == actionId[MutePrefix.Length..]) is { } channel)
+            return $"volumeSettings/classic/{channel.Id}/Mute/{(channel.Muted ? "false" : "true")}";
+        return null;
+    }
+
+    public static SonarState WithSlider(SonarState state, string sliderId, double value) => sliderId == ChatMixId
+        ? state with { ChatMix = value * 2 - 1 }
+        : state with { Channels = state.Channels.Select(c => c.Id == sliderId ? c with { Volume = value } : c).ToArray() };
+
+    public static SonarState WithAction(SonarState state, string actionId)
+    {
+        if (actionId.StartsWith(PresetPrefix, StringComparison.Ordinal))
+            return state.Presets.FirstOrDefault(p => PresetPrefix + p.Id == actionId) is { } preset ? state with { SelectedPreset = preset } : state;
+        return state with { Channels = state.Channels.Select(c => MutePrefix + c.Id == actionId ? c with { Muted = !c.Muted } : c).ToArray() };
+    }
+
+    public static bool IsSame(SonarState? a, SonarState? b) => a is null || b is null
+        ? a is null && b is null
+        : a.Mode == b.Mode && a.ChatMix == b.ChatMix && a.SelectedPreset == b.SelectedPreset
+            && a.Channels.SequenceEqual(b.Channels) && a.Presets.SequenceEqual(b.Presets);
+
+    private static string Label(string channel) => channel switch
+    {
+        "game" => "Oyun",
+        "chatRender" => "Sohbet",
+        "media" => "Medya",
+        "aux" => "Aux",
+        "chatCapture" => "Mikrofon",
+        _ => channel,
+    };
+
+    /// <summary>"Music: Rock" yerine "Rock": butonlar dar.</summary>
+    private static string ShortName(string name) =>
+        name.IndexOf(": ", StringComparison.Ordinal) is > 0 and var i && i + 2 < name.Length ? name[(i + 2)..] : name;
+
+    private static string Format(double value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+}
