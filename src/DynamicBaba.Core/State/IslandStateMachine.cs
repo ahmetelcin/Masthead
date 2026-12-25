@@ -7,7 +7,7 @@ public enum IslandMode { Hidden, Closed, Split, Notification, Expanded }
 [Flags]
 public enum HideReasons { None = 0, User = 1, Fullscreen = 2 }
 
-public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration);
+public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0);
 
 /// <param name="Contents">Adanın sırasına göre dizilmiş içerikler: [0] ana hap, [1] küçük hap.</param>
 public sealed record IslandSnapshot(
@@ -23,12 +23,13 @@ public sealed record IslandSnapshot(
 /// Girdileri tek bir duruma indirger. Öncelik: gizli, açık, bildirim, bölünmüş, kapalı.
 /// Zamanlayıcı ve arayüz bilmez; yalnızca arayüz thread'inden kullanılır.
 /// </summary>
-public sealed class IslandStateMachine(ContentOrder order)
+public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
 
-    private readonly Dictionary<ContentKey, IslandContent> _contents = [];
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly Dictionary<ContentKey, ContentEntry> _contents = [];
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification;
     private HideReasons _hidden;
@@ -42,9 +43,12 @@ public sealed class IslandStateMachine(ContentOrder order)
 
     private bool IsOpen => _hovered || _pinned;
 
-    public void Publish(ContentKey key, IslandContent content)
+    public void Publish(ContentKey key, IslandContent content) =>
+        Publish(new ContentEntry(key, content, _time.GetTimestamp()));
+
+    public void Publish(ContentEntry entry)
     {
-        _contents[key] = content;
+        _contents[entry.Key] = entry;
         Update();
     }
 
@@ -129,7 +133,7 @@ public sealed class IslandStateMachine(ContentOrder order)
             : _contents.Count > 1 ? IslandMode.Split
             : IslandMode.Closed;
 
-        var sorted = order.Sort(_contents.Keys).Select(k => new ContentEntry(k, _contents[k])).ToArray();
+        var sorted = order.Sort(_contents.Keys).Select(k => _contents[k]).ToArray();
         Current = new IslandSnapshot(mode, sorted, _notification);
         Changed?.Invoke(Current);
     }

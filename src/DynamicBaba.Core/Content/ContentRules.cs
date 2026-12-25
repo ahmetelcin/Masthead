@@ -10,6 +10,9 @@ public static class ContentRules
     public const int MaxText = 200;
     public const int MaxLabel = 24;
     public const int MaxActions = 3;
+    public const int MaxSliders = 6;
+    public const double MaxRate = 16;
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);
     public const int MaxPngBytes = 256 * 1024;
     public const int MaxPngSide = 512;
 
@@ -28,7 +31,33 @@ public static class ContentRules
             Icon = Normalize(content.Icon),
             Progress = content.Progress is { } p && double.IsFinite(p) ? Math.Clamp(p, 0, 1) : null,
             Actions = Normalize(content.Actions),
+            Timeline = Normalize(content.Timeline),
+            Sliders = Normalize(content.Sliders),
         };
+    }
+
+    private static IslandTimeline? Normalize(IslandTimeline? timeline)
+    {
+        if (timeline is null || timeline.Duration <= TimeSpan.Zero)
+            return null;
+        var duration = timeline.Duration > MaxDuration ? MaxDuration : timeline.Duration;
+        return timeline with
+        {
+            Duration = duration,
+            Position = TimeSpan.FromTicks(Math.Clamp(timeline.Position.Ticks, 0, duration.Ticks)),
+            Rate = double.IsFinite(timeline.Rate) ? Math.Clamp(timeline.Rate, 0, MaxRate) : 0,
+        };
+    }
+
+    private static IslandSlider[]? Normalize(IReadOnlyList<IslandSlider>? sliders)
+    {
+        var valid = sliders?
+            .Where(s => s is not null && IsValidId(s.Id) && double.IsFinite(s.Value))
+            .DistinctBy(s => s.Id)
+            .Take(MaxSliders)
+            .Select(s => s with { Label = Clip(s.Label, MaxLabel) ?? s.Id, Value = Math.Clamp(s.Value, 0, 1) })
+            .ToArray();
+        return valid is { Length: > 0 } ? valid : null;
     }
 
     private static IslandAction[]? Normalize(IReadOnlyList<IslandAction>? actions)

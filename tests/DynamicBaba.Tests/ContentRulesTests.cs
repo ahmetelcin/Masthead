@@ -52,9 +52,28 @@ public class ContentRulesTests
     }
 
     [Fact]
+    public void Cleans_sliders()
+    {
+        var c = ContentRules.Normalize(new("a", "x", Sliders:
+            [null!, new("oyun", "Oyun", 3), new("oyun", "Yinelenen", 0), new("bozuk", "x", double.NaN), new("mik", null!, -1)]))!;
+        Assert.Equal([new("oyun", "Oyun", 1), new("mik", "mik", 0)], c.Sliders!);
+    }
+
+    [Fact]
+    public void Cleans_timeline()
+    {
+        static IslandTimeline? Clean(IslandTimeline t) => ContentRules.Normalize(new("a", "x", Timeline: t))!.Timeline;
+        var minute = TimeSpan.FromMinutes(1);
+        Assert.Null(Clean(new(TimeSpan.Zero, TimeSpan.Zero)));
+        Assert.Equal(new(minute, minute, 0), Clean(new(minute, TimeSpan.FromHours(1), double.NaN)));
+        Assert.Equal(new(minute, TimeSpan.Zero, 0), Clean(new(minute, -minute, -2)));
+    }
+
+    [Fact]
     public void Survives_json_round_trip()
     {
-        var c = new IslandContent("a", "Başlık", "metin", new("\uE768", [1, 2]), 0.4, [new("dur", "Durdur")]);
+        var c = new IslandContent("a", "Başlık", "metin", new("\uE768", [1, 2]), 0.4, [new("dur", "Durdur", Selected: true)],
+            new(TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(5), CanSeek: true), [new("ses", "Ses", 0.5)]);
         string json = JsonSerializer.Serialize(c);
         Assert.Equal(json, JsonSerializer.Serialize(JsonSerializer.Deserialize<IslandContent>(json)));
     }

@@ -107,9 +107,15 @@ public sealed class ModuleHost(
         public void Publish(IslandContent content)
         {
             if (ContentRules.Normalize(content) is { } valid)
-                Send(() => host._state.Publish(new ContentKey(id, valid.Id), valid));
+            {
+                // Arayüz kuyruğunda geçen süre konumu geciktirmesin diye an burada alınır.
+                var entry = new ContentEntry(new ContentKey(id, valid.Id), valid, TimeProvider.System.GetTimestamp());
+                Send(() => host._state.Publish(entry));
+            }
             else
+            {
                 Log("Kimliği geçersiz içerik yok sayıldı");
+            }
         }
 
         public void Remove(string contentId) => Send(() => host._state.Remove(new ContentKey(id, contentId)));
@@ -123,7 +129,8 @@ public sealed class ModuleHost(
             }
             var time = duration ?? DefaultNotification;
             time = time < MinNotification ? MinNotification : time > MaxNotification ? MaxNotification : time;
-            Send(() => host._state.Notify(new NotificationEntry(new ContentKey(id, valid.Id), valid, time)));
+            var entry = new NotificationEntry(new ContentKey(id, valid.Id), valid, time, TimeProvider.System.GetTimestamp());
+            Send(() => host._state.Notify(entry));
         }
 
         public void Log(string message, Exception? error = null) => host._log(id, message, error);
