@@ -12,6 +12,7 @@ internal static partial class NativeMethods
     public const int GWL_EXSTYLE = -20;
     public const nint WS_CAPTION = 0x00C00000;
     public const nint WS_THICKFRAME = 0x00040000;
+    public const nint WS_EX_TRANSPARENT = 0x20;
     public const nint WS_EX_TOOLWINDOW = 0x80;
     public const nint WS_EX_NOACTIVATE = 0x08000000;
 

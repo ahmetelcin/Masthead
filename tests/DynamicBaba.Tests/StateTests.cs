@@ -74,6 +74,23 @@ public class StateTests
     }
 
     [Fact]
+    public void Clock_is_main_only_when_nothing_else_is_shown()
+    {
+        var m = new IslandStateMachine(new ContentOrder([A]), idle: Clock);
+        Publish(m, Clock);
+        Assert.Equal(Clock, m.Current.Main!.Key);
+        Publish(m, B);
+        Assert.Equal((IslandMode.Closed, B), (m.Current.Mode, m.Current.Main!.Key));
+        Assert.Null(m.Current.Mini);
+        Publish(m, A);
+        Assert.Equal((IslandMode.Split, A, B), (m.Current.Mode, m.Current.Main!.Key, m.Current.Mini!.Key));
+        Assert.Equal([A, B, Clock], Keys(m));
+        m.Remove(A);
+        m.Remove(B);
+        Assert.Equal(Clock, m.Current.Main!.Key);
+    }
+
+    [Fact]
     public void Follows_priority()
     {
         var m = Create(Clock);

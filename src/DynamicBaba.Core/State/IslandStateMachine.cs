@@ -9,7 +9,7 @@ public enum HideReasons { None = 0, User = 1, Fullscreen = 2 }
 
 public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0);
 
-/// <param name="Contents">Adanın sırasına göre dizilmiş içerikler: [0] ana hap, [1] küçük hap.</param>
+/// <param name="Contents">Adanın sırasına göre dizilmiş içerikler; boşta içeriği (saat) hep sonda.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -18,14 +18,15 @@ public sealed record IslandSnapshot(
     ControlRef? Drag = null)
 {
     public ContentEntry? Main => Contents.Count > 0 ? Contents[0] : null;
-    public ContentEntry? Mini => Contents.Count > 1 ? Contents[1] : null;
+    public ContentEntry? Mini => Mode == IslandMode.Split ? Contents[1] : null;
 }
 
 /// <summary>
 /// Girdileri tek bir duruma indirger. Öncelik: gizli, açık, bildirim, bölünmüş, kapalı.
 /// Zamanlayıcı ve arayüz bilmez; yalnızca arayüz thread'inden kullanılır.
 /// </summary>
-public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = null)
+/// <param name="idle">Yalnızca başka içerik yokken ana hapta duran içerik; küçük hapa hiç geçmez.</param>
+public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = null, ContentKey? idle = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
@@ -216,13 +217,15 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
             _pending.RemoveAt(0);
         }
 
+        var sorted = order.Sort(_contents.Keys).OrderBy(k => k == idle).Select(k => _held.Overlay(_contents[k])).ToArray();
+        int activities = sorted.Count(e => e.Key != idle);
+
         var mode = _hidden != HideReasons.None ? IslandMode.Hidden
             : IsOpen ? IslandMode.Expanded
             : _notification is not null ? IslandMode.Notification
-            : _contents.Count > 1 ? IslandMode.Split
+            : activities > 1 ? IslandMode.Split
             : IslandMode.Closed;
 
-        var sorted = order.Sort(_contents.Keys).Select(k => _held.Overlay(_contents[k])).ToArray();
         Current = new IslandSnapshot(mode, sorted, _notification, _drag?.Control);
         Changed?.Invoke(Current);
     }

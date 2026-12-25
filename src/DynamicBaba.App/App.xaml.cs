@@ -14,8 +14,10 @@ namespace DynamicBaba.App;
 
 public partial class App : System.Windows.Application
 {
+    private static readonly ContentKey Clock = new(ClockModule.ModuleId, ClockModule.ContentId);
+
     /// <summary>Adanın başlangıç sırası. Sürükleyerek sıralama gelince kullanıcı ayarından okunacak.</summary>
-    private static readonly ContentKey[] DefaultOrder = [new(ClockModule.ModuleId, ClockModule.ContentId)];
+    private static readonly ContentKey[] DefaultOrder = [];
 
     private Mutex? _singleInstance;
     private ModuleHost? _modules;
@@ -47,7 +49,7 @@ public partial class App : System.Windows.Application
             a.SetObserved();
         };
 
-        var state = new IslandStateMachine(new ContentOrder(DefaultOrder));
+        var state = new IslandStateMachine(new ContentOrder(DefaultOrder), idle: Clock);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;

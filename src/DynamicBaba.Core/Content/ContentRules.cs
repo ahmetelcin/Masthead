@@ -9,7 +9,7 @@ public static class ContentRules
     public const int MaxTitle = 80;
     public const int MaxText = 200;
     public const int MaxLabel = 24;
-    public const int MaxActions = 3;
+    public const int MaxActions = 6;
     public const int MaxSliders = 6;
     public const double MaxRate = 16;
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);

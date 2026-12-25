@@ -48,4 +48,15 @@ public class DisplayTests
     [InlineData(100, 100, 900, 700, false, true, true, false)]
     public void Fullscreen_rule(int l, int t, int r, int b, bool maximized, bool caption, bool frame, bool expected) =>
         Assert.Equal(expected, FullscreenRule.IsFullscreen(new(new(l, t, r, b), maximized, caption, frame), Monitor));
+
+    [Theory]
+    [InlineData(0, 0, 3840, 1994)] // İki monitöre yayılan ekran görüntüsü katmanı.
+    [InlineData(-1920, 0, 1920, 1080)]
+    [InlineData(0, -1080, 1920, 1080)]
+    public void Window_spanning_monitors_is_not_fullscreen(int l, int t, int r, int b) =>
+        Assert.False(FullscreenRule.IsFullscreen(new(new(l, t, r, b), false, false, false), Monitor));
+
+    [Fact]
+    public void Click_through_overlay_is_not_fullscreen() =>
+        Assert.False(FullscreenRule.IsFullscreen(new(Monitor, false, false, false, IsClickThrough: true), Monitor));
 }
