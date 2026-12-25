@@ -69,6 +69,14 @@ public static class SonarJson
         return [.. channels];
     }
 
+    /// <summary>Bütün kanalları aynı oranda ölçekleyen ses; Sonar açıkken ses tuşları bunu değiştirir.</summary>
+    public static SonarChannel? Master(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return Get(Get(doc.RootElement, "masters"), "classic") is { } values && Number(values, "volume") is { } volume
+            ? new SonarChannel("master", Math.Clamp(volume, 0, 1), Get(values, "muted") is { ValueKind: JsonValueKind.True }) : null;
+    }
+
     public static double? ChatMix(string json)
     {
         using var doc = JsonDocument.Parse(json);

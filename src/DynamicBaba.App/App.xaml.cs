@@ -7,6 +7,7 @@ using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
 using DynamicBaba.App.Tray;
+using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Power;
@@ -25,6 +26,7 @@ public partial class App : System.Windows.Application
         new(SpotifyModule.ModuleId, SpotifyModule.ContentId),
         Clock,
         new(SonarModule.ModuleId, SonarContent.ContentId),
+        new(VolumeModule.ModuleId, VolumeContent.ContentId),
         new(BatteryModule.ModuleId, BatteryContent.ContentId),
     ];
 
@@ -34,6 +36,7 @@ public partial class App : System.Windows.Application
         new(SpotifyModule.ModuleId, "Spotify", () => new SpotifyModule()),
         new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
         new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
+        new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
     ];
 
     private Mutex? _singleInstance;

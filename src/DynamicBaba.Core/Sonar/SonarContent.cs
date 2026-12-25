@@ -45,6 +45,10 @@ public static class SonarContent
         : SonarJson.ChannelIds.Contains(sliderId) ? $"volumeSettings/classic/{sliderId}/Volume/{Format(value)}"
         : null;
 
+    public static string MasterVolumeRequest(double value) => $"volumeSettings/classic/master/Volume/{Format(value)}";
+
+    public static string MasterMuteRequest(bool muted) => $"volumeSettings/classic/master/Mute/{(muted ? "true" : "false")}";
+
     public static string? ActionRequest(string actionId, SonarState state)
     {
         if (actionId.StartsWith(PresetPrefix, StringComparison.Ordinal))

@@ -89,6 +89,9 @@ internal sealed class SonarClient : IDisposable
         return new SonarState(mode, channels, chatMix, presets, selected);
     }
 
+    public async Task<SonarChannel?> ReadMasterAsync(CancellationToken ct) =>
+        SonarJson.Master(await GetAsync("volumeSettings/classic", ct));
+
     public async Task<SonarPreset[]> ReadPresetsAsync(CancellationToken ct) =>
         SonarJson.Favorites(await ReadConfigsAsync("configs", ct));
 
