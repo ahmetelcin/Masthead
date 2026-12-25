@@ -1,0 +1,142 @@
+using System.Collections.Concurrent;
+using DynamicBaba.Core.Content;
+using DynamicBaba.Core.State;
+
+namespace DynamicBaba.Core.Modules;
+
+/// <summary>
+/// Modülleri çalıştırır ve verilerini denetleyip adaya aktarır. Hata veren modül loglanır,
+/// içerikleri silinir ve kapatılır; diğerleri çalışmaya devam eder.
+/// </summary>
+/// <param name="post">İşi arayüz thread'inde, sırasını koruyarak çalıştırır.</param>
+public sealed class ModuleHost(
+    IslandStateMachine state,
+    Action<Action> post,
+    Action<string, string, Exception?> log) : IAsyncDisposable
+{
+    public static readonly TimeSpan DefaultNotification = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan MinNotification = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxNotification = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(2);
+
+    private readonly IslandStateMachine _state = state;
+    private readonly Action<Action> _post = post;
+    private readonly Action<string, string, Exception?> _log = log;
+    private readonly ConcurrentDictionary<string, Runner> _runners = new(StringComparer.Ordinal);
+
+    public void Start(IIslandModule module)
+    {
+        string id;
+        try
+        {
+            id = module.Id;
+        }
+        catch (Exception e)
+        {
+            _log(module.GetType().Name, "Modül kimliği okunamadı", e);
+            return;
+        }
+
+        var runner = new Runner(this, module, id);
+        if (_runners.TryAdd(id, runner))
+            runner.Start();
+        else
+            _log(id, "Aynı kimlikte bir modül zaten çalışıyor", null);
+    }
+
+    public void InvokeAction(ContentKey key, string actionId)
+    {
+        if (_runners.TryGetValue(key.ModuleId, out var runner))
+            runner.InvokeAction(key.ContentId, actionId);
+    }
+
+    public Task StopAsync(string moduleId) =>
+        _runners.TryGetValue(moduleId, out var runner) ? runner.StopAsync() : Task.CompletedTask;
+
+    public async ValueTask DisposeAsync() =>
+        await Task.WhenAll(_runners.Values.Select(r => r.StopAsync())).ConfigureAwait(false);
+
+    private sealed class Runner(ModuleHost host, IIslandModule module, string id) : IIslandContext
+    {
+        private readonly CancellationTokenSource _cts = new();
+        private int _stopped;
+
+        // Modül kodu hep havuzda çalışır: içinde beklese bile arayüzü dondurmaz.
+        public void Start() => _ = Task.Run(() => Guard("StartAsync", () => module.StartAsync(this, _cts.Token)));
+
+        public void InvokeAction(string contentId, string actionId)
+        {
+            if (_stopped == 0)
+                _ = Task.Run(() => Guard("OnActionAsync", () => module.OnActionAsync(contentId, actionId, _cts.Token)));
+        }
+
+        private async Task Guard(string step, Func<Task> run)
+        {
+            try
+            {
+                await run().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (_stopped != 0)
+            {
+            }
+            catch (Exception e)
+            {
+                host._log(id, $"{step} hata verdi, modül kapatılıyor", e);
+                await StopAsync().ConfigureAwait(false);
+            }
+        }
+
+        public async Task StopAsync()
+        {
+            if (Interlocked.Exchange(ref _stopped, 1) != 0)
+                return;
+            host._runners.TryRemove(new(id, this));
+            // Daha önce sıraya girmiş yayınlar Send içindeki denetimle elenir.
+            host._post(() => host._state.RemoveModule(id));
+            try
+            {
+                await _cts.CancelAsync().ConfigureAwait(false);
+                await Task.Run(() => module.DisposeAsync().AsTask()).WaitAsync(DisposeTimeout).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                host._log(id, "Modül kapatılırken hata verdi", e);
+            }
+        }
+
+        public void Publish(IslandContent content)
+        {
+            if (ContentRules.Normalize(content) is { } valid)
+                Send(() => host._state.Publish(new ContentKey(id, valid.Id), valid));
+            else
+                Log("Kimliği geçersiz içerik yok sayıldı");
+        }
+
+        public void Remove(string contentId) => Send(() => host._state.Remove(new ContentKey(id, contentId)));
+
+        public void Notify(IslandContent content, TimeSpan? duration = null)
+        {
+            if (ContentRules.Normalize(content) is not { } valid)
+            {
+                Log("Kimliği geçersiz bildirim yok sayıldı");
+                return;
+            }
+            var time = duration ?? DefaultNotification;
+            time = time < MinNotification ? MinNotification : time > MaxNotification ? MaxNotification : time;
+            Send(() => host._state.Notify(new NotificationEntry(new ContentKey(id, valid.Id), valid, time)));
+        }
+
+        public void Log(string message, Exception? error = null) => host._log(id, message, error);
+
+        private void Send(Action action)
+        {
+            if (_stopped != 0)
+                return;
+            host._post(() =>
+            {
+                if (_stopped == 0)
+                    action();
+            });
+        }
+    }
+}
