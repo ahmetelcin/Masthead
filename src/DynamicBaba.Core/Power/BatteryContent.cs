@@ -21,7 +21,10 @@ public static class BatteryContent
 {
     public const string ContentId = "battery";
 
-    private const string BatteryGlyph = "\uE83F", ChargingGlyph = "\uE83E", HeadsetGlyph = "\uE7F6";
+    /// <summary>Bütün aygıtların pilini gösteren sayfa; Bluetooth da buna katılır.</summary>
+    public static ContentKey Page { get; } = new("battery", ContentId);
+
+    private const string LaptopGlyph = "\uE7F8", BatteryGlyph = "\uE83F", ChargingGlyph = "\uE83E", HeadsetGlyph = "\uE7F6";
 
     /// <summary>Pil sınıra gelince birkaç puan oynayabilir; Windows yüzdeyi yuvarlar.</summary>
     private const int LimitMargin = 3;
@@ -31,25 +34,22 @@ public static class BatteryContent
     {
         var rows = new List<IslandRow>();
         if (laptop is not null)
-            rows.Add(Row("laptop", "Laptop", laptop.Percent));
-        if (earbuds is { Left: null, Right: null })
-            rows.Add(new IslandRow("earbuds", "Kulaklık", "Kutuda veya kapalı"));
-        else if (earbuds is not null)
-        {
-            rows.Add(Side("left", "Sol kulaklık", earbuds.Left));
-            rows.Add(Side("right", "Sağ kulaklık", earbuds.Right));
-        }
+            rows.Add(new IslandRow("laptop", "Laptop", Percent(laptop.Percent), laptop.Percent / 100.0, new(LaptopGlyph), Describe(laptop)));
+        // Önce biten kulaklık önemlidir.
+        int? lowest = new[] { earbuds?.Left, earbuds?.Right }.Min();
+        if (earbuds is not null)
+            rows.Add(new IslandRow("earbuds", "Kulaklık", lowest is { } low ? Percent(low) : "", lowest / 100.0, new(HeadsetGlyph),
+                lowest is null ? "Kutuda veya kapalı" : $"Sol {Side(earbuds.Left)} · Sağ {Side(earbuds.Right)}"));
         if (rows.Count == 0)
             return null;
         var facts = new List<IslandFact>();
         if (laptop is not null)
             facts.Add(new(ClosedSlot.Laptop, Percent(laptop.Percent), new(Glyph(laptop.State))));
-        // Önce biten kulaklık önemlidir.
-        if (new[] { earbuds?.Left, earbuds?.Right }.Min() is { } lowest)
-            facts.Add(new(ClosedSlot.Earbuds, Percent(lowest), new(HeadsetGlyph)));
-        return new IslandContent(ContentId, "Pil", laptop is null ? null : Describe(laptop),
+        if (lowest is { } percent)
+            facts.Add(new(ClosedSlot.Earbuds, Percent(percent), new(HeadsetGlyph)));
+        return new IslandContent(ContentId, "Cihazlar", null,
             new IslandIcon(laptop is null ? HeadsetGlyph : Glyph(laptop.State)), PanelOnly: true, Rows: rows,
-            Layout: IslandLayout.Number, Facts: facts);
+            Facts: facts);
     }
 
     public static string Describe(LaptopBattery b) => b.State switch
@@ -79,10 +79,7 @@ public static class BatteryContent
 
     private static string Glyph(PowerState state) => state == PowerState.OnBattery ? BatteryGlyph : ChargingGlyph;
 
-    private static IslandRow Side(string id, string label, int? percent) =>
-        percent is { } p ? Row(id, label, p) : new IslandRow(id, label, "Kutuda");
-
-    private static IslandRow Row(string id, string label, int percent) => new(id, label, Percent(percent), percent / 100.0);
+    private static string Side(int? percent) => percent is { } p ? Percent(p) : "kutuda";
 
     private static string Percent(int value) => string.Create(CultureInfo.InvariantCulture, $"%{value}");
 

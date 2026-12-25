@@ -11,7 +11,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="13" Height="26" Padding="13,0">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="11" Height="22" Padding="10,0">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
@@ -28,7 +28,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="8,0">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="6,0">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
@@ -37,19 +37,6 @@
         </Style>
         <Style x:Key="IslandRoundButton" TargetType="Button" BasedOn="{StaticResource IslandButton}">
             <Setter Property="Background" Value="#01FFFFFF" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="18">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="IslandSmallButton" TargetType="Button" BasedOn="{StaticResource IslandRoundButton}">
             <Setter Property="Width" Value="28" />
             <Setter Property="Height" Value="28" />
             <Setter Property="Template">
@@ -62,24 +49,18 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="IslandPlayButton" TargetType="Button" BasedOn="{StaticResource IslandRoundButton}">
-            <Setter Property="Background" Value="White" />
-            <Setter Property="Width" Value="46" />
-            <Setter Property="Height" Value="46" />
+        <Style x:Key="IslandSmallButton" TargetType="Button" BasedOn="{StaticResource IslandRoundButton}">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="23">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="9">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#FFDCDCDC" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
     </Application.Resources>
 </Application>

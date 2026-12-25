@@ -8,7 +8,7 @@ namespace DynamicBaba.App.Island;
 /// <summary>Bildirim hapı: yuvarlak kutuda simge, başlık ve en fazla iki satır metin; değer varsa çubuk.</summary>
 public sealed class NoticeView
 {
-    private const double IconSize = 40;
+    private const double IconSize = 30;
 
     private readonly (bool Text, bool Progress) _shape;
     private readonly IconBox _icon;
@@ -19,10 +19,10 @@ public sealed class NoticeView
     public NoticeView(ContentView view, IslandContent content)
     {
         _shape = ShapeOf(content);
-        _icon = new IconBox(view, IconSize, 12, 19) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        _title = view.Text(14, Brushes.White, FontWeights.SemiBold);
+        _icon = new IconBox(view, IconSize, 9, 15) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        _title = view.Text(13, Brushes.White, FontWeights.SemiBold);
         if (_shape.Text)
-            _text = view.Text(12.5, ContentView.Secondary, FontWeights.Normal);
+            _text = view.Text(12, ContentView.Secondary, FontWeights.Normal);
 
         FrameworkElement lines;
         if (_shape.Progress)
@@ -32,29 +32,29 @@ public sealed class NoticeView
             head.Children.Add(_title);
             if (_text is not null)
             {
-                _text.MaxWidth = 170;
+                _text.MaxWidth = 130;
                 head.Children.Add(_text);
             }
-            _bar = new DragBar("Düzey") { Thickness = 6, Height = 10, Margin = new Thickness(0, 6, 0, 0) };
-            lines = new StackPanel { Width = 230, Children = { head, _bar } };
+            _bar = new DragBar("Düzey") { Smooth = true, Thickness = 4, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
+            lines = new StackPanel { Width = 180, Children = { head, _bar } };
         }
         else
         {
-            var stack = new StackPanel { MinWidth = 150, Children = { _title } };
+            var stack = new StackPanel { MinWidth = 110, Children = { _title } };
             if (_text is not null)
             {
                 _text.TextWrapping = TextWrapping.Wrap;
                 _text.LineHeight = 16;
                 _text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
                 _text.MaxHeight = 32;
-                _text.Margin = new Thickness(0, 1, 0, 0);
+                _text.Margin = default;
                 stack.Children.Add(_text);
             }
             lines = stack;
         }
         lines.VerticalAlignment = VerticalAlignment.Center;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { _icon, lines } };
-        Root = ContentView.Root(row, new Thickness(9, 9, 22, 9));
+        Root = ContentView.Root(row, new Thickness(8, 7, 18, 7));
         Write(content);
     }
 

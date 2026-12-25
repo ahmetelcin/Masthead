@@ -7,59 +7,60 @@ using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App.Island.Pages;
 
-/// <summary>Kaydırıcılar: her biri bütünü dolan bir kutu, her yerinden tutulur.</summary>
+/// <summary>İnce kaydırıcılar, iki sütun. Addaki simge sesi kapatır.</summary>
 public sealed class LevelsPage : Page
 {
-    private readonly Head _head;
+    private const double Gap = 22;
+
     private readonly List<(DragBar Bar, TextBlock Label, TextBlock Value, ActionButton? Button)> _levels = [];
 
     public LevelsPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
-        Top(_head = new Head(view), 10);
         var sliders = entry.Content.Sliders!;
-        bool large = sliders.Count == 1;
-        var tiles = Tiles(sliders.Count, sliders.Count > 3 ? 2 : 1);
-        tiles.MaxHeight = tiles.Rows * 76 + 6;
+        bool wide = sliders.Count <= 2;
+        var grid = new System.Windows.Controls.Primitives.UniformGrid
+        {
+            Columns = wide ? 1 : 2,
+            Margin = new Thickness(0, 0, wide ? 0 : -Gap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         foreach (var slider in sliders)
         {
-            var bar = new DragBar(slider.Label, input, new ControlRef(Key, slider.Id)) { Fills = true, Height = double.NaN };
-            var label = view.Text(large ? 14 : 12.5, ContentView.Secondary, FontWeights.Normal);
-            var value = view.Text(large ? 22 : 12.5, Brushes.White, FontWeights.SemiBold);
-            value.Margin = new Thickness(6, 0, 0, 0);
+            var bar = new DragBar(slider.Label, input, new ControlRef(Key, slider.Id)) { Height = 13 };
+            var label = view.Text(12, ContentView.Secondary, FontWeights.Normal);
+            var value = view.Text(12, Brushes.White, FontWeights.SemiBold);
             bar.Dragged += v => ContentView.SetText(value, Percent(v));
-            var texts = new DockPanel { Margin = new Thickness(large ? 18 : 12, 0, slider.Action is null ? 12 : large ? 62 : 42, 0), IsHitTestVisible = false };
+            var line = new DockPanel { Height = 18 };
             DockPanel.SetDock(value, Dock.Right);
-            texts.Children.Add(value);
-            texts.Children.Add(label);
-            var cell = new Grid { Margin = new Thickness(3), Children = { bar, texts } };
+            line.Children.Add(value);
             ActionButton? button = null;
             if (slider.Action is not null)
             {
-                button = new ActionButton(view, large ? "IslandRoundButton" : "IslandSmallButton", showLabel: false, id => input.Action(Key, id), large ? 17 : 13)
-                {
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, large ? 14 : 7, 0),
-                };
-                cell.Children.Add(button);
+                button = new ActionButton(view, "IslandSmallButton", showLabel: false, id => input.Action(Key, id), 12) { Margin = new Thickness(-3, 0, 3, 0) };
+                line.Children.Add(button);
             }
-            tiles.Children.Add(cell);
+            line.Children.Add(label);
+            grid.Children.Add(new StackPanel { Margin = new Thickness(0, 0, wide ? 0 : Gap, 0), Children = { line, bar } });
             _levels.Add((bar, label, value, button));
         }
-        Body.Children.Add(tiles);
+        Body.Children.Add(grid);
+        // Dört satır (Aux da ekliyse) sıkışır, üçü ferah durur.
+        foreach (FrameworkElement cell in grid.Children)
+            cell.Height = Math.Min(32, Math.Floor(view.Theme.PageHeight / Math.Ceiling(sliders.Count / (double)grid.Columns)));
     }
 
     protected override void Write(ContentEntry entry)
     {
-        _head.Set(entry.Content);
         for (int i = 0; i < _levels.Count; i++)
         {
             var slider = entry.Content.Sliders![i];
             var (bar, label, value, button) = _levels[i];
             bar.Value = slider.Value;
+            bar.Ink = slider.Action?.Selected == true ? ContentView.Secondary : Brushes.White;
             ContentView.SetText(label, slider.Label);
             ContentView.SetText(value, Percent(slider.Value));
-            button?.Set(slider.Action!);
+            // Kapalı ses beyaz kutuyla değil, simgesi ve soluk çubuğuyla belli olur.
+            button?.Set(slider.Action! with { Selected = false });
         }
     }
 

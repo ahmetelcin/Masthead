@@ -1,5 +1,6 @@
 using System.Globalization;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Sonar;
 
 namespace DynamicBaba.Core.Audio;
 
@@ -24,7 +25,9 @@ public static class VolumeContent
     public static IslandContent Build(VolumeState state) => new(ContentId, "Ses", Name(state), Icon(state),
         PanelOnly: true,
         Sliders: [new IslandSlider(SliderId, "Ana ses", state.Level, new IslandAction(MuteAction, "Ana sesi sustur", Icon(state), state.Muted))],
-        Facts: [new IslandFact(ClosedSlot.Volume, state.Muted ? "Sessiz" : PercentText(state), Icon(state))]);
+        Facts: [new IslandFact(ClosedSlot.Volume, state.Muted ? "Sessiz" : PercentText(state), Icon(state))],
+        // Sonar'ın sayfasında ana ses zaten var.
+        JoinTo: state.Source == VolumeSource.Sonar ? SonarContent.Page : null);
 
     /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? Notice(VolumeState? before, VolumeState now)

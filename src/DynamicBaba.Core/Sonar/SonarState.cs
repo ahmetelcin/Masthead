@@ -26,8 +26,13 @@ public static class SonarJson
     /// <summary>EQ ayarları bu kanaldan gösterilir.</summary>
     public const string PresetChannel = "media";
 
+    /// <summary>Bütün kanalların önündeki ana ses.</summary>
+    public const string MasterId = "master";
+
+    public const string AuxId = "aux";
+
     /// <summary>Gösterim sırası; adlar arayüzdeki kanal kimlikleridir.</summary>
-    public static readonly string[] ChannelIds = ["game", "chatRender", "media", "aux", "chatCapture"];
+    public static readonly string[] ChannelIds = ["game", "chatRender", "media", AuxId, "chatCapture"];
 
     /// <returns>GG adresi (127.0.0.1:port); dosya bozuk veya adres başka makineyse <c>null</c>.</returns>
     public static Uri? GgAddress(string coreProps)
@@ -74,8 +79,22 @@ public static class SonarJson
     {
         using var doc = JsonDocument.Parse(json);
         return Get(Get(doc.RootElement, "masters"), "classic") is { } values && Number(values, "volume") is { } volume
-            ? new SonarChannel("master", Math.Clamp(volume, 0, 1), Get(values, "muted") is { ValueKind: JsonValueKind.True }) : null;
+            ? new SonarChannel(MasterId, Math.Clamp(volume, 0, 1), Get(values, "muted") is { ValueKind: JsonValueKind.True }) : null;
     }
+
+    /// <summary>
+    /// Sonar'da eklenmemiş Aux kanalının sesi yine de okunur, ama sanal aygıtı yoktur; o kanal gösterilmez.
+    /// </summary>
+    public static bool HasAux(string audioDevices)
+    {
+        using var doc = JsonDocument.Parse(audioDevices);
+        return doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.EnumerateArray()
+            .Any(d => Text(d, "role") == AuxId && Get(d, "isVad") is { ValueKind: JsonValueKind.True });
+    }
+
+    /// <summary>Sayfada görünecek kanallar: ana ses, sonra kullanılanlar.</summary>
+    public static SonarChannel[] Visible(string volumes, bool hasAux) =>
+        [.. new[] { Master(volumes) }.OfType<SonarChannel>(), .. ClassicVolumes(volumes).Where(c => hasAux || c.Id != AuxId)];
 
     public static double? ChatMix(string json)
     {

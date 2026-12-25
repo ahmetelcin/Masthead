@@ -32,6 +32,31 @@ public class SonarContentTests
     }
 
     [Fact]
+    public void Unused_aux_is_hidden_and_master_comes_first()
+    {
+        Assert.True(SonarJson.HasAux("""[{"role":"media","isVad":true},{"role":"aux","isVad":true}]"""));
+        Assert.False(SonarJson.HasAux("""[{"role":"media","isVad":true},{"role":"none","isVad":false}]"""));
+        Assert.False(SonarJson.HasAux("{}"));
+        Assert.Equal(["master", "game", "chatRender", "media", "chatCapture"], SonarJson.Visible(Volumes, hasAux: false).Select(c => c.Id));
+        Assert.Contains(SonarJson.Visible(Volumes, hasAux: true), c => c.Id == "aux");
+        Assert.Equal(SonarContent.MasterVolumeRequest(0.5), SonarContent.SliderRequest("master", 0.5));
+    }
+
+    [Fact]
+    public void Notifies_the_changed_channel_but_not_the_master()
+    {
+        SonarChannel[] before = [new("master", 1, false), new("game", 0.5, false), new("media", 0.7, false)];
+        Assert.Null(SonarContent.Notice(before, [before[0] with { Volume = 0.5 }, before[1], before[2]]));
+        Assert.True(SonarContent.MasterChanged(before, [before[0] with { Volume = 0.5 }, before[1], before[2]]));
+        Assert.False(SonarContent.MasterChanged(before, [before[0], before[1] with { Volume = 0.1 }, before[2]]));
+        Assert.Null(SonarContent.Notice(before, [before[0], before[1] with { Volume = 0.501 }, before[2]]));
+        var level = SonarContent.Notice(before, [before[0], before[1], before[2] with { Volume = 0.65 }])!;
+        Assert.Equal(("Medya", "%65", 0.65), (level.Text, level.Title, level.Progress));
+        var muted = SonarContent.Notice(before, [before[0], before[1] with { Muted = true }, before[2]])!;
+        Assert.Equal((level.Id, "Oyun", "Sessiz", 0), (muted.Id, muted.Text, muted.Title, muted.Progress));
+    }
+
+    [Fact]
     public void Streamer_mode_shows_only_a_note()
     {
         var c = SonarContent.Build(State(SonarMode.Streamer));

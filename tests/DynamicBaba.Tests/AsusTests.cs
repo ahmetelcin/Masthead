@@ -9,7 +9,7 @@ public class AsusTests
     {
         var c = AsusContent.Build("Turbo", new(76, 51, false, 3600, 0), canSwitch: true)!;
         Assert.Equal(("Turbo", "Güç modu"), (c.Title, c.Text));
-        Assert.Equal(["76 °C", "51 °C", "3600 dev/dk", "duruyor"], c.Rows!.Select(r => r.Text));
+        Assert.Equal([("76 °C", "fan 3600 dev/dk"), ("51 °C", "fan duruyor")], c.Rows!.Select(r => (r.Text, r.Note)));
         Assert.Equal(AsusContent.NextModeAction, Assert.Single(c.Actions!).Id);
     }
 

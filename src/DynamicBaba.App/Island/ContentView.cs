@@ -34,12 +34,12 @@ public sealed class ContentView(IslandTheme theme)
             return Root(row, new Thickness(16, 0, 16, 0));
         if (content.Icon is not null)
         {
-            var icon = new IconBox(this, 15) { Margin = new Thickness(0, 0, 8, 0) };
+            var icon = new IconBox(this, 13) { Margin = new Thickness(0, 0, 8, 0) };
             icon.Set(content.Icon, Secondary);
             row.Children.Add(icon);
             row.MinWidth = 0;
         }
-        var title = Text(13.5, Brushes.White, FontWeights.SemiBold);
+        var title = Text(12.5, Brushes.White, FontWeights.SemiBold);
         title.Text = content.Title;
         title.MinWidth = row.MinWidth;
         title.TextAlignment = TextAlignment.Center;
@@ -47,7 +47,7 @@ public sealed class ContentView(IslandTheme theme)
         if (content.Timeline is { Countdown: true } timeline)
         {
             row.MinWidth = title.MinWidth = 0;
-            var left = Text(13.5, Brushes.White, FontWeights.SemiBold);
+            var left = Text(12.5, Brushes.White, FontWeights.SemiBold);
             left.Margin = new Thickness(8, 0, 0, 0);
             _ = new LiveTimeline(left, timeline, receivedAt, (t, position) => SetText(left, t.Label(position)));
             row.Children.Add(left);
@@ -88,7 +88,7 @@ public sealed class ContentView(IslandTheme theme)
 
     private static Shape Ring(double progress, Brush brush)
     {
-        const double thickness = 2, size = 30;
+        const double thickness = 2, size = 26;
         const double radius = (size - thickness) / 2;
         if (progress >= 1)
             return new Ellipse { Width = size, Height = size, Stroke = brush, StrokeThickness = thickness };

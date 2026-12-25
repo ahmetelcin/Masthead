@@ -9,7 +9,7 @@ namespace DynamicBaba.App.Island.Pages;
 /// <summary>Geçen süre, çubuk ve toplam süre. Kendi kendine ilerler.</summary>
 public sealed class TimelineBar : DockPanel
 {
-    private const double FontSize = 11.5;
+    private const double FontSize = 11;
 
     private readonly ContentView _view;
     private readonly TextBlock _label;
@@ -23,7 +23,7 @@ public sealed class TimelineBar : DockPanel
     {
         _view = view;
         _current = entry.Content.Timeline!;
-        _bar = new DragBar("Süre", _current.CanSeek ? input : null, new ControlRef(entry.Key)) { Thickness = 5, Margin = new Thickness(8, 0, 8, 0) };
+        _bar = new DragBar("Süre", _current.CanSeek ? input : null, new ControlRef(entry.Key)) { Thickness = 4, Margin = new Thickness(8, 0, 8, 0) };
         _label = view.Text(FontSize, ContentView.Secondary, FontWeights.Normal);
         Children.Add(_label);
         if (!_current.Countdown)

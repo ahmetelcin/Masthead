@@ -4,12 +4,17 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace DynamicBaba.App.Island;
 
 /// <summary>0–1 arası değer çubuğu. Girdi verilmezse yalnızca gösterir.</summary>
 public sealed class DragBar : FrameworkElement
 {
+    /// <summary>Çizilen değer; <see cref="Smooth"/> ise gerçek değere kayarak yetişir.</summary>
+    private static readonly DependencyProperty ShownProperty = DependencyProperty.Register("Shown", typeof(double), typeof(DragBar),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    private static readonly Duration SlideTime = TimeSpan.FromMilliseconds(140);
 
     private readonly IslandInput? _input;
     private readonly Core.State.ControlRef _control;
@@ -27,8 +32,8 @@ public sealed class DragBar : FrameworkElement
 
     public double Thickness { get; init; } = 4;
 
-    /// <summary>Kalın çubuk: bütün kutu dolar, tutma noktası yoktur.</summary>
-    public bool Fills { get; init; }
+    /// <summary>Tuşla adım adım değişen değer zıplamadan aksın.</summary>
+    public bool Smooth { get; init; }
 
     public Brush Ink
     {
@@ -42,7 +47,7 @@ public sealed class DragBar : FrameworkElement
         }
     }
 
-    private double Knob => Fills || _input is null ? 0 : 5;
+    private double Knob => _input is null ? 0 : 4;
 
     /// <summary>Kullanıcı sürüklerken gösterilen değer değişti.</summary>
     public event Action<double>? Dragged;
@@ -57,20 +62,23 @@ public sealed class DragBar : FrameworkElement
             if (_value == value)
                 return;
             _value = value;
-            InvalidateVisual();
+            if (Smooth && IsVisible)
+                BeginAnimation(ShownProperty, new DoubleAnimation(value, SlideTime) { EasingFunction = new QuadraticEase() });
+            else
+                SetValue(ShownProperty, value);
         }
     }
 
     protected override void OnRender(DrawingContext dc)
     {
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // Tıklama alanı.
-        double x = Knob + _value * Math.Max(0, ActualWidth - 2 * Knob);
-        double height = Fills ? ActualHeight : Thickness, top = (ActualHeight - height) / 2, radius = Fills ? 12 : height / 2;
+        double x = Knob + (double)GetValue(ShownProperty) * Math.Max(0, ActualWidth - 2 * Knob);
+        double height = Thickness, top = (ActualHeight - height) / 2, radius = height / 2;
         var track = new Rect(0, top, ActualWidth, height);
         // Dolu kısım zeminin yuvarlak köşesine göre kesilir; düşük değerde ezilmiş görünmez.
-        dc.DrawRoundedRectangle(Fills ? ContentView.Tile : ContentView.Track, null, track, radius, radius);
+        dc.DrawRoundedRectangle(ContentView.Track, null, track, radius, radius);
         dc.PushClip(new RectangleGeometry(track, radius, radius));
-        dc.DrawRectangle(Fills ? ContentView.TileFill : _ink, null, new Rect(0, top, x, height));
+        dc.DrawRectangle(_ink, null, new Rect(0, top, x, height));
         dc.Pop();
         if (Knob > 0)
             dc.DrawEllipse(_ink, null, new Point(x, ActualHeight / 2), Knob, Knob);

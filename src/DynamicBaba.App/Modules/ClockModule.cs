@@ -23,7 +23,7 @@ public sealed class ClockModule : IIslandModule
             var now = DateTime.Now;
             string time = now.ToString("t", CultureInfo.CurrentCulture);
             context.Publish(new IslandContent(ContentId, time, now.ToString("d MMMM dddd", CultureInfo.CurrentCulture), new IslandIcon("\uE823"),
-                Layout: IslandLayout.Number,
+                Layout: IslandLayout.Summary,
                 Facts: [new(ClosedSlot.Time, time), new(ClosedSlot.Date, now.ToString("d MMM ddd", CultureInfo.CurrentCulture))]));
             // Zamanlayıcı birkaç ms erken uyanabilir; küçük pay eski dakikayı yazmayı önler.
             var untilNextMinute = TimeSpan.FromMinutes(1) - TimeSpan.FromTicks(now.Ticks % TimeSpan.TicksPerMinute)

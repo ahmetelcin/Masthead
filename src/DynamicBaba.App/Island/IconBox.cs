@@ -45,18 +45,15 @@ public sealed class ActionButton : Button
 {
     private readonly IconBox _icon;
     private readonly TextBlock? _label;
-    private readonly bool _onLight;
     private IslandAction? _action;
 
-    /// <param name="onLight">Düğmenin zemini hep açık renkli, simgesi koyu.</param>
-    public ActionButton(ContentView view, string style, bool showLabel, Action<string> onClick, double iconSize = 12, bool onLight = false)
+    public ActionButton(ContentView view, string style, bool showLabel, Action<string> onClick, double iconSize = 12)
     {
-        _onLight = onLight;
         Style = (Style)Application.Current.FindResource(style);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         row.Children.Add(_icon = new IconBox(view, iconSize));
         if (showLabel)
-            row.Children.Add(_label = view.Text(12.5, Brushes.White, FontWeights.SemiBold));
+            row.Children.Add(_label = view.Text(12, Brushes.White, FontWeights.SemiBold));
         Content = row;
         Click += (_, _) => onClick(_action!.Id);
     }
@@ -66,7 +63,7 @@ public sealed class ActionButton : Button
         if (_action == action)
             return;
         _action = action;
-        var ink = action.Selected || _onLight ? Brushes.Black : Brushes.White;
+        var ink = action.Selected ? Brushes.Black : Brushes.White;
         _icon.Set(action.Icon, ink);
         if (_label is not null)
         {

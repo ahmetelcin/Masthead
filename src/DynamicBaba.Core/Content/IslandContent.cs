@@ -7,6 +7,7 @@ namespace DynamicBaba.Core.Content;
 /// <param name="PanelOnly">Yalnızca açık panelde sayfa olarak durur, haplarda yer kaplamaz.</param>
 /// <param name="Layout">Sayfanın düzeni; verilmezse içerikte ne varsa ona göre seçilir.</param>
 /// <param name="Playing">Müzik şu an çalıyor.</param>
+/// <param name="JoinTo">O sayfa varsa bu içerik ayrı sayfa olmaz, satırları ona eklenir.</param>
 /// <param name="Facts">Kapalı adanın bölümlerinde durabilecek kısa bilgiler.</param>
 public sealed record IslandContent(
     string Id,
@@ -21,15 +22,16 @@ public sealed record IslandContent(
     IReadOnlyList<IslandRow>? Rows = null,
     IslandLayout Layout = IslandLayout.Auto,
     bool Playing = false,
-    IReadOnlyList<IslandFact>? Facts = null);
+    IReadOnlyList<IslandFact>? Facts = null,
+    ContentKey? JoinTo = null);
 
 public enum IslandLayout
 {
     Auto,
     /// <summary>Büyük kapak, süre ve oynatma düğmeleri. Kapalı adada müzik bölümlerini kullanır.</summary>
     Media,
-    /// <summary>Başlık dev yazılır.</summary>
-    Number,
+    /// <summary>Büyük başlık ve yanında bütün modüllerin kısa bilgileri.</summary>
+    Summary,
     /// <summary>Düğmeler büyük seçenek kutularıdır.</summary>
     Choices,
 }
@@ -53,5 +55,6 @@ public readonly record struct ContentKey(string ModuleId, string ContentId);
 public sealed record ContentEntry(ContentKey Key, IslandContent Content, long ReceivedAt);
 
 /// <summary>Yalnızca gösterilen satır: solda ad, sağda değer.</summary>
+/// <param name="Note">Adın yanında soluk açıklama.</param>
 /// <param name="Value">0 ile 1 arası; verilirse arada çubuk çizilir.</param>
-public sealed record IslandRow(string Id, string Label, string Text, double? Value = null);
+public sealed record IslandRow(string Id, string Label, string Text, double? Value = null, IslandIcon? Icon = null, string? Note = null);

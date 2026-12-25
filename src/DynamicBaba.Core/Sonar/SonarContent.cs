@@ -7,6 +7,8 @@ namespace DynamicBaba.Core.Sonar;
 public static class SonarContent
 {
     public const string ContentId = "mixer", PresetsId = "eq";
+    public static ContentKey Page { get; } = new("sonar", ContentId);
+
     public const string StreamerNote = "Yayıncı modu desteklenmiyor";
 
     private const string ChatMixId = "chatMix", MutePrefix = "mute:", PresetPrefix = "eq:";
@@ -28,6 +30,34 @@ public static class SonarContent
 
         return new IslandContent(ContentId, "Sonar", Icon: icon, Sliders: sliders, PanelOnly: true);
     }
+
+    /// <summary>Değişen kanalın sesi. Ana sesi ses modülü gösterir.</summary>
+    /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
+    public static IslandContent? Notice(IReadOnlyList<SonarChannel> before, IReadOnlyList<SonarChannel> now)
+    {
+        static (int, bool) Shown(SonarChannel c) => (Percent(c), c.Muted);
+        var changed = now.FirstOrDefault(c => c.Id != SonarJson.MasterId
+            && before.FirstOrDefault(b => b.Id == c.Id) is { } old && Shown(old) != Shown(c));
+        // Kimlik hep aynı: kanaldan kanala geçince bildirimler sıraya girmez, yerinde değişir.
+        return changed is null ? null : new IslandContent("channel",
+            changed.Muted ? "Sessiz" : string.Create(CultureInfo.InvariantCulture, $"%{Percent(changed)}"),
+            Label(changed.Id), new IslandIcon(changed.Muted ? MuteGlyph : Glyph(changed.Id)), changed.Muted ? 0 : changed.Volume);
+    }
+
+    /// <summary>Ana ses bütün kanalları birlikte oynatır; o zaman tek tek kanallar anlatılmaz.</summary>
+    public static bool MasterChanged(IReadOnlyList<SonarChannel> before, IReadOnlyList<SonarChannel> now) =>
+        before.FirstOrDefault(c => c.Id == SonarJson.MasterId) != now.FirstOrDefault(c => c.Id == SonarJson.MasterId);
+
+    private static int Percent(SonarChannel channel) => (int)Math.Round(channel.Volume * 100);
+
+    private static string Glyph(string channel) => channel switch
+    {
+        "game" => "\uE7FC",
+        "chatRender" => "\uE8BD",
+        "media" => "\uE8D6",
+        "chatCapture" => "\uE720",
+        _ => SoundGlyph,
+    };
 
     /// <summary>EQ ayarları ayrı bir sayfadır; kanallarla birlikte sabit boya sığmaz.</summary>
     /// <returns>Seçecek ayar yoksa <c>null</c>.</returns>
@@ -51,7 +81,7 @@ public static class SonarContent
     /// <returns>Değer artık geçerli değilse <c>null</c>.</returns>
     public static string? SliderRequest(string sliderId, double value) =>
         sliderId == ChatMixId ? $"v1/chatMix?balance={Format(value * 2 - 1)}"
-        : SonarJson.ChannelIds.Contains(sliderId) ? $"volumeSettings/classic/{sliderId}/Volume/{Format(value)}"
+        : sliderId == SonarJson.MasterId || SonarJson.ChannelIds.Contains(sliderId) ? $"volumeSettings/classic/{sliderId}/Volume/{Format(value)}"
         : null;
 
     public static string MasterVolumeRequest(double value) => $"volumeSettings/classic/master/Volume/{Format(value)}";
@@ -86,6 +116,7 @@ public static class SonarContent
 
     private static string Label(string channel) => channel switch
     {
+        SonarJson.MasterId => "Ana",
         "game" => "Oyun",
         "chatRender" => "Sohbet",
         "media" => "Medya",

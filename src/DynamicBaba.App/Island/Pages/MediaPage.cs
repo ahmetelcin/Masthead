@@ -6,9 +6,11 @@ using DynamicBaba.Core.Media;
 
 namespace DynamicBaba.App.Island.Pages;
 
-/// <summary>Büyük kapak, süre ve ortada yuvarlak oynat düğmesi.</summary>
+/// <summary>Kapak, yanında ad, sanatçı ve düğmeler; altta süre.</summary>
 public sealed class MediaPage : Page
 {
+    private const double Cover = 66;
+
     private readonly IconBox _cover;
     private readonly TextBlock _title, _artist;
     private readonly TimelineBar? _timeline;
@@ -16,27 +18,25 @@ public sealed class MediaPage : Page
 
     public MediaPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
-        var top = new DockPanel { Height = 84 };
-        top.Children.Add(_cover = new IconBox(view, 84, 16, 34) { Margin = new Thickness(0, 0, 16, 0) });
-        _title = view.Text(19, Brushes.White, FontWeights.SemiBold);
-        _title.FontFamily = ContentView.DisplayFont;
-        _artist = view.Text(14, ContentView.Secondary, FontWeights.Normal);
-        _artist.Margin = new Thickness(0, 2, 0, 0);
-        top.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist } });
-        Top(top, 10);
-        if (entry.Content.Timeline is not null)
-            Top(_timeline = new TimelineBar(view, input, entry) { Height = 16 }, 8);
-
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
+        _title = view.Text(15, Brushes.White, FontWeights.SemiBold);
+        _title.LineHeight = 19;
+        _artist = view.Text(12.5, ContentView.Secondary, FontWeights.Normal);
+        _title.MaxWidth = _artist.MaxWidth = view.Theme.PageWidth - Cover - 13;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-7, 2, 0, 0) };
         foreach (var action in entry.Content.Actions ?? [])
         {
-            bool main = action.Id == MediaContent.ToggleAction;
-            var button = new ActionButton(view, main ? "IslandPlayButton" : "IslandRoundButton", showLabel: false,
-                id => input.Action(Key, id), main ? 18 : 17, onLight: main) { Margin = new Thickness(9, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+            var button = new ActionButton(view, "IslandRoundButton", showLabel: false, id => input.Action(Key, id),
+                action.Id == MediaContent.ToggleAction ? 17 : 14) { Margin = new Thickness(0, 0, 4, 0) };
             _actions.Add(button);
             buttons.Children.Add(button);
         }
-        Body.Children.Add(buttons);
+        var top = new DockPanel { Height = Cover };
+        top.Children.Add(_cover = new IconBox(view, Cover, 12, 26) { Margin = new Thickness(0, 0, 13, 0) });
+        top.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist, buttons } });
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { top } };
+        if (entry.Content.Timeline is not null)
+            stack.Children.Add(_timeline = new TimelineBar(view, input, entry) { Height = 16, Margin = new Thickness(0, 9, 0, 0) });
+        Body.Children.Add(stack);
     }
 
     protected override void Write(ContentEntry entry)

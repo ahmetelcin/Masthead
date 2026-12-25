@@ -23,8 +23,8 @@ public class BatteryTests
     public void Shows_laptop_and_earbuds_on_one_page()
     {
         var c = ContentRules.Normalize(BatteryContent.Build(new(80, PowerState.Holding, Limit: 80), new(null, 47)))!;
-        Assert.Equal([("Laptop", "%80", 0.8), ("Sol kulaklık", "Kutuda", null), ("Sağ kulaklık", "%47", 0.47)],
-            c.Rows!.Select(r => (r.Label, r.Text, r.Value)));
+        Assert.Equal([("Laptop", "%80", 0.8, "Sınırda, prizde"), ("Kulaklık", "%47", 0.47, "Sol kutuda · Sağ %47")],
+            c.Rows!.Select(r => (r.Label, r.Text, r.Value, r.Note)));
         Assert.True(c.PanelOnly);
         Assert.Single(BatteryContent.Build(null, new(null, null))!.Rows!);
         Assert.Null(BatteryContent.Build(null, null));

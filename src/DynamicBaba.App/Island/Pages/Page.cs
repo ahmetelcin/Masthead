@@ -52,10 +52,10 @@ public abstract class Page
         Page page = c.Layout switch
         {
             IslandLayout.Media => new MediaPage(entry, view, input),
-            IslandLayout.Number => new NumberPage(entry, view, input),
+            IslandLayout.Summary => new SummaryPage(entry, view, input),
             IslandLayout.Choices when c.Actions is not null => new ChoicesPage(entry, view, input),
             _ when c.Sliders is not null => new LevelsPage(entry, view, input),
-            _ when c.Rows is not null => new CardsPage(entry, view, input),
+            _ when c.Rows is not null => new ListPage(entry, view, input),
             _ => new PlainPage(entry, view, input),
         };
         page.Write(entry);
@@ -82,15 +82,15 @@ public abstract class Page
 
         public Head(ContentView view, UIElement? right = null)
         {
-            Height = 26;
+            Height = 22;
             if (right is not null)
             {
                 SetDock(right, Dock.Right);
                 Children.Add(right);
             }
-            _title = view.Text(16, Brushes.White, FontWeights.SemiBold);
-            _text = view.Text(12.5, ContentView.Secondary, FontWeights.Normal);
-            _text.Margin = new Thickness(8, 3, 0, 0);
+            _title = view.Text(13, Brushes.White, FontWeights.SemiBold);
+            _text = view.Text(11.5, ContentView.Secondary, FontWeights.Normal);
+            _text.Margin = new Thickness(7, 1, 0, 0);
             Children.Add(_title);
             Children.Add(_text);
         }
@@ -101,20 +101,4 @@ public abstract class Page
             ContentView.SetText(_text, content.Text ?? "");
         }
     }
-
-    /// <summary>Eşit kutulardan oluşan ızgara.</summary>
-    protected static System.Windows.Controls.Primitives.UniformGrid Tiles(int count, int columns) => new()
-    {
-        Columns = columns,
-        Rows = (count + columns - 1) / columns,
-        Margin = new Thickness(-3),
-    };
-
-    protected static Border Tile(UIElement child) => new()
-    {
-        Background = ContentView.Tile,
-        CornerRadius = new CornerRadius(12),
-        Margin = new Thickness(3),
-        Child = child,
-    };
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Diagnostics;
+using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Media;
 using DynamicBaba.Core.Modules;
@@ -13,6 +14,9 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
     public const string ModuleId = "test";
     private const string ActivityId = "activity", SongId = "song", CountdownId = "countdown", MixerId = "mixer", PresetsId = "eq";
     private const string StopAction = "stop", PlayAction = MediaContent.ToggleAction, MutePrefix = "mute:";
+
+    private static readonly BluetoothPeer[] FakeDevices =
+        [new("pad", "Xbox Wireless Controller", 50), new("mouse", "Fare", 85), new("phone", "Telefon")];
 
     // Gerçek uygulamalar isteği hemen uygulamaz; gecikme, eski değerlerin geri gelmesini taklit eder.
     private static readonly TimeSpan Lag = TimeSpan.FromMilliseconds(300);
@@ -43,6 +47,12 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
             StartCountdown();
         if (initial.Contains("mixer"))
             ShowMixer();
+        // "devices=3": pil sayfasına katılan sahte Bluetooth aygıtları.
+        if (initial.FirstOrDefault(i => i.StartsWith("devices=", StringComparison.Ordinal)) is { } devices
+            && int.TryParse(devices["devices=".Length..], CultureInfo.InvariantCulture, out int count))
+        {
+            context.Publish(BluetoothContent.Build([.. FakeDevices.Take(count)])!);
+        }
         return Task.CompletedTask;
     }
 

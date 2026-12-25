@@ -10,7 +10,7 @@ namespace DynamicBaba.App.Island;
 public sealed class MusicBars : FrameworkElement
 {
     private const int Count = 4;
-    private const double BarWidth = 3, Gap = 3, Low = 0.18;
+    private const double BarWidth = 2.5, Gap = 2.5, Low = 0.18;
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(50);
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = Frame };
@@ -22,7 +22,7 @@ public sealed class MusicBars : FrameworkElement
     public MusicBars()
     {
         Width = Count * BarWidth + (Count - 1) * Gap;
-        Height = 18;
+        Height = 14;
         _timer.Tick += (_, _) => Advance();
         IsVisibleChanged += (_, _) => Toggle();
     }

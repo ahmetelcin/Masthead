@@ -59,6 +59,13 @@ public static class ClosedSlots
         return new ClosedFace(Face(layout.Left), Face(layout.Center), Face(layout.Right));
     }
 
+    /// <summary>Özet sayfasında saatin yanındaki satırlar.</summary>
+    public static IslandRow[] Summary(IReadOnlyList<ContentEntry> contents) =>
+        [.. contents.SelectMany(c => c.Content.Facts ?? [])
+            .Where(f => f.Slot is not (ClosedSlot.Time or ClosedSlot.Date))
+            .DistinctBy(f => f.Slot).OrderBy(f => f.Slot)
+            .Select(f => new IslandRow(f.Slot.ToString(), Name(f.Slot), f.Text, Icon: f.Icon))];
+
     /// <summary>Bildirimin yanında kalan küçük müzik hapı.</summary>
     public static ClosedFace Mini(IslandContent song) => new(Song(ClosedSlot.Cover, song), null, Song(ClosedSlot.Bars, song));
 

@@ -6,11 +6,18 @@ namespace DynamicBaba.App.Platform;
 [GeneratedComInterface, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
 internal partial interface IMMDeviceEnumerator
 {
-    void EnumAudioEndpoints(int flow, uint stateMask, out nint devices);
+    void EnumAudioEndpoints(int flow, uint stateMask, out IMMDeviceCollection devices);
     [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice? device);
     void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
     void RegisterEndpointNotificationCallback(IMMNotificationClient client);
     void UnregisterEndpointNotificationCallback(IMMNotificationClient client);
+}
+
+[GeneratedComInterface, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E")]
+internal partial interface IMMDeviceCollection
+{
+    int GetCount();
+    IMMDevice Item(int index);
 }
 
 [GeneratedComInterface, Guid("D666063F-1587-4E43-81F1-B948E807363F")]
@@ -135,7 +142,7 @@ internal sealed partial class DefaultOutput(Action changed) : IDisposable
         (_volume, _id, Name) = (null, null, null);
     }
 
-    private static string ReadName(IMMDevice device)
+    internal static string ReadName(IMMDevice device)
     {
         device.OpenPropertyStore(0, out var store);
         var value = store.GetValue(FriendlyName);
@@ -149,7 +156,7 @@ internal sealed partial class DefaultOutput(Action changed) : IDisposable
         }
     }
 
-    private static IMMDeviceEnumerator CreateEnumerator()
+    internal static IMMDeviceEnumerator CreateEnumerator()
     {
         Marshal.ThrowExceptionForHR(CoCreateInstance(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), 0, 23,
             typeof(IMMDeviceEnumerator).GUID, out var devices));
@@ -170,7 +177,7 @@ internal sealed partial class DefaultOutput(Action changed) : IDisposable
     }
 
     [GeneratedComClass]
-    private sealed partial class Callback(Action changed) : IAudioEndpointVolumeCallback, IMMNotificationClient
+    internal sealed partial class Callback(Action changed) : IAudioEndpointVolumeCallback, IMMNotificationClient
     {
         public void OnNotify(nint data) => changed();
 
@@ -184,5 +191,63 @@ internal sealed partial class DefaultOutput(Action changed) : IDisposable
         public void OnDeviceAdded(nint id) { }
         public void OnDeviceRemoved(nint id) { }
         public void OnPropertyValueChanged(nint id, PropertyKey key) { }
+    }
+}
+
+/// <summary>
+/// Adı verilen koşula uyan çıkış aygıtlarının sesini dinler. Sonar kanal sesini değiştirince kendi
+/// sanal aygıtının sesini de değiştirir; böylece yoklamadan haber alınır.
+/// </summary>
+/// <param name="changed">Windows'un ses thread'inde çağrılır, kısa sürmeli.</param>
+internal sealed class OutputWatch(Func<string, bool> matches, Action changed) : IDisposable
+{
+    private const int Render = 0, Active = 1;
+
+    private readonly IMMDeviceEnumerator _devices = DefaultOutput.CreateEnumerator();
+    private readonly DefaultOutput.Callback _callback = new(changed);
+    private readonly Dictionary<string, IAudioEndpointVolume> _volumes = [];
+
+    /// <summary>Yeni aygıtları dinlemeye başlar, kalkanları bırakır.</summary>
+    public void Refresh()
+    {
+        _devices.EnumAudioEndpoints(Render, Active, out var found);
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0, count = found.GetCount(); i < count; i++)
+        {
+            var device = found.Item(i);
+            string id = device.GetId();
+            if (_volumes.ContainsKey(id))
+            {
+                present.Add(id);
+                continue;
+            }
+            if (!matches(DefaultOutput.ReadName(device)))
+                continue;
+            device.Activate(typeof(IAudioEndpointVolume).GUID, 23 /* CLSCTX_ALL */, 0, out var volume);
+            volume.RegisterControlChangeNotify(_callback);
+            _volumes[id] = volume;
+            present.Add(id);
+        }
+        foreach (string gone in _volumes.Keys.Except(present).ToArray())
+            Release(gone);
+    }
+
+    private void Release(string id)
+    {
+        _volumes.Remove(id, out var volume);
+        try
+        {
+            volume!.UnregisterControlChangeNotify(_callback);
+        }
+        catch (COMException)
+        {
+            // Aygıt çıkarılmış.
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (string id in _volumes.Keys.ToArray())
+            Release(id);
     }
 }

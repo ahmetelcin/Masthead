@@ -5,6 +5,20 @@ namespace DynamicBaba.Tests;
 
 public class PageTests
 {
+    [Fact]
+    public void Joined_content_adds_its_rows_instead_of_a_page()
+    {
+        ContentKey list = new("battery", "battery"), extra = new("bluetooth", "devices"), clock = new("clock", "now");
+        var m = new IslandStateMachine(new ContentOrder([]), idle: clock);
+        m.Publish(extra, new("devices", "Bluetooth", PanelOnly: true, Rows: [new("m", "Fare", "Bağlı")], JoinTo: list));
+        Assert.Equal([extra], m.Current.Contents.Select(c => c.Key));
+        m.Publish(list, new("battery", "Cihazlar", PanelOnly: true, Rows: [new("l", "Laptop", "%80")], Facts: [new(ClosedSlot.Laptop, "%80")]));
+        m.Publish(clock, new("now", "14:32", Layout: IslandLayout.Summary, Facts: [new(ClosedSlot.Time, "14:32")]));
+        Assert.Equal([clock, list], m.Current.Contents.Select(c => c.Key).OrderByDescending(k => k.ModuleId));
+        Assert.Equal(["Laptop", "Fare"], m.Current.Contents.Single(c => c.Key == list).Content.Rows!.Select(r => r.Label));
+        Assert.Equal(["%80"], m.Current.Contents.Single(c => c.Key == clock).Content.Rows!.Select(r => r.Text));
+    }
+
     private static readonly ContentKey Clock = new("clock", "now"), Song = new("song", "1"), Sonar = new("sonar", "mix");
     private readonly IslandStateMachine _m = new(new ContentOrder([]), idle: Clock);
 

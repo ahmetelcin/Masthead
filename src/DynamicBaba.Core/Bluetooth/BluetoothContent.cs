@@ -1,5 +1,6 @@
 using System.Globalization;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Power;
 
 namespace DynamicBaba.Core.Bluetooth;
 
@@ -14,7 +15,8 @@ public static class BluetoothContent
     /// <returns>Bağlı aygıt yoksa <c>null</c>.</returns>
     public static IslandContent? Build(IReadOnlyCollection<BluetoothPeer> peers) => peers.Count == 0 ? null
         : new IslandContent(ContentId, "Bluetooth", $"{peers.Count} aygıt bağlı", Icon, PanelOnly: true,
-            Rows: [.. peers.Select(p => new IslandRow(p.Id, p.Name, p.Battery is { } b ? Percent(b) : "Bağlı", p.Battery / 100.0))]);
+            Rows: [.. peers.Select(p => new IslandRow(p.Id, p.Name, p.Battery is { } b ? Percent(b) : "Bağlı", p.Battery / 100.0, Icon))],
+            JoinTo: BatteryContent.Page);
 
     /// <summary>İki durum arasında bağlanan ve kopan aygıtların bildirimleri.</summary>
     public static IEnumerable<IslandContent> Notices(IReadOnlyCollection<BluetoothPeer> before, IReadOnlyCollection<BluetoothPeer> now)

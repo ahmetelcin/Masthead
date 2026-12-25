@@ -75,7 +75,7 @@ internal sealed class SonarClient : IDisposable
         var mode = await ReadModeAsync(ct);
         if (mode != SonarMode.Classic)
             return new SonarState(mode, [], null, [], null);
-        var channels = SonarJson.ClassicVolumes(await GetAsync("volumeSettings/classic", ct));
+        var channels = SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), SonarJson.HasAux(await GetAsync("audioDevices", ct)));
         var selected = SonarJson.Selected(await ReadConfigsAsync("configs/selected", ct));
         double? chatMix = null;
         try
@@ -88,6 +88,10 @@ internal sealed class SonarClient : IDisposable
         }
         return new SonarState(mode, channels, chatMix, presets, selected);
     }
+
+    /// <summary>Tek istek: ses değişirken art arda okunabilecek kadar ucuz.</summary>
+    public async Task<SonarChannel[]> ReadVolumesAsync(bool hasAux, CancellationToken ct) =>
+        SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), hasAux);
 
     public async Task<SonarChannel?> ReadMasterAsync(CancellationToken ct) =>
         SonarJson.Master(await GetAsync("volumeSettings/classic", ct));

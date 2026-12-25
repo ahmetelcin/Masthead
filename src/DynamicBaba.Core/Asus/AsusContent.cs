@@ -16,16 +16,15 @@ public static class AsusContent
     public static IslandContent? Build(string? mode, AsusSensors? sensors, bool canSwitch)
     {
         var rows = new List<IslandRow>();
-        if (sensors?.CpuTemperature is { } cpu)
-            rows.Add(new("cpu", "İşlemci", Celsius(cpu)));
-        if (sensors is { GpuAsleep: true })
-            rows.Add(new("gpu", "Ekran kartı", "uykuda"));
-        else if (sensors?.GpuTemperature is { } gpu)
-            rows.Add(new("gpu", "Ekran kartı", Celsius(gpu)));
-        if (sensors?.CpuFan is { } cpuFan)
-            rows.Add(new("cpu-fan", "İşlemci fanı", Speed(cpuFan)));
-        if (sensors?.GpuFan is { } gpuFan)
-            rows.Add(new("gpu-fan", "Ekran kartı fanı", Speed(gpuFan)));
+        // Isı ve fan aynı satırdadır.
+        void Add(string id, string label, string? temperature, int? fan, string glyph)
+        {
+            if (temperature is not null || fan is not null)
+                rows.Add(new(id, label, temperature ?? "", Icon: new(glyph), Note: fan is { } speed ? $"fan {Speed(speed)}" : null));
+        }
+        Add("cpu", "İşlemci", sensors?.CpuTemperature is { } cpu ? Celsius(cpu) : null, sensors?.CpuFan, "\uE950");
+        Add("gpu", "Ekran kartı", sensors is { GpuAsleep: true } ? "uykuda"
+            : sensors?.GpuTemperature is { } gpu ? Celsius(gpu) : null, sensors?.GpuFan, "\uE7F4");
         if (mode is null && rows.Count == 0)
             return null;
         var facts = new List<IslandFact>();

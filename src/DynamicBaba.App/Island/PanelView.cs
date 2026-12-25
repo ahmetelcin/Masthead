@@ -7,7 +7,7 @@ using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App.Island;
 
-/// <summary>Açık panel: hep aynı boyda, solda değişen sayfa, sağda yerinde duran simgeler.</summary>
+/// <summary>Açık panel: hep aynı boyda, solda değişen sayfa, sağda yerinde duran noktalar.</summary>
 public sealed class PanelView
 {
     private readonly ContentView _view;
@@ -24,10 +24,10 @@ public sealed class PanelView
         _input = input;
         var theme = view.Theme;
         _pages = new ContentSwitcher(animator);
-        _rail = new PageRail(view, input, theme.PanelHeight - 16)
+        _rail = new PageRail(input, theme.PanelHeight - 16)
         {
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 0, 11, 0),
+            Margin = new Thickness(0, 0, 5, 0),
         };
         Root = new Grid
         {

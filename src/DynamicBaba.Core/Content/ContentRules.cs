@@ -10,7 +10,7 @@ public static class ContentRules
     public const int MaxText = 200;
     public const int MaxLabel = 24;
     public const int MaxActions = 6;
-    public const int MaxSliders = 6;
+    public const int MaxSliders = 8;
     public const int MaxRows = 8;
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
@@ -76,6 +76,8 @@ public static class ContentRules
             {
                 Label = Clip(r.Label, MaxLabel) ?? r.Id,
                 Text = Clip(r.Text, MaxRowText) ?? "",
+                Icon = Normalize(r.Icon),
+                Note = Clip(r.Note, MaxRowText),
                 Value = r.Value is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : null,
             })
             .ToArray();

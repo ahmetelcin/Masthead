@@ -1,9 +1,10 @@
 using System.Windows;
+using System.Windows.Controls;
 using DynamicBaba.Core.Content;
 
 namespace DynamicBaba.App.Island.Pages;
 
-/// <summary>Birini seçmek için büyük kutular; ör. EQ ayarları.</summary>
+/// <summary>Birini seçmek için küçük kutular; ör. EQ ayarları.</summary>
 public sealed class ChoicesPage : Page
 {
     private readonly Head _head;
@@ -11,14 +12,17 @@ public sealed class ChoicesPage : Page
 
     public ChoicesPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
-        Top(_head = new Head(view), 10);
+        Top(_head = new Head(view), 6);
         int count = entry.Content.Actions!.Count;
-        var tiles = Tiles(count, count is 1 or 2 or 4 ? 2 : 3);
-        tiles.MaxHeight = tiles.Rows * 62 + 6;
-        tiles.VerticalAlignment = VerticalAlignment.Stretch;
+        var tiles = new System.Windows.Controls.Primitives.UniformGrid
+        {
+            Columns = count is 1 or 2 or 4 ? 2 : 3,
+            Margin = new Thickness(-3),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
         foreach (var _ in entry.Content.Actions)
         {
-            var button = new ActionButton(view, "IslandTileButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(3) };
+            var button = new ActionButton(view, "IslandTileButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(3), Height = 27 };
             _choices.Add(button);
             tiles.Children.Add(button);
         }

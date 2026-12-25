@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Audio;
@@ -15,8 +16,11 @@ public sealed class VolumeModule : IIslandModule
     public const string ModuleId = "volume";
 
     private static readonly TimeSpan NoticeTime = TimeSpan.FromSeconds(1.5);
-    /// <summary>Tuşa basınca Windows'un haberi Sonar'ın yeni değerinden önce gelebilir.</summary>
-    private static readonly TimeSpan SonarDelay = TimeSpan.FromMilliseconds(120);
+    /// <summary>
+    /// Tuşa basınca Windows'un haberi Sonar'ın yeni değerinden önce gelebilir. Ses değiştikçe sık
+    /// okunur, bir süre değişmeyince bırakılır.
+    /// </summary>
+    private static readonly TimeSpan FollowInterval = TimeSpan.FromMilliseconds(30), FollowTime = TimeSpan.FromMilliseconds(400);
 
     private readonly SonarClient _sonar = new();
     private readonly SemaphoreSlim _wake = new(0, 1);
@@ -34,34 +38,37 @@ public sealed class VolumeModule : IIslandModule
         while (true)
         {
             await RefreshAsync(notify: true, ct);
-            if (_state is { Source: VolumeSource.Sonar })
+            for (long last = Stopwatch.GetTimestamp(); _state is { Source: VolumeSource.Sonar } && Stopwatch.GetElapsedTime(last) < FollowTime;)
             {
-                await Task.Delay(SonarDelay, ct);
-                await RefreshAsync(notify: true, ct);
+                await Task.Delay(FollowInterval, ct);
+                if (await RefreshAsync(notify: true, ct))
+                    last = Stopwatch.GetTimestamp();
             }
             await _wake.WaitAsync(ct);
         }
     }
 
-    private async Task RefreshAsync(bool notify, CancellationToken ct)
+    /// <returns>Ses değiştiyse <c>true</c>.</returns>
+    private async Task<bool> RefreshAsync(bool notify, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
         {
             var now = await ReadAsync(ct);
             if (now == _state)
-                return;
+                return false;
             if (now is null)
             {
                 _state = null;
                 _context!.Remove(VolumeContent.ContentId);
-                return;
+                return true;
             }
             // Panel açıkken değer zaten sayfada görünür; ada bu bildirimi kendisi atar.
             if (notify && VolumeContent.Notice(_state, now) is { } notice)
                 _context!.Notify(notice, NoticeTime, transient: true);
             _state = now;
             _context!.Publish(VolumeContent.Build(now));
+            return true;
         }
         finally
         {
@@ -162,8 +169,10 @@ public sealed class VolumeModule : IIslandModule
     /// <summary>GG sonradan açıldıysa veya kapandıysa kaynak değişmiştir; panel açılınca yeniden bakılır.</summary>
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
-        if (open)
-            Wake();
+        if (!open)
+            // Ana ses Sonar sayfasından değiştirilmiş olabilir; bildirim göstermeden güncellenir.
+            return _output is null ? Task.CompletedTask : RefreshAsync(notify: false, ct);
+        Wake();
         return Task.CompletedTask;
     }
 

@@ -9,7 +9,7 @@ public enum HideReasons { None = 0, User = 1, Fullscreen = 2 }
 
 public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0);
 
-/// <param name="Contents">Paneldeki sayfalar, kullanıcının sırasıyla.</param>
+/// <param name="Contents">Paneldeki sayfalar, kullanıcının sırasıyla. Başka sayfaya katılanlar ayrıca yer almaz.</param>
 /// <param name="Main">Ana hap: ilk etkinlik, etkinlik yoksa boşta içeriği (saat).</param>
 /// <param name="Mini">Küçük hap: bölünmüşken ikinci etkinlik, bildirim varken ana etkinlik.</param>
 /// <param name="Face">Ana hapın bölümleri; müzik dışında bir etkinlik gösteriliyorsa <c>null</c>.</param>
@@ -310,15 +310,16 @@ public sealed class IslandStateMachine(
             : IslandMode.Closed;
 
         // Hatırlanan sayfa yoksa panel, kapalıyken ana hapta görünen içerikle açılır.
-        int page = Array.FindIndex(sorted, e => e.Key == _page);
+        var pages = Pages(sorted);
+        int page = Array.FindIndex(pages, e => e.Key == _page);
         if (page < 0)
-            page = Math.Max(0, Array.IndexOf(sorted, main));
+            page = Math.Max(0, Array.FindIndex(pages, e => e.Key == main?.Key));
         // Bildirim gelince müzik kaybolmaz, yandaki küçük hapa geçer.
         var mini = mode == IslandMode.Split ? activities[1] : mode == IslandMode.Notification ? activities.FirstOrDefault() : null;
         var song = main?.Content is { Layout: IslandLayout.Media } media ? media : null;
         var face = activities.Length > 0 && song is null ? null
             : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
-        Current = new IslandSnapshot(mode, sorted, _notification, main, mini,
+        Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, _notification is not null && !_notificationSkipped, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null);
         Changed?.Invoke(Current);
@@ -328,6 +329,17 @@ public sealed class IslandStateMachine(
             return;
         _wasExpanded = expanded;
         PanelChanged?.Invoke(expanded);
+    }
+
+    private static ContentEntry[] Pages(ContentEntry[] sorted)
+    {
+        bool Joins(ContentEntry e) => e.Content.JoinTo is { } target && target != e.Key && Array.Exists(sorted, t => t.Key == target);
+        return [.. sorted.Where(e => !Joins(e)).Select(e =>
+        {
+            IslandRow[] added = e.Content.Layout == IslandLayout.Summary ? ClosedSlots.Summary(sorted)
+                : [.. sorted.Where(j => j.Content.JoinTo == e.Key && Joins(j)).SelectMany(j => j.Content.Rows ?? [])];
+            return added.Length == 0 ? e : e with { Content = e.Content with { Rows = [.. e.Content.Rows ?? [], .. added] } };
+        })];
     }
 
     /// <summary>Etkinlik, boşta içeriği, yalnızca panelde duran.</summary>

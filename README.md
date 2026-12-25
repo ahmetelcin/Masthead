@@ -10,13 +10,13 @@ Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
 |---|---|
 | Saat | Saat ve tarih |
 | Spotify | Şarkı, kapak, sarma ve oynatma düğmeleri |
-| SteelSeries Sonar | Kanal sesleri, sustur, ChatMix, medya EQ favorileri (klasik mod) |
-| Ses | Ses tuşlarının değiştirdiği ses; Sonar açıkken Sonar'ın ana sesi |
+| SteelSeries Sonar | Ana ses ve kullanılan kanallar, klavyeden değişen kanalın bildirimi, sustur, ChatMix, medya EQ favorileri (klasik mod) |
+| Ses | Ses tuşlarının değiştirdiği ses; Sonar açıkken ana ses Sonar sayfasındadır |
 | Pil | Laptop ve Arctis GameBuds |
 | G-Helper | Güç modu, ısı, fanlar, sonraki mod |
-| Bluetooth | Bağlı aygıtlar ve pilleri |
+| Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
 
-Panelde tekerlek sayfa değiştirir; sağdaki simgelere tıklanabilir. Sayfayı sıralamak için simgesini
+Panelde tekerlek sayfa değiştirir; sağdaki noktalara da tıklanabilir. Sayfayı sıralamak için noktasını
 yukarı aşağı sürükle.
 
 ## Kapalı ada

@@ -20,28 +20,28 @@ public sealed class PlainPage : Page
         var c = entry.Content;
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var top = new DockPanel();
-        top.Children.Add(_icon = new IconBox(view, 52, 14, 24) { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top });
-        _title = view.Text(17, Brushes.White, FontWeights.SemiBold);
+        top.Children.Add(_icon = new IconBox(view, 34, 10, 16) { Margin = new Thickness(0, 0, 11, 0), VerticalAlignment = VerticalAlignment.Top });
+        _title = view.Text(13.5, Brushes.White, FontWeights.SemiBold);
         var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title } };
         if (c.Text is not null)
         {
-            _text = view.Text(13.5, ContentView.Secondary, FontWeights.Normal);
+            _text = view.Text(12, ContentView.Secondary, FontWeights.Normal);
             _text.TextWrapping = TextWrapping.Wrap;
-            _text.LineHeight = 18;
+            _text.LineHeight = 16;
             _text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            _text.MaxHeight = c.Actions is null && c.Timeline is null && c.Progress is null ? 108 : 54;
+            _text.MaxHeight = c.Actions is null && c.Timeline is null && c.Progress is null ? 64 : 16;
             _text.Margin = new Thickness(0, 2, 0, 0);
             lines.Children.Add(_text);
         }
         top.Children.Add(lines);
         stack.Children.Add(top);
         if (c.Timeline is not null)
-            stack.Children.Add(_timeline = new TimelineBar(view, input, entry) { Margin = new Thickness(0, 12, 0, 0) });
+            stack.Children.Add(_timeline = new TimelineBar(view, input, entry) { Margin = new Thickness(0, 8, 0, 0) });
         else if (c.Progress is not null)
-            stack.Children.Add(_progress = new DragBar("İlerleme") { Thickness = 6, Margin = new Thickness(0, 12, 0, 0) });
+            stack.Children.Add(_progress = new DragBar("İlerleme") { Thickness = 4, Margin = new Thickness(0, 8, 0, 0) });
         if (c.Actions is not null)
         {
-            var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), MaxHeight = 62 };
+            var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 0), MaxHeight = 28 };
             foreach (var _ in c.Actions)
             {
                 var button = new ActionButton(view, "IslandButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(0, 4, 8, 0) };

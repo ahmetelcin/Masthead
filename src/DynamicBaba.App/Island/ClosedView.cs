@@ -9,7 +9,7 @@ namespace DynamicBaba.App.Island;
 /// <summary>Sol, orta ve sağ bölümlü kapalı hap.</summary>
 public sealed class ClosedView
 {
-    private const double Padding = 15, Gap = 14, MaxTitle = 170;
+    private const double Padding = 13, Gap = 12, MaxTitle = 160;
 
     private readonly ContentView _view;
     private readonly Slot?[] _slots;
@@ -104,11 +104,11 @@ public sealed class ClosedView
                     content.Children.Add(_bars = new MusicBars());
                     break;
                 case ClosedSlot.Cover:
-                    content.Children.Add(_icon = new IconBox(view, view.Theme.ClosedCover, view.Theme.ClosedCover / 2, 16));
+                    content.Children.Add(_icon = new IconBox(view, view.Theme.ClosedCover, view.Theme.ClosedCover / 2, 13));
                     break;
                 default:
-                    content.Children.Add(_icon = new IconBox(view, 15) { Margin = new Thickness(0, 0, 6, 0) });
-                    content.Children.Add(_text = view.Text(13.5, Brushes.White, FontWeights.SemiBold));
+                    content.Children.Add(_icon = new IconBox(view, 13) { Margin = new Thickness(0, 0, 5, 0) });
+                    content.Children.Add(_text = view.Text(12.5, Brushes.White, FontWeights.SemiBold));
                     _text.MaxWidth = MaxTitle;
                     break;
             }
