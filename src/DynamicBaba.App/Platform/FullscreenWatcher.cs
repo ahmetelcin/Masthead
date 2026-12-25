@@ -75,7 +75,7 @@ public sealed class FullscreenWatcher : IDisposable
         if (wasHidden == (hiding != 0))
             return;
         if (hiding != 0)
-            FileLog.Write("fullscreen", $"Gizleniyor: {NativeMethods.GetClassName(hiding)}");
+            FileLog.Write("fullscreen", $"Gizleniyor: {NativeMethods.GetClassName(hiding)} {ReadFacts(hiding)}");
         _changed(hiding != 0);
     }
 
@@ -89,13 +89,19 @@ public sealed class FullscreenWatcher : IDisposable
 
     private static bool IsFullscreen(nint hwnd, PixelRect monitor)
     {
-        if (!NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || NativeMethods.IsCloaked(hwnd)
-            || !NativeMethods.GetWindowRect(hwnd, out var rect))
+        if (!NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || NativeMethods.IsCloaked(hwnd))
             return false;
+        return ReadFacts(hwnd) is { } facts && FullscreenRule.IsFullscreen(facts, monitor);
+    }
+
+    private static WindowFacts? ReadFacts(nint hwnd)
+    {
+        if (!NativeMethods.GetWindowRect(hwnd, out var rect))
+            return null;
         nint style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_STYLE);
-        return FullscreenRule.IsFullscreen(new WindowFacts(rect, NativeMethods.IsZoomed(hwnd),
+        return new WindowFacts(rect, NativeMethods.IsZoomed(hwnd),
             (style & NativeMethods.WS_CAPTION) == NativeMethods.WS_CAPTION,
-            (style & NativeMethods.WS_THICKFRAME) != 0), monitor);
+            (style & NativeMethods.WS_THICKFRAME) != 0);
     }
 
     private void Watch(ref WindowWatch? watch, nint hwnd, bool withLifetime)
