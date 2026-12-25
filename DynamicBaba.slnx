@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DynamicBaba.App/DynamicBaba.App.csproj" />
+    <Project Path="src/DynamicBaba.Core/DynamicBaba.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DynamicBaba.Tests/DynamicBaba.Tests.csproj" />
+  </Folder>
+</Solution>
