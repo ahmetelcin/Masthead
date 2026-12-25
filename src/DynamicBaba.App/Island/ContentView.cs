@@ -46,7 +46,7 @@ public static class ContentView
     public static FrameworkElement Mini(IslandContent content)
     {
         var grid = new Grid { Width = ClosedHeight, Height = ClosedHeight };
-        var symbol = Icon(content.Icon, 13)
+        var symbol = Icon(content.Icon, 11)
             ?? Text(content.Title.Length > 2 ? content.Title[..1] : content.Title, 12, Brushes.White, FontWeights.SemiBold);
         symbol.HorizontalAlignment = HorizontalAlignment.Center;
         grid.Children.Add(symbol);
@@ -198,6 +198,8 @@ public static class ContentView
         Foreground = brush,
         MaxWidth = MaxTextWidth,
         TextTrimming = TextTrimming.CharacterEllipsis,
+        // MaxWidth ile Stretch birlikte metni ortalar.
+        HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Center,
     };
 

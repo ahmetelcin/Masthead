@@ -6,11 +6,20 @@
     <AssemblyName>DynamicBaba</AssemblyName>
     <RootNamespace>DynamicBaba.App</RootNamespace>
     <UseWPF>true</UseWPF>
+    <!-- Yalnızca tray simgesi için. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- DPI, manifestte ayarlı: WPF için de geçerli olmalı. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Çok az çöp üretiyoruz; arka plan GC thread'ine gerek yok. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\DynamicBaba.Core\DynamicBaba.Core.csproj" />
