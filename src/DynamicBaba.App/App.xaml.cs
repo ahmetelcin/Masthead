@@ -7,6 +7,7 @@ using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
 using DynamicBaba.App.Tray;
+using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
@@ -28,6 +29,7 @@ public partial class App : System.Windows.Application
         new(SonarModule.ModuleId, SonarContent.ContentId),
         new(VolumeModule.ModuleId, VolumeContent.ContentId),
         new(BatteryModule.ModuleId, BatteryContent.ContentId),
+        new(GHelperModule.ModuleId, AsusContent.ContentId),
     ];
 
     private static readonly ModuleChoice[] Modules =
@@ -37,6 +39,7 @@ public partial class App : System.Windows.Application
         new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
         new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
         new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
+        new(GHelperModule.ModuleId, "G-Helper", () => new GHelperModule()),
     ];
 
     private Mutex? _singleInstance;
