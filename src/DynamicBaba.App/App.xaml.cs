@@ -25,7 +25,10 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        _singleInstance = new Mutex(initiallyOwned: true, @"Local\DynamicBaba", out bool first);
+        // Deneme kipi: asıl adaya dokunmadan ikinci monitörde ayrı bir ada açar.
+        // Ör. --test song,countdown,mixer,open
+        string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
+        _singleInstance = new Mutex(initiallyOwned: true, test is null ? @"Local\DynamicBaba" : @"Local\DynamicBaba.Test", out bool first);
         if (!first)
         {
             Shutdown();
@@ -45,16 +48,26 @@ public partial class App : System.Windows.Application
         };
 
         var state = new IslandStateMachine(new ContentOrder(DefaultOrder));
-        var window = new IslandWindow();
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
+        state.SliderChanged += _modules.ChangeSlider;
+        state.Seeked += _modules.Seek;
+        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag);
+        var window = new IslandWindow(new IslandTheme(), input,
+            test is null ? NativeMethods.PrimaryMonitor : NativeMethods.SecondaryMonitor);
         _ = new IslandController(state, window);
 
-        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
-        window.ActionInvoked += _modules.InvokeAction;
         _modules.Start(new ClockModule());
-        var test = new TestModule();
-        _modules.Start(test);
+        var testModule = new TestModule(test ?? []);
+        _modules.Start(testModule);
+        if (test is not null)
+        {
+            window.Closed += (_, _) => Shutdown();
+            if (test.Contains("open"))
+                state.TogglePinned();
+            return;
+        }
         _fullscreen = new FullscreenWatcher(hidden => state.SetHidden(HideReasons.Fullscreen, hidden));
-        _tray = new TrayIcon(state, test, Shutdown);
+        _tray = new TrayIcon(state, testModule, Shutdown);
         FileLog.Write("app", "Başladı");
     }
 

@@ -1,0 +1,12 @@
+using DynamicBaba.Core.Content;
+using DynamicBaba.Core.State;
+
+namespace DynamicBaba.App.Island;
+
+/// <summary>Görünümün kullanıcı hareketlerini ilettiği yer. Kararları durum makinesi verir.</summary>
+public sealed record IslandInput(
+    Action<ContentKey, string> Action,
+    Func<ControlRef, bool> BeginDrag,
+    Action<double> MoveDrag,
+    Action<double> EndDrag,
+    Action CancelDrag);

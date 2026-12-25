@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using DynamicBaba.App.Logging;
 using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Display;
@@ -15,18 +17,20 @@ namespace DynamicBaba.App.Island;
 /// </summary>
 public sealed class IslandWindow : Window
 {
-    public const double IslandWidth = 440;
-    public const double IslandHeight = 320;
-    private const double TopMargin = 8;
-    private const double Gap = 8;
-    private const double Center = IslandWidth / 2;
-
+    private readonly IslandTheme _theme;
+    private readonly ContentView _view;
+    private readonly Func<nint> _monitor;
     private readonly IslandAnimator _animator;
     private readonly PillView _main, _mini;
     private IslandSnapshot? _snapshot;
+    private ContentKey[] _unfit = [];
 
-    public IslandWindow()
+    /// <param name="monitor">Adanın duracağı monitör.</param>
+    public IslandWindow(IslandTheme theme, IslandInput input, Func<nint> monitor)
     {
+        _theme = theme;
+        _view = new ContentView(theme, input);
+        _monitor = monitor;
         Title = "DynamicBaba";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -36,26 +40,31 @@ public sealed class IslandWindow : Window
         ShowActivated = false;
         Topmost = true;
         Focusable = false;
-        Width = IslandWidth;
-        Height = IslandHeight;
+        Width = theme.WindowWidth;
+        Height = theme.WindowHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
 
         _animator = new IslandAnimator(ApplyFrame, OnSettled);
-        _main = new PillView(_animator, Center, -ContentView.ClosedHeight);
-        _mini = new PillView(_animator, Center, -ContentView.ClosedHeight);
+        _main = new PillView(_animator, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _mini = new PillView(_animator, theme.WindowWidth / 2, -theme.ClosedHeight);
         // Küçük hap altta: ayrılırken ana hapın içinden çıkıyor gibi görünür.
         Content = new Grid { Children = { _mini, _main } };
     }
 
-    public event Action<ContentKey, string>? ActionInvoked;
-
     public void Apply(IslandSnapshot snapshot)
     {
+        bool wasDragging = _snapshot?.Drag is not null;
         _snapshot = snapshot;
+        // Sürüklenen çubuk ağaçtan çıkarsa fareyi kaybeder; bitince son durum topluca çizilir.
+        if (snapshot.Drag is not null)
+            return;
+        if (wasDragging)
+            Mouse.Capture(null);
+
         if (snapshot.Mode == IslandMode.Hidden)
         {
-            _main.Top.Target = -_main.PillHeight.Target - TopMargin;
-            _mini.Top.Target = -ContentView.ClosedHeight - TopMargin;
+            _main.Top.Target = -_main.PillHeight.Target - _theme.TopMargin;
+            _mini.Top.Target = -_theme.ClosedHeight - _theme.TopMargin;
         }
         else
         {
@@ -63,31 +72,40 @@ public sealed class IslandWindow : Window
                 Show();
             var size = ShowMain(snapshot);
             var mini = snapshot.Mode == IslandMode.Split ? snapshot.Mini : null;
-            double miniSize = ContentView.ClosedHeight;
-            double mainCenter = mini is null ? Center : Center - (Gap + miniSize) / 2;
+            double miniSize = _theme.ClosedHeight, center = _theme.WindowWidth / 2;
+            double mainCenter = mini is null ? center : center - (_theme.PillGap + miniSize) / 2;
 
-            _main.Top.Target = _mini.Top.Target = TopMargin;
+            _main.Top.Target = _mini.Top.Target = _theme.TopMargin;
             _main.PillWidth.Target = size.Width;
             _main.PillHeight.Target = size.Height;
             _main.CenterX.Target = mainCenter;
 
             if (mini is not null)
-                _mini.Show(mini.Key, ContentView.Mini(mini.Content));
+                _mini.Show(mini.Key, _view.Mini(mini.Content, mini.ReceivedAt));
             _mini.PillWidth.Target = _mini.PillHeight.Target = mini is null ? 0 : miniSize;
             _mini.CenterX.Target = mini is null
                 ? mainCenter + size.Width / 2 - miniSize / 2
-                : mainCenter + size.Width / 2 + Gap + miniSize / 2;
+                : mainCenter + size.Width / 2 + _theme.PillGap + miniSize / 2;
         }
         _animator.Start();
     }
 
     private Size ShowMain(IslandSnapshot snapshot) => snapshot.Mode switch
     {
-        IslandMode.Expanded => _main.Show(IslandMode.Expanded,
-            ContentView.Expanded(snapshot, (key, action) => ActionInvoked?.Invoke(key, action))),
-        IslandMode.Notification => _main.Show(snapshot.Notification!, ContentView.Notification(snapshot.Notification!.Content)),
-        _ => _main.Show(snapshot.Main?.Key ?? default, ContentView.Compact(snapshot.Main?.Content)),
+        IslandMode.Expanded => _main.Show(IslandMode.Expanded, Expanded(snapshot)),
+        IslandMode.Notification => _main.Show(snapshot.Notification!, _view.Notification(snapshot.Notification!)),
+        _ => _main.Show(snapshot.Main?.Key ?? default, _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
     };
+
+    private FrameworkElement Expanded(IslandSnapshot snapshot)
+    {
+        var view = _view.Expanded(snapshot, out var unfit);
+        // Her güncellemede değil, yalnızca sığmayanlar değişince.
+        if (unfit.Length > 0 && !unfit.SequenceEqual(_unfit))
+            FileLog.Write("view", $"Pencereye sığmadı: {string.Join(", ", unfit.Select(k => $"{k.ModuleId}/{k.ContentId}"))}");
+        _unfit = unfit;
+        return view;
+    }
 
     private void ApplyFrame()
     {
@@ -109,13 +127,13 @@ public sealed class IslandWindow : Window
         NativeMethods.SetWindowLongPtr(source.Handle, NativeMethods.GWL_EXSTYLE,
             style | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
         source.AddHook(WndProc);
-        PlaceOnPrimaryMonitor(source.Handle);
+        Place(source.Handle);
     }
 
-    private static void PlaceOnPrimaryMonitor(nint hwnd)
+    private void Place(nint hwnd)
     {
-        var (bounds, scale) = NativeMethods.Describe(NativeMethods.PrimaryMonitor());
-        var target = IslandPlacement.TopCenter(bounds, scale, IslandWidth, IslandHeight);
+        var (bounds, scale) = NativeMethods.Describe(_monitor());
+        var target = IslandPlacement.TopCenter(bounds, scale, _theme.WindowWidth, _theme.WindowHeight);
         NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_TOPMOST,
             target.Left, target.Top, target.Width, target.Height, NativeMethods.SWP_NOACTIVATE);
     }
@@ -129,7 +147,7 @@ public sealed class IslandWindow : Window
         }
         // WPF kendi boyutlandırmasını bitirdikten sonra yerleştir.
         if (msg is NativeMethods.WM_DISPLAYCHANGE or NativeMethods.WM_DPICHANGED)
-            Dispatcher.BeginInvoke(() => PlaceOnPrimaryMonitor(hwnd));
+            Dispatcher.BeginInvoke(() => Place(hwnd));
         return 0;
     }
 }

@@ -10,10 +10,13 @@ public sealed class IslandController
     private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(90);
     private static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(250);
 
+    private static readonly TimeSpan HeldCheck = TimeSpan.FromMilliseconds(250);
+
     private readonly IslandStateMachine _state;
     private readonly IslandWindow _window;
     private readonly DispatcherTimer _hoverTimer = new();
     private readonly DispatcherTimer _notificationTimer = new();
+    private readonly DispatcherTimer _heldTimer = new() { Interval = HeldCheck };
     private NotificationEntry? _timed;
 
     public IslandController(IslandStateMachine state, IslandWindow window)
@@ -29,6 +32,11 @@ public sealed class IslandController
         {
             _notificationTimer.Stop();
             _state.NotificationExpired();
+        };
+        _heldTimer.Tick += (_, _) =>
+        {
+            _state.ReleaseHeld();
+            _heldTimer.IsEnabled = _state.HasHeldValues;
         };
         _window.MouseEnter += (_, _) => RestartHover(OpenDelay);
         _window.MouseLeave += (_, _) => RestartHover(CloseDelay);
@@ -57,6 +65,8 @@ public sealed class IslandController
                 _notificationTimer.Start();
             }
         }
+        if (_state.HasHeldValues)
+            _heldTimer.Start();
         _window.Apply(snapshot);
     }
 }

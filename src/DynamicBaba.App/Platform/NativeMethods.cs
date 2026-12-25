@@ -120,6 +120,14 @@ internal static partial class NativeMethods
 
     public static nint PrimaryMonitor() => MonitorFromPoint(0, MONITOR_DEFAULTTOPRIMARY);
 
+    /// <summary>İkinci monitör; yoksa ana monitör.</summary>
+    public static nint SecondaryMonitor()
+    {
+        var second = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => !s.Primary);
+        return second is null ? PrimaryMonitor()
+            : MonitorFromPoint((uint)second.Bounds.X | (long)second.Bounds.Y << 32, MONITOR_DEFAULTTOPRIMARY);
+    }
+
     public static nint MonitorOf(nint hwnd) => MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
 
     public static (PixelRect Bounds, double Scale) Describe(nint monitor)

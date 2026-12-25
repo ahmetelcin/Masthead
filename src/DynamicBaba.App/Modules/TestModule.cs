@@ -1,31 +1,85 @@
+using System.Diagnostics;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 
 namespace DynamicBaba.App.Modules;
 
-/// <summary>Tray'deki test menüsünün içerik kaynağı.</summary>
-public sealed class TestModule : IIslandModule
+/// <summary>Tray'deki test menüsünün ve <c>--test</c> kipinin içerik kaynağı.</summary>
+/// <param name="initial">Başlarken yayınlanacaklar: split, song, countdown, mixer.</param>
+public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandModule
 {
     public const string ModuleId = "test";
-    private const string ActivityId = "activity";
-    private const string StopAction = "stop";
+    private const string ActivityId = "activity", SongId = "song", CountdownId = "countdown", MixerId = "mixer";
+    private const string StopAction = "stop", PlayAction = "play";
 
+    // Gerçek uygulamalar isteği hemen uygulamaz; gecikme, eski değerlerin geri gelmesini taklit eder.
+    private static readonly TimeSpan Lag = TimeSpan.FromMilliseconds(300);
+
+    private readonly Lock _gate = new();
     private volatile IIslandContext? _context;
     private int _count;
+    private IslandTimeline _song = new(TimeSpan.FromSeconds(214), TimeSpan.FromSeconds(42), CanSeek: true);
+    private long _songAt = Stopwatch.GetTimestamp();
+    private string _preset = "flat";
+    private IslandSlider[] _channels =
+    [
+        new("game", "Oyun", 0.8), new("chat", "Sohbet", 0.6), new("media", "Medya", 0.4),
+        new("aux", "Aux", 0.5), new("chatmix", "ChatMix", 0.5),
+    ];
 
     public string Id => ModuleId;
 
     public Task StartAsync(IIslandContext context, CancellationToken ct)
     {
         _context = context;
+        if (initial.Contains("split"))
+            Split();
+        if (initial.Contains("song"))
+            PlaySong();
+        if (initial.Contains("countdown"))
+            StartCountdown();
+        if (initial.Contains("mixer"))
+            ShowMixer();
         return Task.CompletedTask;
     }
 
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
-        if (actionId == StopAction)
-            Merge();
+        switch (contentId, actionId)
+        {
+            case (_, StopAction):
+                _context?.Remove(contentId);
+                break;
+            case (SongId, PlayAction):
+                lock (_gate)
+                    MoveSong(_song.PositionAt(Stopwatch.GetElapsedTime(_songAt)), _song.Rate > 0 ? 0 : 1);
+                PlaySong();
+                break;
+            case (MixerId, _):
+                _preset = actionId;
+                ShowMixer();
+                break;
+        }
         return Task.CompletedTask;
+    }
+
+    public async Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct)
+    {
+        await Task.Delay(Lag, ct);
+        lock (_gate)
+            _channels = _channels.Select(c => c.Id == sliderId ? c with { Value = value } : c).ToArray();
+        ShowMixer();
+        _context?.Log($"{sliderId} = {value:F2}");
+    }
+
+    public async Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct)
+    {
+        PlaySong(); // Eski konum bir kez daha gelir.
+        await Task.Delay(Lag, ct);
+        lock (_gate)
+            MoveSong(position + Lag, _song.Rate);
+        PlaySong();
+        _context?.Log($"Sarıldı: {position}");
     }
 
     public void SendNotification()
@@ -37,11 +91,50 @@ public sealed class TestModule : IIslandModule
     public void Split() => _context?.Publish(new IslandContent(ActivityId, "Test etkinliği", "Küçük hapta duran içerik",
         new IslandIcon("\uE916"), 0.65, [new IslandAction(StopAction, "Bitir", new IslandIcon("\uE71A"))]));
 
-    public void Merge() => _context?.Remove(ActivityId);
+    public void PlaySong()
+    {
+        IslandTimeline now;
+        lock (_gate)
+        {
+            MoveSong(_song.PositionAt(Stopwatch.GetElapsedTime(_songAt)), _song.Rate);
+            now = _song;
+        }
+        var play = now.Rate > 0
+            ? new IslandAction(PlayAction, "Duraklat", new IslandIcon("\uE769"))
+            : new IslandAction(PlayAction, "Devam et", new IslandIcon("\uE768"));
+        _context?.Publish(new IslandContent(SongId, "Test şarkısı", "Sahte sanatçı", new IslandIcon("\uE8D6"),
+            Actions: [play, new IslandAction(StopAction, "Bitir")], Timeline: now));
+    }
+
+    public void StartCountdown() => _context?.Publish(new IslandContent(CountdownId, "Geri sayım",
+        Icon: new IslandIcon("\uE916"), Actions: [new IslandAction(StopAction, "Bitir")],
+        Timeline: new IslandTimeline(TimeSpan.FromSeconds(90), TimeSpan.Zero, Countdown: true)));
+
+    public void ShowMixer()
+    {
+        IslandSlider[] channels;
+        lock (_gate)
+            channels = _channels;
+        IslandAction Preset(string id, string label) => new(id, label, Selected: id == _preset);
+        _context?.Publish(new IslandContent(MixerId, "Ses kanalları", Icon: new IslandIcon("\uE767"), Sliders: channels,
+            Actions: [Preset("flat", "Düz"), Preset("fps", "FPS"), Preset("music", "Müzik")]));
+    }
+
+    public void Merge()
+    {
+        foreach (string id in new[] { ActivityId, SongId, CountdownId, MixerId })
+            _context?.Remove(id);
+    }
 
     public ValueTask DisposeAsync()
     {
         _context = null;
         return ValueTask.CompletedTask;
+    }
+
+    private void MoveSong(TimeSpan position, double rate)
+    {
+        _song = _song with { Position = position, Rate = rate };
+        _songAt = Stopwatch.GetTimestamp();
     }
 }
