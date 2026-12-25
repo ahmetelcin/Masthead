@@ -17,7 +17,7 @@ public partial class App : System.Windows.Application
     private static readonly ContentKey Clock = new(ClockModule.ModuleId, ClockModule.ContentId);
 
     /// <summary>Adanın başlangıç sırası. Sürükleyerek sıralama gelince kullanıcı ayarından okunacak.</summary>
-    private static readonly ContentKey[] DefaultOrder = [];
+    private static readonly ContentKey[] DefaultOrder = [new(SpotifyModule.ModuleId, SpotifyModule.ContentId)];
 
     private Mutex? _singleInstance;
     private ModuleHost? _modules;
@@ -28,7 +28,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
         // Deneme kipi: asıl adaya dokunmadan ikinci monitörde ayrı bir ada açar.
-        // Ör. --test song,countdown,mixer,open
+        // Ör. --test song,countdown,mixer,open; "main" ana monitörü, "spotify" gerçek modülü kullanır.
         string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
         _singleInstance = new Mutex(initiallyOwned: true, test is null ? @"Local\DynamicBaba" : @"Local\DynamicBaba.Test", out bool first);
         if (!first)
@@ -55,10 +55,12 @@ public partial class App : System.Windows.Application
         state.Seeked += _modules.Seek;
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag);
         var window = new IslandWindow(new IslandTheme(), input,
-            test is null ? NativeMethods.PrimaryMonitor : NativeMethods.SecondaryMonitor);
+            test is null || test.Contains("main") ? NativeMethods.PrimaryMonitor : NativeMethods.SecondaryMonitor);
         _ = new IslandController(state, window);
 
         _modules.Start(new ClockModule());
+        if (test is null || test.Contains("spotify"))
+            _modules.Start(new SpotifyModule());
         var testModule = new TestModule(test ?? []);
         _modules.Start(testModule);
         if (test is not null)

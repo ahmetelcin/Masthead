@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Medya oturumu (SMTC) için Windows SDK türleri gerekiyor. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <AssemblyName>DynamicBaba</AssemblyName>
     <RootNamespace>DynamicBaba.App</RootNamespace>
     <UseWPF>true</UseWPF>
