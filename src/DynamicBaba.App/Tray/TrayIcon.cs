@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
+using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App.Tray;
@@ -15,12 +16,16 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu;
 
-    public TrayIcon(IslandStateMachine state, TestModule test, Action exit)
+    public TrayIcon(IslandStateMachine state, ModuleSwitches switches, TestModule test, Action exit)
     {
         var show = new ToolStripMenuItem("Adayı göster");
         show.Click += (_, _) => state.SetHidden(HideReasons.User, !state.Hidden.HasFlag(HideReasons.User));
         var autoStart = new ToolStripMenuItem("Windows ile başlat");
         autoStart.Click += (_, _) => ToggleAutoStart(!autoStart.Checked);
+
+        var modules = new ToolStripMenuItem("Modüller");
+        foreach (var choice in switches.Choices)
+            modules.DropDownItems.Add(new ToolStripMenuItem(choice.Name, null, (_, _) => switches.Set(choice.Id, !switches.IsOn(choice.Id))) { Tag = choice.Id });
 
         var tests = new ToolStripMenuItem("Test");
         tests.DropDownItems.Add("Sahte bildirim gönder", null, (_, _) => test.SendNotification());
@@ -32,12 +37,14 @@ public sealed class TrayIcon : IDisposable
         tests.DropDownItems.Add("Adayı aç/kapat", null, (_, _) => state.TogglePinned());
 
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([show, autoStart, new ToolStripSeparator(), tests, new ToolStripSeparator(),
+        _menu.Items.AddRange([show, autoStart, modules, new ToolStripSeparator(), tests, new ToolStripSeparator(),
             new ToolStripMenuItem("Çıkış", null, (_, _) => exit())]);
         _menu.Opening += (_, _) =>
         {
             show.Checked = !state.Hidden.HasFlag(HideReasons.User);
             autoStart.Checked = AutoStart.IsEnabled;
+            foreach (ToolStripMenuItem item in modules.DropDownItems)
+                item.Checked = switches.IsOn((string)item.Tag!);
         };
 
         _icon = new NotifyIcon { Icon = DrawIcon(), Text = "DynamicBaba", ContextMenuStrip = _menu, Visible = true };

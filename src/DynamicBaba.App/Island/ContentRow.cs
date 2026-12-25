@@ -48,7 +48,8 @@ public sealed class ContentRow : StackPanel
         lines.Children.Add(_title = view.Text(14, Brushes.White, FontWeights.SemiBold));
         if (_shape.Text)
             lines.Children.Add(_text = view.Text(12, ContentView.Secondary, FontWeights.Normal));
-        var top = new DockPanel();
+        var top = new DockPanel { Background = Brushes.Transparent }; // Boş yeri de tutulabilsin.
+        Header = top;
         if (_shape.Icon)
         {
             _icon = new IconBox(view, 20) { Margin = new Thickness(0, 0, 14, 0) };
@@ -79,6 +80,9 @@ public sealed class ContentRow : StackPanel
         }
         Write(entry);
     }
+
+    /// <summary>İkon ve başlık; sayfa buradan tutulup taşınır.</summary>
+    public FrameworkElement Header { get; }
 
     /// <param name="resized">Yazı genişliği değişti; satır başka yükseklik isteyebilir.</param>
     /// <returns>Biçim değiştiyse <c>false</c>: yeni satır kurulmalı.</returns>

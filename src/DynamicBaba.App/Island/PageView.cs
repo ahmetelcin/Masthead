@@ -55,6 +55,8 @@ public sealed class PageView
                 if (_row is not null)
                     _stack.Children.Remove(_row);
                 _row = new ContentRow(page, _view, _input);
+                if (!snapshot.ShowsNotificationPage)
+                    PageDrag.Attach(_row.Header, _input);
                 _stack.Children.Insert(0, _row);
                 resized = true;
             }

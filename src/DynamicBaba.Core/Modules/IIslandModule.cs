@@ -37,7 +37,9 @@ public interface IIslandContext
 
     void Remove(string contentId);
 
-    void Notify(IslandContent content, TimeSpan? duration = null);
+    /// <summary>Aynı kimlikli bildirim eskisinin yerine geçer.</summary>
+    /// <param name="transient">Ada o an gösteremiyorsa sıraya girmez, atılır.</param>
+    void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false);
 
     void Log(string message, Exception? error = null);
 }

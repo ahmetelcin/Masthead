@@ -10,4 +10,5 @@ public sealed record IslandInput(
     Action<double> MoveDrag,
     Action<double> EndDrag,
     Action CancelDrag,
-    Action<int> ScrollPage);
+    Action<int> ScrollPage,
+    Func<int, int> MovePage);

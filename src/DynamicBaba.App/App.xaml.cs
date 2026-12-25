@@ -17,13 +17,24 @@ public partial class App : System.Windows.Application
 {
     private static readonly ContentKey Clock = new(ClockModule.ModuleId, ClockModule.ContentId);
 
-    /// <summary>Adanın başlangıç sırası. Sürükleyerek sıralama gelince kullanıcı ayarından okunacak.</summary>
-    private static readonly ContentKey[] DefaultOrder = [new(SpotifyModule.ModuleId, SpotifyModule.ContentId)];
+    /// <summary>Kullanıcı hiç sıralamadıysa. Listede olmayan içerikler sona eklenir.</summary>
+    private static readonly ContentKey[] DefaultOrder =
+    [
+        new(SpotifyModule.ModuleId, SpotifyModule.ContentId),
+    ];
+
+    private static readonly ModuleChoice[] Modules =
+    [
+        new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
+        new(SpotifyModule.ModuleId, "Spotify", () => new SpotifyModule()),
+        new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
+    ];
 
     private Mutex? _singleInstance;
     private ModuleHost? _modules;
     private FullscreenWatcher? _fullscreen;
     private TrayIcon? _tray;
+    private Action? _save;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -50,33 +61,46 @@ public partial class App : System.Windows.Application
             a.SetObserved();
         };
 
-        var state = new IslandStateMachine(new ContentOrder(DefaultOrder), idle: Clock);
+        // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
+        string? path = test is null ? SettingsFile.DefaultPath
+            : test.FirstOrDefault(t => t.StartsWith("settings=", StringComparison.Ordinal))?["settings=".Length..];
+        var file = path is null ? null : new SettingsFile(path);
+        var settings = file?.Load() ?? IslandSettings.Empty;
+        var state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(DefaultOrder)), idle: Clock, page: settings.Page);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;
-        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag, state.ScrollPage);
+        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
+            state.ScrollPage, state.MovePage);
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
 
-        _modules.Start(new ClockModule());
-        if (test is null || test.Contains("spotify"))
-            _modules.Start(new SpotifyModule());
-        if (test is null || test.Contains("sonar"))
-            _modules.Start(new SonarModule());
+        var switches = new ModuleSwitches(_modules,
+            test is null ? Modules : [.. Modules.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
+        if (file is not null)
+        {
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled));
+            switches.Changed += _save;
+            // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
+            state.PanelChanged += open => { if (!open) _save(); };
+        }
+        switches.StartEnabled();
         var testModule = new TestModule(test ?? []);
         _modules.Start(testModule);
         if (test is not null)
         {
             window.Closed += (_, _) => Shutdown();
-            HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!.AddHook(TestWheel);
+            var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
+            source.AddHook(TestWheel);
+            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches));
             if (test.Contains("open"))
                 state.TogglePinned();
             return;
         }
         _fullscreen = new FullscreenWatcher(hidden => state.SetHidden(HideReasons.Fullscreen, hidden));
-        _tray = new TrayIcon(state, testModule, Shutdown);
+        _tray = new TrayIcon(state, switches, testModule, Shutdown);
         FileLog.Write("app", "Başladı");
     }
 
@@ -99,8 +123,28 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat.</summary>
+    private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches)
+    {
+        switch (msg - 0x8000)
+        {
+            case 1:
+                state.MovePage((int)wParam);
+                break;
+            case 2 when wParam >= 0 && wParam < switches.Choices.Count:
+                string id = switches.Choices[(int)wParam].Id;
+                switches.Set(id, !switches.IsOn(id));
+                break;
+            case 3:
+                state.TogglePinned();
+                break;
+        }
+        return 0;
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _save?.Invoke();
         _tray?.Dispose();
         _fullscreen?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.

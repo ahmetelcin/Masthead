@@ -71,9 +71,6 @@ public sealed class ContentView(IslandTheme theme)
         return Root(grid, default);
     }
 
-    public FrameworkElement Notification(NotificationEntry entry) =>
-        Root(new ContentRow(new ContentEntry(entry.Key, entry.Content, entry.ReceivedAt), this, null), new Thickness(18, 10, 20, 11));
-
     private static Shape Ring(double progress, Brush brush)
     {
         const double thickness = 2, size = 26;

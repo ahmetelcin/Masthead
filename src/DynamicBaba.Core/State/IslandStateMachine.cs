@@ -9,19 +9,20 @@ public enum HideReasons { None = 0, User = 1, Fullscreen = 2 }
 
 public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0);
 
-/// <param name="Contents">Önce haplara girebilen etkinlikler, sonra boşta içeriği (saat), en son yalnızca panelde duranlar.</param>
+/// <param name="Contents">Paneldeki sayfalar, kullanıcının sırasıyla.</param>
+/// <param name="Main">Ana hap: ilk etkinlik, etkinlik yoksa boşta içeriği (saat).</param>
+/// <param name="Mini">Küçük hap: ikinci etkinlik, yalnızca bölünmüşken.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
     IReadOnlyList<ContentEntry> Contents,
     NotificationEntry? Notification,
+    ContentEntry? Main = null,
+    ContentEntry? Mini = null,
     ControlRef? Drag = null,
     int ContentPage = 0,
     bool ShowsNotificationPage = false)
 {
-    public ContentEntry? Main => Contents.Count > 0 && !Contents[0].Content.PanelOnly ? Contents[0] : null;
-    public ContentEntry? Mini => Mode == IslandMode.Split ? Contents[1] : null;
-
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
         ShowsNotificationPage && Notification is { } n ? new ContentEntry(n.Key, n.Content, n.ReceivedAt)
@@ -37,7 +38,8 @@ public sealed record IslandSnapshot(
 /// Zamanlayıcı ve arayüz bilmez; yalnızca arayüz thread'inden kullanılır.
 /// </summary>
 /// <param name="idle">Yalnızca başka içerik yokken ana hapta duran içerik; küçük hapa hiç geçmez.</param>
-public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = null, ContentKey? idle = null)
+public sealed class IslandStateMachine(
+    ContentOrder order, TimeProvider? time = null, ContentKey? idle = null, ContentKey? page = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
@@ -49,7 +51,7 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
     private HideReasons _hidden;
     private bool _hovered, _pinned, _notificationSkipped, _wasExpanded;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
-    private ContentKey? _page;
+    private ContentKey? _page = page;
     private readonly HeldValues _held = new(time ?? TimeProvider.System);
     private DragSession? _drag;
 
@@ -70,6 +72,11 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
     public bool HasHeldValues => _held.Any;
 
     public HideReasons Hidden => _hidden;
+
+    /// <summary>Kaydedilecek sıra; yayında olmayan içerikler de içindedir.</summary>
+    public IReadOnlyList<ContentKey> Order => order.Known;
+
+    public ContentKey? LastPage => _page;
 
     private bool IsOpen => _hovered || _pinned || _drag is not null;
 
@@ -99,8 +106,19 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
         Update();
     }
 
-    public void Notify(NotificationEntry notification)
+    /// <param name="transient">Hemen görünemeyecekse atılır; ses göstergesi gibi sonradan anlamı kalmayanlar için.</param>
+    public void Notify(NotificationEntry notification, bool transient = false)
     {
+        if (transient && (_hidden != HideReasons.None || IsOpen))
+            return;
+        // Aynı bildirimin yenisi eskisinin yerine geçer: tuşa basılı tutulunca kuyruk dolmasın.
+        if (!IsOpen && _notification?.Key == notification.Key)
+        {
+            _notification = notification;
+            Update();
+            return;
+        }
+        _pending.RemoveAll(n => n.Key == notification.Key);
         _pending.Add(notification);
         if (_pending.Count > MaxPendingNotifications)
             _pending.RemoveAt(0);
@@ -131,6 +149,20 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
         if (index >= first)
             _page = Current.Contents[index - first].Key;
         Update();
+    }
+
+    /// <summary>Görünen sayfayı sırada taşır; uçlarda durur. Bildirim sayfası taşınamaz.</summary>
+    /// <returns>Gerçekten taşındığı adım.</returns>
+    public int MovePage(int steps)
+    {
+        if (Current.Mode != IslandMode.Expanded || Current.ShowsNotificationPage || _drag is not null || Current.Contents.Count == 0)
+            return 0;
+        int from = Current.ContentPage, to = Math.Clamp(from + steps, 0, Current.Contents.Count - 1);
+        if (to == from)
+            return 0;
+        _page = Current.Contents[from].Key;
+        Move(_page.Value, to);
+        return to - from;
     }
 
     /// <returns>Denetim artık yoksa veya sürüklenemiyorsa <c>false</c>.</returns>
@@ -230,7 +262,7 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
 
     public void Move(ContentKey key, int index)
     {
-        order.Move(_contents.Keys, key, index);
+        order.Move(Current.Contents.Select(c => c.Key), key, index);
         Update();
     }
 
@@ -248,17 +280,22 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
             _pending.RemoveAt(0);
         }
 
-        var sorted = order.Sort(_contents.Keys).OrderBy(Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
-        int activities = sorted.Count(e => Rank(e.Key) == 0);
+        var sorted = order.Sort(_contents.Keys, Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
+        var activities = sorted.Where(e => Rank(e.Key) == 0).Take(2).ToArray();
+        var main = activities.Length > 0 ? activities[0] : Array.Find(sorted, e => e.Key == idle && !e.Content.PanelOnly);
 
         var mode = _hidden != HideReasons.None ? IslandMode.Hidden
             : IsOpen ? IslandMode.Expanded
             : _notification is not null ? IslandMode.Notification
-            : activities > 1 ? IslandMode.Split
+            : activities.Length > 1 ? IslandMode.Split
             : IslandMode.Closed;
 
-        Current = new IslandSnapshot(mode, sorted, _notification, _drag?.Control,
-            Math.Max(0, Array.FindIndex(sorted, e => e.Key == _page)), _notification is not null && !_notificationSkipped);
+        // Hatırlanan sayfa yoksa panel, kapalıyken ana hapta görünen içerikle açılır.
+        int page = Array.FindIndex(sorted, e => e.Key == _page);
+        if (page < 0)
+            page = Math.Max(0, Array.IndexOf(sorted, main));
+        Current = new IslandSnapshot(mode, sorted, _notification, main, mode == IslandMode.Split ? activities[1] : null,
+            _drag?.Control, page, _notification is not null && !_notificationSkipped);
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;
@@ -268,5 +305,6 @@ public sealed class IslandStateMachine(ContentOrder order, TimeProvider? time = 
         PanelChanged?.Invoke(expanded);
     }
 
+    /// <summary>Etkinlik, boşta içeriği, yalnızca panelde duran.</summary>
     private int Rank(ContentKey key) => _contents[key].Content.PanelOnly ? 2 : key == idle ? 1 : 0;
 }

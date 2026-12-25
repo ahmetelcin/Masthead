@@ -3,8 +3,8 @@ using DynamicBaba.Core.Content;
 namespace DynamicBaba.Core.State;
 
 /// <summary>
-/// İçeriklerin adaya ait sırası: ilk sıradaki ana hapta, ikincisi küçük hapta durur.
-/// Yayınlanma zamanı sonucu etkilemez. Sırası bilinmeyenler sona, kimliğe göre dizilir.
+/// İçeriklerin adaya ait sırası. Yayınlanma zamanı sonucu etkilemez. Sırası bilinmeyenler
+/// sona, verilen önceliğe ve kimliğe göre dizilir.
 /// </summary>
 public sealed class ContentOrder(IEnumerable<ContentKey> initial)
 {
@@ -13,16 +13,19 @@ public sealed class ContentOrder(IEnumerable<ContentKey> initial)
     /// <summary>Bilinen sıra; o an yayında olmayan içerikleri de içerir.</summary>
     public IReadOnlyList<ContentKey> Known => _order;
 
-    public ContentKey[] Sort(IEnumerable<ContentKey> keys) =>
+    /// <param name="rank">Sırası bilinmeyenler arasında küçük olan önce gelir.</param>
+    public ContentKey[] Sort(IEnumerable<ContentKey> keys, Func<ContentKey, int>? rank = null) =>
         keys.OrderBy(k => _order.IndexOf(k) is >= 0 and var i ? i : int.MaxValue)
+            .ThenBy(k => rank?.Invoke(k) ?? 0)
             .ThenBy(k => k.ModuleId, StringComparer.Ordinal)
             .ThenBy(k => k.ContentId, StringComparer.Ordinal)
             .ToArray();
 
     /// <summary>Görünen içerikler arasında <paramref name="key"/> öğesini verilen sıraya taşır.</summary>
+    /// <param name="visible">Görünenler, kullanıcının gördüğü sırayla.</param>
     public void Move(IEnumerable<ContentKey> visible, ContentKey key, int index)
     {
-        var sorted = Sort(visible).ToList();
+        var sorted = visible.ToList();
         if (!sorted.Remove(key))
             return;
 

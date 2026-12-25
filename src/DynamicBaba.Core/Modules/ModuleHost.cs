@@ -23,6 +23,7 @@ public sealed class ModuleHost(
     private readonly Action<Action> _post = post;
     private readonly Action<string, string, Exception?> _log = log;
     private readonly ConcurrentDictionary<string, Runner> _runners = new(StringComparer.Ordinal);
+    private bool _panelOpen;
 
     public void Start(IIslandModule module)
     {
@@ -39,10 +40,16 @@ public sealed class ModuleHost(
 
         var runner = new Runner(this, module, id);
         if (_runners.TryAdd(id, runner))
+        {
             runner.Start();
+            if (_panelOpen)
+                runner.SetPanelOpen(true);
+        }
         else
             _log(id, "Aynı kimlikte bir modül zaten çalışıyor", null);
     }
+
+    public bool IsRunning(string moduleId) => _runners.ContainsKey(moduleId);
 
     public void InvokeAction(ContentKey key, string actionId)
     {
@@ -64,6 +71,7 @@ public sealed class ModuleHost(
 
     public void SetPanelOpen(bool open)
     {
+        _panelOpen = open;
         foreach (var runner in _runners.Values)
             runner.SetPanelOpen(open);
     }
@@ -151,7 +159,7 @@ public sealed class ModuleHost(
 
         public void Remove(string contentId) => Send(() => host._state.Remove(new ContentKey(id, contentId)));
 
-        public void Notify(IslandContent content, TimeSpan? duration = null)
+        public void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false)
         {
             if (ContentRules.Normalize(content) is not { } valid)
             {
@@ -161,7 +169,7 @@ public sealed class ModuleHost(
             var time = duration ?? DefaultNotification;
             time = time < MinNotification ? MinNotification : time > MaxNotification ? MaxNotification : time;
             var entry = new NotificationEntry(new ContentKey(id, valid.Id), valid, time, TimeProvider.System.GetTimestamp());
-            Send(() => host._state.Notify(entry));
+            Send(() => host._state.Notify(entry, transient));
         }
 
         public void Log(string message, Exception? error = null) => host._log(id, message, error);

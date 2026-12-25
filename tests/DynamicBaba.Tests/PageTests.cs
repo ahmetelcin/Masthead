@@ -56,6 +56,56 @@ public class PageTests
     }
 
     [Fact]
+    public void Moving_a_page_keeps_it_visible_and_does_not_change_the_pills()
+    {
+        _m.SetHovered(true);
+        _m.ScrollPage(2);
+        Assert.Equal(-2, _m.MovePage(-5));
+        Assert.Equal((Sonar, 0), (Page, _m.Current.PageIndex));
+        Assert.Equal([Sonar, Song, Clock], _m.Current.Contents.Select(c => c.Key));
+        Assert.Equal(0, _m.MovePage(-1));
+        Assert.Equal(Song, _m.Current.Main!.Key);
+        Assert.Equal([Sonar, Song, Clock], _m.Order);
+        _m.SetHovered(false);
+        Assert.Equal((IslandMode.Closed, 0), (_m.Current.Mode, _m.MovePage(1)));
+    }
+
+    [Fact]
+    public void Panel_opens_on_the_main_pill_until_a_page_is_chosen()
+    {
+        var m = new IslandStateMachine(new ContentOrder([Sonar, Clock, Song]), idle: Clock);
+        m.Publish(Sonar, new("mix", "Sonar", PanelOnly: true));
+        m.Publish(Clock, new("now", "12:00"));
+        m.Publish(Song, new("1", "Şarkı"));
+        m.SetHovered(true);
+        Assert.Equal(Song, m.Current.Page!.Key);
+    }
+
+    [Fact]
+    public void Repeated_notification_replaces_the_shown_one()
+    {
+        NotificationEntry Volume(string title) => new(new("volume", "level"), new("level", title), TimeSpan.FromSeconds(2));
+        _m.Notify(Volume("%10"), transient: true);
+        _m.Notify(Volume("%12"), transient: true);
+        Assert.Equal("%12", _m.Current.Notification!.Content.Title);
+        _m.NotificationExpired();
+        Assert.Null(_m.Current.Notification);
+    }
+
+    [Fact]
+    public void Transient_notification_is_dropped_when_it_cannot_be_shown()
+    {
+        var n = new NotificationEntry(new("volume", "level"), new("level", "%10"), TimeSpan.FromSeconds(2));
+        _m.SetHovered(true);
+        _m.Notify(n, transient: true);
+        _m.SetHovered(false);
+        _m.SetHidden(HideReasons.Fullscreen, true);
+        _m.Notify(n, transient: true);
+        _m.SetHidden(HideReasons.Fullscreen, false);
+        Assert.Null(_m.Current.Notification);
+    }
+
+    [Fact]
     public void Closed_or_dragging_panel_does_not_scroll()
     {
         _m.ScrollPage(1);

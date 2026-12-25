@@ -26,6 +26,8 @@ public sealed class IslandWindow : Window
     private readonly IslandInput _input;
     private readonly WheelSteps _wheel = new();
     private PageView? _page;
+    private ContentRow? _notification;
+    private FrameworkElement? _notificationRoot;
     private ContentKey? _unfit;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
@@ -98,7 +100,7 @@ public sealed class IslandWindow : Window
     private Size ShowMain(IslandSnapshot snapshot) => snapshot.Mode switch
     {
         IslandMode.Expanded => ShowPage(snapshot),
-        IslandMode.Notification => _main.Show(snapshot.Notification!, _view.Notification(snapshot.Notification!)),
+        IslandMode.Notification => ShowNotification(snapshot.Notification!),
         _ => Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
             () => _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
     };
@@ -111,6 +113,17 @@ public sealed class IslandWindow : Window
         if (changed)
             face = (entry, create());
         return pill.Show(identity, face.View!, changed);
+    }
+
+    private Size ShowNotification(NotificationEntry entry)
+    {
+        var content = new ContentEntry(entry.Key, entry.Content, entry.ReceivedAt);
+        if (_notification is null || !_notification.TryUpdate(content, out _))
+        {
+            _notification = new ContentRow(content, _view, null);
+            _notificationRoot = ContentView.Root(_notification, new Thickness(18, 10, 20, 11));
+        }
+        return _main.Show((IslandMode.Notification, entry.Key), _notificationRoot!);
     }
 
     private Size ShowPage(IslandSnapshot snapshot)

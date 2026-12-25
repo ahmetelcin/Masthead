@@ -1,0 +1,71 @@
+using System.Collections.Concurrent;
+using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Modules;
+using DynamicBaba.Core.State;
+
+namespace DynamicBaba.Tests;
+
+public class SettingsTests
+{
+    private static readonly ContentKey A = new("a", "1"), B = new("b", "2");
+
+    [Fact]
+    public void Round_trips()
+    {
+        var read = IslandSettings.Parse(new IslandSettings([B, A], B, ["sonar"]).Serialize())!;
+        Assert.Equal([B, A], read.Order);
+        Assert.Equal(B, read.Page);
+        Assert.Equal(["sonar"], read.DisabledModules);
+        Assert.DoesNotContain("valid", new IslandSettings([B, A], B, []).Serialize(), StringComparison.Ordinal);
+        Assert.Null(IslandSettings.Parse(IslandSettings.Empty.Serialize())!.Page);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{\"order\":[{\"modu")]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("{\"order\":5}")]
+    public void Broken_file_is_rejected(string json) => Assert.Null(IslandSettings.Parse(json));
+
+    [Fact]
+    public void Invalid_entries_are_skipped()
+    {
+        var read = IslandSettings.Parse("""{"order":[null,{"module":"a","content":"1"},{"module":"a"},{"module":"a","content":"1"}],"page":{"module":""}}""")!;
+        Assert.Equal([A], read.Order);
+        Assert.Null(read.Page);
+        Assert.Empty(read.DisabledModules);
+    }
+
+    [Fact]
+    public async Task Modules_can_be_switched_off_and_on()
+    {
+        var ui = new ConcurrentQueue<Action>();
+        var state = new IslandStateMachine(new ContentOrder([]));
+        await using var host = new ModuleHost(state, ui.Enqueue, (_, _, _) => { });
+        int created = 0, changed = 0;
+        ModuleChoice Choice(string id) => new(id, id, () => { created++; return new Module(id); });
+        var switches = new ModuleSwitches(host, [Choice("a"), Choice("b")], ["b", "eski"]);
+        switches.Changed += () => changed++;
+
+        switches.StartEnabled();
+        Assert.Equal((true, false), (switches.IsOn("a"), switches.IsOn("b")));
+        switches.Set("a", false);
+        switches.Set("b", true);
+        switches.Set("b", true);
+        switches.Set("yok", true);
+        Assert.Equal((false, true), (switches.IsOn("a"), switches.IsOn("b")));
+        Assert.Equal(["a", "eski"], switches.Disabled);
+        Assert.Equal((2, 2), (created, changed));
+        switches.Set("a", true);
+        Assert.True(switches.IsOn("a"));
+    }
+
+    private sealed class Module(string id) : IIslandModule
+    {
+        public string Id => id;
+        public Task StartAsync(IIslandContext context, CancellationToken ct) => Task.Delay(Timeout.Infinite, ct);
+        public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
