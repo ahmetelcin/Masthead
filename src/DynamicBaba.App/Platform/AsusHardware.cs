@@ -27,12 +27,19 @@ internal sealed partial class AsusHardware : IDisposable
     /// <returns>ASUS sürücüsü yoksa <c>null</c>.</returns>
     public AsusSensors? Read()
     {
-        _device ??= CreateFileW(@"\\.\ATKACPI", 0xC0000000, 3, 0, 3, 0x80, 0);
-        if (_device.IsInvalid)
+        if (!Open())
             return null;
         var (asleep, temperature) = _gpu.Read();
-        return new AsusSensors(Sensor(CpuTemperature) is > 0 and var cpu ? cpu : null, temperature, asleep,
-            Sensor(CpuFan) * 100, Sensor(GpuFan) * 100);
+        return new AsusSensors(ReadCpuTemperature(), temperature, asleep, Sensor(CpuFan) * 100, Sensor(GpuFan) * 100);
+    }
+
+    /// <summary>Yalnızca işlemci; ekran kartına hiç dokunmaz.</summary>
+    public int? ReadCpuTemperature() => Open() && Sensor(CpuTemperature) is > 0 and var cpu ? cpu : null;
+
+    private bool Open()
+    {
+        _device ??= CreateFileW(@"\\.\ATKACPI", 0xC0000000, 3, 0, 3, 0x80, 0);
+        return !_device.IsInvalid;
     }
 
     /// <returns>Sensör bu modelde yoksa <c>null</c>.</returns>

@@ -8,19 +8,19 @@ namespace DynamicBaba.App.Modules;
 
 /// <summary>
 /// ASUS dizüstünün güç modu, ısısı ve fanları. Mod G-Helper'ın ayar dosyasından izlenir;
-/// sensörler yalnızca panel açıkken okunur.
+/// sensörler panel açıkken okunur. Panel kapalıyken yalnızca, kullanıcı kapalı adaya koyduysa işlemci ısısı.
 /// </summary>
 public sealed class GHelperModule : IIslandModule
 {
     public const string ModuleId = "ghelper";
 
-    private static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(2), ClosedInterval = TimeSpan.FromSeconds(10);
     /// <summary>G-Helper dosyayı parça parça yazabilir.</summary>
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(200);
 
     private readonly SemaphoreSlim _wake = new(0, 1);
     private FileSystemWatcher? _watcher;
-    private volatile bool _open, _fileChanged = true;
+    private volatile bool _open, _showsHeat, _fileChanged = true;
     private string? _mode;
     private bool _canSwitch;
     private (string?, AsusSensors?, bool)? _shown;
@@ -59,10 +59,14 @@ public sealed class GHelperModule : IIslandModule
                 sensors = hardware.Read();
                 _canSwitch = GHelperShortcut.IsAvailable();
             }
+            else if (_showsHeat && hardware.ReadCpuTemperature() is { } heat)
+            {
+                sensors = sensors is null ? null : sensors with { CpuTemperature = heat };
+            }
             Publish(context, sensors);
             if (!_open)
                 hardware.Dispose();
-            await _wake.WaitAsync(_open ? ReadInterval : Timeout.InfiniteTimeSpan, ct);
+            await _wake.WaitAsync(_open ? ReadInterval : _showsHeat ? ClosedInterval : Timeout.InfiniteTimeSpan, ct);
         }
     }
 
@@ -81,6 +85,13 @@ public sealed class GHelperModule : IIslandModule
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         _open = open;
+        Wake();
+        return Task.CompletedTask;
+    }
+
+    public Task OnSlotsAsync(IReadOnlyCollection<ClosedSlot> slots, CancellationToken ct)
+    {
+        _showsHeat = slots.Contains(ClosedSlot.Cpu);
         Wake();
         return Task.CompletedTask;
     }

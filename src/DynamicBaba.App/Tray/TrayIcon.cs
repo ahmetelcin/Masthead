@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
+using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.State;
 
@@ -27,6 +28,12 @@ public sealed class TrayIcon : IDisposable
         foreach (var choice in switches.Choices)
             modules.DropDownItems.Add(new ToolStripMenuItem(choice.Name, null, (_, _) => switches.Set(choice.Id, !switches.IsOn(choice.Id))) { Tag = choice.Id });
 
+        var closed = new ToolStripMenuItem("Kapalı ada");
+        closed.DropDownItems.Add(SlotMenu("Boşta", state, l => l.Idle, (l, v) => l with { Idle = v }, music: false));
+        closed.DropDownItems.Add(SlotMenu("Müzik çalarken", state, l => l.Music, (l, v) => l with { Music = v }, music: true));
+        closed.DropDownItems.Add(new ToolStripSeparator());
+        closed.DropDownItems.Add("Varsayılana dön", null, (_, _) => state.SetLayouts(ClosedLayouts.Default));
+
         var tests = new ToolStripMenuItem("Test");
         tests.DropDownItems.Add("Sahte bildirim gönder", null, (_, _) => test.SendNotification());
         tests.DropDownItems.Add("İkiye böl", null, (_, _) => test.Split());
@@ -37,7 +44,7 @@ public sealed class TrayIcon : IDisposable
         tests.DropDownItems.Add("Adayı aç/kapat", null, (_, _) => state.TogglePinned());
 
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([show, autoStart, modules, new ToolStripSeparator(), tests, new ToolStripSeparator(),
+        _menu.Items.AddRange([show, autoStart, modules, closed, new ToolStripSeparator(), tests, new ToolStripSeparator(),
             new ToolStripMenuItem("Çıkış", null, (_, _) => exit())]);
         _menu.Opening += (_, _) =>
         {
@@ -48,6 +55,31 @@ public sealed class TrayIcon : IDisposable
         };
 
         _icon = new NotifyIcon { Icon = DrawIcon(), Text = "DynamicBaba", ContextMenuStrip = _menu, Visible = true };
+    }
+
+    /// <param name="music">Müzik bölümleri de seçilebilir.</param>
+    private static ToolStripMenuItem SlotMenu(string name, IslandStateMachine state, Func<ClosedLayouts, ClosedLayout> get,
+        Func<ClosedLayouts, ClosedLayout, ClosedLayouts> set, bool music)
+    {
+        ToolStripMenuItem Position(string title, Func<ClosedLayout, ClosedSlot> read, Func<ClosedLayout, ClosedSlot, ClosedLayout> write)
+        {
+            var menu = new ToolStripMenuItem(title);
+            foreach (var slot in Enum.GetValues<ClosedSlot>().Where(s => music || !ClosedSlots.NeedsMusic(s)))
+                menu.DropDownItems.Add(new ToolStripMenuItem(ClosedSlots.Name(slot), null,
+                    (_, _) => state.SetLayouts(set(state.Layouts, write(get(state.Layouts), slot)))) { Tag = slot });
+            menu.DropDownOpening += (_, _) =>
+            {
+                foreach (ToolStripMenuItem item in menu.DropDownItems)
+                    item.Checked = (ClosedSlot)item.Tag! == read(get(state.Layouts));
+            };
+            return menu;
+        }
+        var parent = new ToolStripMenuItem(name);
+        parent.DropDownItems.AddRange([
+            Position("Sol", l => l.Left, (l, s) => l with { Left = s }),
+            Position("Orta", l => l.Center, (l, s) => l with { Center = s }),
+            Position("Sağ", l => l.Right, (l, s) => l with { Right = s })]);
+        return parent;
     }
 
     private static void ToggleAutoStart(bool enabled)

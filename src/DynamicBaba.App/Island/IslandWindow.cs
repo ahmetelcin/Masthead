@@ -25,10 +25,10 @@ public sealed class IslandWindow : Window
     private IslandSnapshot? _snapshot;
     private readonly IslandInput _input;
     private readonly WheelSteps _wheel = new();
-    private PageView? _page;
-    private ContentRow? _notification;
-    private FrameworkElement? _notificationRoot;
-    private ContentKey? _unfit;
+    private readonly PanelView _panel;
+    private readonly ShadowWindow _shadow;
+    private NoticeView? _notice;
+    private ClosedView? _closed, _miniClosed;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
     /// <param name="monitor">Adanın duracağı monitör.</param>
@@ -52,8 +52,12 @@ public sealed class IslandWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
 
         _animator = new IslandAnimator(ApplyFrame, OnSettled);
-        _main = new PillView(_animator, theme.WindowWidth / 2, -theme.ClosedHeight);
-        _mini = new PillView(_animator, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _main = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _mini = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _panel = new PanelView(_view, input, _animator);
+        _shadow = new ShadowWindow(theme);
+        // Sahibi olduğu pencerenin hep altında kalır.
+        new WindowInteropHelper(this).Owner = _shadow.Handle;
         // Küçük hap altta: ayrılırken ana hapın içinden çıkıyor gibi görünür.
         Content = new Grid { Children = { _mini, _main } };
     }
@@ -70,40 +74,89 @@ public sealed class IslandWindow : Window
 
         if (snapshot.Mode == IslandMode.Hidden)
         {
-            _main.Top.Target = -_main.PillHeight.Target - _theme.TopMargin;
-            _mini.Top.Target = -_theme.ClosedHeight - _theme.TopMargin;
+            // Gölge de ekranın dışına çıksın.
+            _main.Top.Target = -_main.PillHeight.Target - 3 * _theme.TopMargin;
+            _mini.Top.Target = -_theme.ClosedHeight - 3 * _theme.TopMargin;
         }
         else
         {
             if (!IsVisible)
+            {
+                _shadow.Show();
                 Show();
+            }
             var size = ShowMain(snapshot);
-            var mini = snapshot.Mode == IslandMode.Split ? snapshot.Mini : null;
-            double miniSize = _theme.ClosedHeight, center = _theme.WindowWidth / 2;
-            double mainCenter = mini is null ? center : center - (_theme.PillGap + miniSize) / 2;
+            var mini = snapshot.Mode is IslandMode.Split or IslandMode.Notification ? snapshot.Mini : null;
+            double miniWidth = mini is null ? 0 : ShowMini(snapshot, mini).Width, center = _theme.WindowWidth / 2;
+            double mainCenter = mini is null ? center : center - (_theme.PillGap + miniWidth) / 2;
 
             _main.Top.Target = _mini.Top.Target = _theme.TopMargin;
             _main.PillWidth.Target = size.Width;
             _main.PillHeight.Target = size.Height;
             _main.CenterX.Target = mainCenter;
+            _main.SetTint(_view.ColorOf(Tinted(snapshot)?.Icon));
 
-            if (mini is not null)
-                Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));
-            _mini.PillWidth.Target = _mini.PillHeight.Target = mini is null ? 0 : miniSize;
+            // Küçük hap, büyüğün sağ ucunun içinden çıkar ve oraya döner.
+            _mini.PillWidth.Target = miniWidth;
+            _mini.PillHeight.Target = mini is null ? 0 : _theme.ClosedHeight;
             _mini.CenterX.Target = mini is null
-                ? mainCenter + size.Width / 2 - miniSize / 2
-                : mainCenter + size.Width / 2 + _theme.PillGap + miniSize / 2;
+                ? mainCenter + size.Width / 2 - _theme.ClosedHeight / 2
+                : mainCenter + size.Width / 2 + _theme.PillGap + miniWidth / 2;
         }
         _animator.Start();
     }
 
-    private Size ShowMain(IslandSnapshot snapshot) => snapshot.Mode switch
+    /// <summary>Ana hapın rengini veren müzik; başka bir şey gösteriliyorsa <c>null</c>.</summary>
+    private static IslandContent? Tinted(IslandSnapshot snapshot)
     {
-        IslandMode.Expanded => ShowPage(snapshot),
-        IslandMode.Notification => ShowNotification(snapshot.Notification!),
-        _ => Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
-            () => _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
-    };
+        var shown = snapshot.Mode switch
+        {
+            IslandMode.Expanded => snapshot.Page?.Content,
+            IslandMode.Notification => null,
+            _ => snapshot.Main?.Content,
+        };
+        return shown is { Layout: IslandLayout.Media } ? shown : null;
+    }
+
+    private Size ShowMain(IslandSnapshot snapshot)
+    {
+        switch (snapshot.Mode)
+        {
+            case IslandMode.Expanded:
+                _panel.Update(snapshot);
+                return _main.Content.Show(IslandMode.Expanded, _panel.Root);
+            case IslandMode.Notification:
+                var notice = snapshot.Notification!;
+                if (_notice is null || !_notice.TryUpdate(notice.Content))
+                    _notice = new NoticeView(_view, notice.Content);
+                return _main.Content.Show((IslandMode.Notification, notice.Key), _notice.Root);
+            default:
+                if (snapshot.Face is { } face)
+                    // Şarkı değişince yeni ad eskisinin yerine zıplamasın, geçiş yapsın.
+                    return Show(_main, (snapshot.Main?.Key, snapshot.Main?.Content.Layout == IslandLayout.Media ? snapshot.Main.Content.Title : null), ref _closed, face);
+                return Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
+                    () => _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0));
+        }
+    }
+
+    private Size ShowMini(IslandSnapshot snapshot, ContentEntry mini)
+    {
+        _mini.SetTint(mini.Content.Layout == IslandLayout.Media ? _view.ColorOf(mini.Content.Icon) : null);
+        return snapshot.MiniFace is { } face
+            ? Show(_mini, mini.Key, ref _miniClosed, face)
+            : Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));
+    }
+
+    private Size Show(PillView pill, object identity, ref ClosedView? closed, ClosedFace face)
+    {
+        bool resized = false;
+        if (closed is null || !pill.Content.IsShown(identity) || !closed.TryUpdate(face, out resized))
+        {
+            closed = new ClosedView(_view, face);
+            resized = true;
+        }
+        return pill.Content.Show(identity, closed.Root, resized);
+    }
 
     /// <summary>Görünüm aynı kalacaksa eldekini kullanır; hap boşuna yeniden kurulmaz.</summary>
     private static Size Show(PillView pill, object identity, ref (ContentEntry? Entry, FrameworkElement? View) face,
@@ -112,34 +165,7 @@ public sealed class IslandWindow : Window
         bool changed = face.View is null || !ContentView.LooksSame(face.Entry, entry);
         if (changed)
             face = (entry, create());
-        return pill.Show(identity, face.View!, changed);
-    }
-
-    private Size ShowNotification(NotificationEntry entry)
-    {
-        var content = new ContentEntry(entry.Key, entry.Content, entry.ReceivedAt);
-        if (_notification is null || !_notification.TryUpdate(content, out _))
-        {
-            _notification = new ContentRow(content, _view, null);
-            _notificationRoot = ContentView.Root(_notification, new Thickness(18, 10, 20, 11));
-        }
-        return _main.Show((IslandMode.Notification, entry.Key), _notificationRoot!);
-    }
-
-    private Size ShowPage(IslandSnapshot snapshot)
-    {
-        bool resized = true;
-        if (_page is not null && _page.Id.Equals(PageView.IdOf(snapshot)))
-            resized = _page.Update(snapshot);
-        else
-            _page = new PageView(_view, _input, snapshot);
-
-        // Her güncellemede değil, yalnızca sığmayan sayfa değişince.
-        var unfit = _page.Fits ? null : snapshot.Page?.Key;
-        if (unfit is { } key && unfit != _unfit)
-            FileLog.Write("view", $"Pencereye sığmadı: {key.ModuleId}/{key.ContentId}");
-        _unfit = unfit;
-        return _main.Show(_page.Id, _page.Root, resized);
+        return pill.Content.Show(identity, face.View!, changed);
     }
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
@@ -152,14 +178,19 @@ public sealed class IslandWindow : Window
 
     private void ApplyFrame()
     {
+        _panel.ApplyFrame();
         _main.ApplyFrame();
         _mini.ApplyFrame();
+        _shadow.Follow(_main, _mini);
     }
 
     private void OnSettled()
     {
         if (_snapshot?.Mode == IslandMode.Hidden)
+        {
             Hide();
+            _shadow.Hide();
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -177,6 +208,7 @@ public sealed class IslandWindow : Window
     {
         var (bounds, scale) = NativeMethods.Describe(_monitor());
         var target = IslandPlacement.TopCenter(bounds, scale, _theme.WindowWidth, _theme.WindowHeight);
+        _shadow.Place(target);
         NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_TOPMOST,
             target.Left, target.Top, target.Width, target.Height, NativeMethods.SWP_NOACTIVATE);
     }

@@ -8,7 +8,7 @@ namespace DynamicBaba.App.Modules;
 /// <summary>Şarkı kapağını okur ve adada kullanılacak küçük kare PNG'ye çevirir.</summary>
 internal static class CoverImage
 {
-    private const uint Side = 96;
+    private const uint Side = 168;
     private const ulong MaxBytes = 8 * 1024 * 1024;
 
     public static async Task<byte[]?> ReadAsync(IRandomAccessStreamReference reference)

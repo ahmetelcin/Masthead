@@ -7,14 +7,14 @@ namespace DynamicBaba.App.Island;
 public sealed class IslandController
 {
     // Ekranın üstünden geçen fare adayı açmasın, kenardan kısa taşma da kapatmasın.
-    private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(90);
+    private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(250);
 
     private static readonly TimeSpan HeldCheck = TimeSpan.FromMilliseconds(250);
 
     private readonly IslandStateMachine _state;
     private readonly IslandWindow _window;
-    private readonly DispatcherTimer _hoverTimer = new();
+    private readonly DispatcherTimer _hoverTimer = new(DispatcherPriority.Input);
     private readonly DispatcherTimer _notificationTimer = new();
     private readonly DispatcherTimer _heldTimer = new() { Interval = HeldCheck };
     private NotificationEntry? _timed;

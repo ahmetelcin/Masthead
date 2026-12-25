@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Diagnostics;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Media;
 using DynamicBaba.Core.Modules;
 
 namespace DynamicBaba.App.Modules;
@@ -10,8 +11,8 @@ namespace DynamicBaba.App.Modules;
 public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandModule
 {
     public const string ModuleId = "test";
-    private const string ActivityId = "activity", SongId = "song", CountdownId = "countdown", MixerId = "mixer";
-    private const string StopAction = "stop", PlayAction = "play", MutePrefix = "mute:";
+    private const string ActivityId = "activity", SongId = "song", CountdownId = "countdown", MixerId = "mixer", PresetsId = "eq";
+    private const string StopAction = "stop", PlayAction = MediaContent.ToggleAction, MutePrefix = "mute:";
 
     // Gerçek uygulamalar isteği hemen uygulamaz; gecikme, eski değerlerin geri gelmesini taklit eder.
     private static readonly TimeSpan Lag = TimeSpan.FromMilliseconds(300);
@@ -65,7 +66,7 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
                 }
                 ShowMixer();
                 break;
-            case (MixerId, _):
+            case (PresetsId, _):
                 _preset = actionId;
                 ShowMixer();
                 break;
@@ -95,7 +96,8 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
     public void SendNotification()
     {
         int n = Interlocked.Increment(ref _count);
-        _context?.Notify(new IslandContent($"n{n}", $"Test bildirimi {n}", "Bu sahte bir bildirim.", new IslandIcon("\uEA8F")));
+        _context?.Notify(new IslandContent($"n{n}", $"Test bildirimi {n}", n % 2 == 1 ? "Bu sahte bir bildirim."
+            : "Bu da uzun bir sahte bildirim: iki satıra sığan kısmı görünür, daha fazlası üç nokta ile kesilir.", new IslandIcon("\uEA8F")));
     }
 
     public void Split() => _context?.Publish(new IslandContent(ActivityId, "Test etkinliği", "Küçük hapta duran içerik",
@@ -113,7 +115,8 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
             ? new IslandAction(PlayAction, "Duraklat", new IslandIcon("\uE769"))
             : new IslandAction(PlayAction, "Devam et", new IslandIcon("\uE768"));
         _context?.Publish(new IslandContent(SongId, "Test şarkısı", "Sahte sanatçı", new IslandIcon("\uE8D6"),
-            Actions: [play, new IslandAction(StopAction, "Bitir")], Timeline: now));
+            Actions: [play, new IslandAction(StopAction, "Bitir", new IslandIcon("\uE71A"))], Timeline: now,
+            Layout: IslandLayout.Media, Playing: now.Rate > 0));
     }
 
     public void StartCountdown() => _context?.Publish(new IslandContent(CountdownId, "Geri sayım",
@@ -133,12 +136,14 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         }
         IslandAction Preset(string id, string label) => new(id, label, Selected: id == _preset);
         _context?.Publish(new IslandContent(MixerId, "Ses kanalları", Icon: new IslandIcon("\uE767"), Sliders: channels,
-            Actions: [Preset("flat", "Düz"), Preset("fps", "FPS"), Preset("music", "Müzik")]));
+            PanelOnly: true));
+        _context?.Publish(new IslandContent(PresetsId, "EQ", "Müzik kanalı", new IslandIcon("\uE9D9"), PanelOnly: true, Layout: IslandLayout.Choices,
+            Actions: [Preset("flat", "Düz"), Preset("fps", "FPS"), Preset("music", "Müzik"), Preset("bass", "Bas"), Preset("voice", "Konuşma")]));
     }
 
     public void Merge()
     {
-        foreach (string id in new[] { ActivityId, SongId, CountdownId, MixerId })
+        foreach (string id in new[] { ActivityId, SongId, CountdownId, MixerId, PresetsId })
             _context?.Remove(id);
     }
 

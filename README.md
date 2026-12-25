@@ -8,7 +8,7 @@ Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
 
 | Modül | Ne gösterir |
 |---|---|
-| Saat | Başka etkinlik yokken ana hapta |
+| Saat | Saat ve tarih |
 | Spotify | Şarkı, kapak, sarma ve oynatma düğmeleri |
 | SteelSeries Sonar | Kanal sesleri, sustur, ChatMix, medya EQ favorileri (klasik mod) |
 | Ses | Ses tuşlarının değiştirdiği ses; Sonar açıkken Sonar'ın ana sesi |
@@ -16,7 +16,15 @@ Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
 | G-Helper | Güç modu, ısı, fanlar, sonraki mod |
 | Bluetooth | Bağlı aygıtlar ve pilleri |
 
-Panelde tekerlek sayfa değiştirir. Sayfayı sıralamak için başlığından tutup sağa sola sürükle.
+Panelde tekerlek sayfa değiştirir; sağdaki simgelere tıklanabilir. Sayfayı sıralamak için simgesini
+yukarı aşağı sürükle.
+
+## Kapalı ada
+
+Sol, orta ve sağ bölümde ne duracağı tray menüsündeki **Kapalı ada** altından seçilir; boştayken ve müzik
+çalarken ayrı ayrı. Bilgisi olmayan bölüm yer kaplamaz. Müzik çalarken bildirim gelirse ada ikiye bölünür.
+Müzik çubukları gerçek sesi ölçmez.
+
 Tercihler `%LOCALAPPDATA%\DynamicBaba\settings.json` dosyasındadır.
 
 ## Derleme ve deneme

@@ -2,33 +2,37 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using DynamicBaba.Core.Animation;
+using DynamicBaba.Core.Content;
 
 namespace DynamicBaba.App.Island;
 
 /// <summary>
-/// Tek bir siyah hap. Şekil her karede geometri üzerinden değişir; yerleşim yalnızca içerik
-/// değişince hesaplanır. Gölgesi bilerek yok: yarı saydam pikseller tıklamayı yutardı.
+/// Tek bir hap. Şekil her karede geometri üzerinden değişir; yerleşim yalnızca içerik değişince
+/// hesaplanır. Gölgesi <see cref="ShadowWindow"/> içindedir: burada olsa tıklamayı yutardı.
 /// </summary>
 public sealed class PillView : Canvas
 {
-    private const double MaxRadius = 26;
+    private static readonly Color Top0 = Color.FromRgb(0x17, 0x17, 0x1A), Bottom0 = Color.FromRgb(0x09, 0x09, 0x0B);
+    private static readonly Pen Edge = CreateEdge();
 
-    private sealed record Layer(object Identity, Border Host, Spring Opacity, TranslateTransform Offset);
+    private readonly IslandTheme _theme;
+    private readonly RectangleGeometry _shape = new(), _edge = new();
+    private readonly GradientStop _topStop = new(Top0, 0), _bottomStop = new(Bottom0, 1);
+    private readonly LinearGradientBrush _fill;
+    private readonly Spring _tint;
+    private Color _from = Top0, _to = Top0;
 
-    private readonly IslandAnimator _animator;
-    private readonly RectangleGeometry _shape = new();
-    private readonly Canvas _content = new();
-    private readonly List<Layer> _layers = [];
-
-    public PillView(IslandAnimator animator, double centerX, double top)
+    public PillView(IslandAnimator animator, IslandTheme theme, double centerX, double top)
     {
-        _animator = animator;
-        CenterX = animator.Add(new Spring(centerX, 0.40, 0.78, 0.05));
-        Top = animator.Add(new Spring(top, 0.40, 0.82, 0.05));
-        PillWidth = animator.Add(new Spring(0, 0.40, 0.74, 0.05));
-        PillHeight = animator.Add(new Spring(0, 0.40, 0.78, 0.05));
-        _content.Clip = _shape;
-        Children.Add(_content);
+        _theme = theme;
+        CenterX = animator.Add(new Spring(centerX, 0.36, 0.80, 0.05));
+        Top = animator.Add(new Spring(top, 0.36, 0.84, 0.05));
+        PillWidth = animator.Add(new Spring(0, 0.36, 0.78, 0.05));
+        PillHeight = animator.Add(new Spring(0, 0.36, 0.80, 0.05));
+        _tint = animator.Add(new Spring(1, 0.40, 1, 0.01));
+        _fill = new LinearGradientBrush([_topStop, _bottomStop], new Point(0, 0), new Point(0, 1));
+        Content = new ContentSwitcher(animator) { Clip = _shape };
+        Children.Add(Content);
     }
 
     public Spring CenterX { get; }
@@ -36,66 +40,57 @@ public sealed class PillView : Canvas
     public Spring PillWidth { get; }
     public Spring PillHeight { get; }
 
-    /// <summary>
-    /// İçeriği gösterir ve kapladığı boyutu döndürür. Kimlik aynıysa yerinde günceller,
-    /// değiştiyse eskisiyle yenisini çapraz geçirir.
-    /// </summary>
-    /// <param name="resized">Aynı görünüm yeniden gösteriliyorsa boyutunun değişmiş olabileceği.</param>
-    public Size Show(object identity, FrameworkElement view, bool resized = true)
-    {
-        var layer = _layers.Count > 0 && _layers[^1].Identity.Equals(identity) ? _layers[^1] : null;
-        if (layer is null)
-        {
-            foreach (var old in _layers)
-            {
-                old.Opacity.Target = 0;
-                old.Host.IsHitTestVisible = false;
-            }
-            var offset = new TranslateTransform();
-            layer = new Layer(identity, new Border { RenderTransform = offset, Opacity = 0 },
-                _animator.Add(new Spring(0, 0.28, 1, 0.004) { Target = 1 }), offset);
-            _layers.Add(layer);
-            _content.Children.Add(layer.Host);
-        }
+    public ContentSwitcher Content { get; }
 
-        var host = layer.Host;
-        if (host.Child == view && !resized)
-            return new Size(host.Width, host.Height);
-        // Aynı görünüm solmakta olan katmanda kalmış olabilir; iki yerde birden duramaz.
-        if (view.Parent is Border previous && previous != host)
-            previous.Child = null;
-        host.Child = view;
-        host.Width = host.Height = double.NaN;
-        host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        // Çift sayı: merkezlenince metin yarım piksele düşüp bulanıklaşmaz.
-        host.Width = 2 * Math.Ceiling(host.DesiredSize.Width / 2);
-        host.Height = 2 * Math.Ceiling(host.DesiredSize.Height / 2);
-        return new Size(host.Width, host.Height);
+    public Rect Bounds => _shape.Rect;
+
+    public double Radius => _shape.RadiusX;
+
+    /// <param name="color">Kapağın rengi; yoksa nötr koyu zemin.</param>
+    public void SetTint(CoverColor? color)
+    {
+        var next = color is { Surface: var s } ? Color.FromRgb(s.R, s.G, s.B) : Top0;
+        if (next == _to)
+            return;
+        _from = _topStop.Color;
+        _to = next;
+        _tint.SnapTo(0);
+        _tint.Target = 1;
     }
 
     public void ApplyFrame()
     {
-        double width = Math.Max(0, PillWidth.Value);
-        double height = Math.Max(0, PillHeight.Value);
-        double radius = Math.Min(Math.Min(width, height) / 2, MaxRadius);
+        double width = Math.Max(0, PillWidth.Value), height = Math.Max(0, PillHeight.Value);
+        double radius = Math.Min(Math.Min(width, height) / 2, _theme.MaxRadius);
+        var rect = new Rect(CenterX.Value - width / 2, Top.Value, width, height);
         _shape.RadiusX = _shape.RadiusY = radius;
-        _shape.Rect = new Rect(CenterX.Value - width / 2, Top.Value, width, height);
+        _shape.Rect = rect;
+        // Çizgi hapın içinde kalsın; dışarı taşan yarı saydam piksel tıklamayı yutardı.
+        _edge.RadiusX = _edge.RadiusY = Math.Max(0, radius - 0.5);
+        _edge.Rect = width > 1 && height > 1 ? new Rect(rect.X + 0.5, rect.Y + 0.5, width - 1, height - 1) : Rect.Empty;
 
-        for (int i = _layers.Count - 1; i >= 0; i--)
+        var top = Mix(_from, _to, Math.Clamp(_tint.Value, 0, 1));
+        if (_topStop.Color != top)
         {
-            var layer = _layers[i];
-            if (layer.Opacity is { IsSettled: true, Value: 0 })
-            {
-                _animator.Remove(layer.Opacity);
-                _content.Children.Remove(layer.Host);
-                _layers.RemoveAt(i);
-                continue;
-            }
-            layer.Host.Opacity = Math.Clamp(layer.Opacity.Value, 0, 1);
-            layer.Offset.X = CenterX.Value - layer.Host.Width / 2;
-            layer.Offset.Y = Top.Value + (height - layer.Host.Height) / 2;
+            _topStop.Color = top;
+            _bottomStop.Color = Color.FromRgb((byte)(top.R * 0.4), (byte)(top.G * 0.4), (byte)(top.B * 0.4));
         }
+        Content.ApplyFrame(CenterX.Value, Top.Value + height / 2, width, height);
     }
 
-    protected override void OnRender(DrawingContext dc) => dc.DrawGeometry(Brushes.Black, null, _shape);
+    protected override void OnRender(DrawingContext dc)
+    {
+        dc.DrawGeometry(_fill, null, _shape);
+        dc.DrawGeometry(null, Edge, _edge);
+    }
+
+    private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+    private static Pen CreateEdge()
+    {
+        var pen = new Pen(new SolidColorBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)), 1);
+        pen.Freeze();
+        return pen;
+    }
 }

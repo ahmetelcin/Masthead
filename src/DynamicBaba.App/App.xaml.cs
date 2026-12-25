@@ -28,6 +28,7 @@ public partial class App : System.Windows.Application
         new(SpotifyModule.ModuleId, SpotifyModule.ContentId),
         Clock,
         new(SonarModule.ModuleId, SonarContent.ContentId),
+        new(SonarModule.ModuleId, SonarContent.PresetsId),
         new(VolumeModule.ModuleId, VolumeContent.ContentId),
         new(BatteryModule.ModuleId, BatteryContent.ContentId),
         new(GHelperModule.ModuleId, AsusContent.ContentId),
@@ -46,6 +47,7 @@ public partial class App : System.Windows.Application
     ];
 
     private Mutex? _singleInstance;
+    private IslandStateMachine? _state;
     private ModuleHost? _modules;
     private FullscreenWatcher? _fullscreen;
     private TrayIcon? _tray;
@@ -81,11 +83,14 @@ public partial class App : System.Windows.Application
             : test.FirstOrDefault(t => t.StartsWith("settings=", StringComparison.Ordinal))?["settings=".Length..];
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
-        var state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(DefaultOrder)), idle: Clock, page: settings.Page);
+        var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(DefaultOrder)), idle: Clock, page: settings.Page,
+            layouts: settings.Closed);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;
+        state.LayoutsChanged += SendSlots;
+        SendSlots();
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
             state.ScrollPage, state.MovePage);
         var window = new IslandWindow(new IslandTheme(), input,
@@ -96,7 +101,8 @@ public partial class App : System.Windows.Application
             test is null ? Modules : [.. Modules.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled));
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts));
+            state.LayoutsChanged += _save;
             switches.Changed += _save;
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
@@ -109,7 +115,7 @@ public partial class App : System.Windows.Application
             window.Closed += (_, _) => Shutdown();
             var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
             source.AddHook(TestWheel);
-            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches));
+            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule));
             if (test.Contains("open"))
                 state.TogglePinned();
             return;
@@ -118,6 +124,9 @@ public partial class App : System.Windows.Application
         _tray = new TrayIcon(state, switches, testModule, Shutdown);
         FileLog.Write("app", "Başladı");
     }
+
+    /// <summary>Modüller, kapalı adada görünmeyen bilgi için boşuna çalışmasın.</summary>
+    private void SendSlots() => _modules!.SetSlots([.. _state!.Layouts.Idle.All.Concat(_state.Layouts.Music.All).Distinct()]);
 
     /// <summary>
     /// WPF tekerleği yalnızca gerçek imleç üstündeyken dinler. Deneme kipinde aynı olay WM_APP ile de
@@ -138,8 +147,8 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat.</summary>
-    private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches)
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim.</summary>
+    private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test)
     {
         switch (msg - 0x8000)
         {
@@ -152,6 +161,9 @@ public partial class App : System.Windows.Application
                 break;
             case 3:
                 state.TogglePinned();
+                break;
+            case 4:
+                test.SendNotification();
                 break;
         }
         return 0;

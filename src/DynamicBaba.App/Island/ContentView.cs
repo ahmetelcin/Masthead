@@ -13,11 +13,16 @@ namespace DynamicBaba.App.Island;
 /// <summary>Hapların görünümü ve içerik görünümlerinin ortak parçaları.</summary>
 public sealed class ContentView(IslandTheme theme)
 {
+    private (byte[]? Png, BitmapSource? Image, CoverColor? Color, Brush Accent) _cover = (null, null, null, Brushes.White);
 
     private static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
+    internal static readonly FontFamily DisplayFont = new("Segoe UI Variable Display, Segoe UI");
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-    internal static readonly Brush Secondary = Frozen(0xA0);
-    internal static readonly Brush Track = Frozen(0x38);
+    internal static readonly Brush Secondary = Frozen(0xFF, 0x99);
+    internal static readonly Brush Track = Frozen(0xFF, 0x2A);
+    /// <summary>Kutu ve kartların zemini. Yarı saydam: altındaki renge uyar.</summary>
+    internal static readonly Brush Tile = Frozen(0xFF, 0x17);
+    internal static readonly Brush TileFill = Frozen(0xFF, 0x44);
 
     public FrameworkElement Compact(IslandContent? content, long receivedAt)
     {
@@ -26,14 +31,15 @@ public sealed class ContentView(IslandTheme theme)
         row.MinWidth = 84;
         row.HorizontalAlignment = HorizontalAlignment.Center;
         if (content is null)
-            return Root(row, new Thickness(14, 0, 14, 0));
-        if (Icon(content.Icon, 14) is { } icon)
+            return Root(row, new Thickness(16, 0, 16, 0));
+        if (content.Icon is not null)
         {
-            icon.Margin = new Thickness(0, 0, 8, 0);
+            var icon = new IconBox(this, 15) { Margin = new Thickness(0, 0, 8, 0) };
+            icon.Set(content.Icon, Secondary);
             row.Children.Add(icon);
             row.MinWidth = 0;
         }
-        var title = Text(13, Brushes.White, FontWeights.SemiBold);
+        var title = Text(13.5, Brushes.White, FontWeights.SemiBold);
         title.Text = content.Title;
         title.MinWidth = row.MinWidth;
         title.TextAlignment = TextAlignment.Center;
@@ -41,19 +47,28 @@ public sealed class ContentView(IslandTheme theme)
         if (content.Timeline is { Countdown: true } timeline)
         {
             row.MinWidth = title.MinWidth = 0;
-            var left = Text(13, Brushes.White, FontWeights.SemiBold);
+            var left = Text(13.5, Brushes.White, FontWeights.SemiBold);
             left.Margin = new Thickness(8, 0, 0, 0);
             _ = new LiveTimeline(left, timeline, receivedAt, (t, position) => SetText(left, t.Label(position)));
             row.Children.Add(left);
         }
-        return Root(row, new Thickness(14, 0, 14, 0));
+        return Root(row, new Thickness(16, 0, 16, 0));
     }
 
     public FrameworkElement Mini(IslandContent content, long receivedAt)
     {
         var grid = new Grid { Width = theme.ClosedHeight, Height = theme.ClosedHeight };
-        var symbol = Icon(content.Icon, 11)
-            ?? Text(12, Brushes.White, FontWeights.SemiBold, content.Title.Length > 2 ? content.Title[..1] : content.Title);
+        FrameworkElement symbol;
+        if (content.Icon is not null)
+        {
+            var icon = new IconBox(this, 13);
+            icon.Set(content.Icon, Brushes.White);
+            symbol = icon;
+        }
+        else
+        {
+            symbol = Text(12, Brushes.White, FontWeights.SemiBold, content.Title.Length > 2 ? content.Title[..1] : content.Title);
+        }
         symbol.HorizontalAlignment = HorizontalAlignment.Center;
         grid.Children.Add(symbol);
         if (content.Timeline is { } timeline)
@@ -73,7 +88,7 @@ public sealed class ContentView(IslandTheme theme)
 
     private static Shape Ring(double progress, Brush brush)
     {
-        const double thickness = 2, size = 26;
+        const double thickness = 2, size = 30;
         const double radius = (size - thickness) / 2;
         if (progress >= 1)
             return new Ellipse { Width = size, Height = size, Stroke = brush, StrokeThickness = thickness };
@@ -95,16 +110,21 @@ public sealed class ContentView(IslandTheme theme)
         };
     }
 
-    internal FrameworkElement? Icon(IslandIcon? icon, double size, Brush? ink = null)
+    internal TextBlock Glyph(string glyph, double size, Brush ink)
     {
-        if (icon?.Glyph is { } glyph)
-        {
-            var text = Text(size, ink ?? Brushes.White, FontWeights.Normal, glyph);
-            text.FontFamily = IconFont;
-            return text;
-        }
-        if (icon?.Png is not { } png)
-            return null;
+        var text = Text(size, ink, FontWeights.Normal, glyph);
+        text.FontFamily = IconFont;
+        text.HorizontalAlignment = HorizontalAlignment.Center;
+        return text;
+    }
+
+    /// <summary>Resmi çözer. Aynı kapak hem haplarda hem sayfada göründüğü için sonuncusu saklanır.</summary>
+    internal BitmapSource? Image(byte[]? png)
+    {
+        if (png is null || ReferenceEquals(png, _cover.Png))
+            return png is null ? null : _cover.Image;
+        BitmapSource? decoded = null;
+        CoverColor? color = null;
         try
         {
             var image = new BitmapImage();
@@ -113,14 +133,31 @@ public sealed class ContentView(IslandTheme theme)
             image.StreamSource = new MemoryStream(png);
             image.EndInit();
             image.Freeze();
-            return new Image { Source = image, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+            var pixels = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+            var bytes = new byte[pixels.PixelWidth * pixels.PixelHeight * 4];
+            pixels.CopyPixels(bytes, pixels.PixelWidth * 4, 0);
+            decoded = image;
+            color = CoverColor.From(bytes);
         }
         catch (Exception e) // Bozuk PNG'de WIC çok farklı hata türleri üretir.
         {
             FileLog.Write("view", "İkon çözülemedi", e);
-            return null;
         }
+        Brush accent = Brushes.White;
+        if (color is { Accent: var a })
+        {
+            accent = new SolidColorBrush(Color.FromRgb(a.R, a.G, a.B));
+            accent.Freeze();
+        }
+        _cover = (png, decoded, color, accent);
+        return decoded;
     }
+
+    /// <returns>Resmin baskın rengi; simgelerde ve renksiz kapaklarda <c>null</c>.</returns>
+    internal CoverColor? ColorOf(IslandIcon? icon) => Image(icon?.Png) is null ? null : _cover.Color;
+
+    /// <summary>Kapağın renginde vurgu; renk yoksa beyaz.</summary>
+    internal Brush Accent(IslandIcon? icon) => Image(icon?.Png) is null ? Brushes.White : _cover.Accent;
 
     internal IslandTheme Theme => theme;
 
@@ -163,14 +200,14 @@ public sealed class ContentView(IslandTheme theme)
 
     internal static Border Root(FrameworkElement child, Thickness padding)
     {
-        var root = new Border { Child = child, Padding = padding };
+        var root = new Border { Child = child, Padding = padding, UseLayoutRounding = true };
         System.Windows.Documents.TextElement.SetFontFamily(root, TextFont);
         return root;
     }
 
-    private static SolidColorBrush Frozen(byte gray)
+    private static SolidColorBrush Frozen(byte gray, byte alpha)
     {
-        var brush = new SolidColorBrush(Color.FromRgb(gray, gray, gray));
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, gray, gray, gray));
         brush.Freeze();
         return brush;
     }

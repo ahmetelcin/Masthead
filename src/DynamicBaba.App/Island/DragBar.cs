@@ -10,11 +10,11 @@ namespace DynamicBaba.App.Island;
 /// <summary>0–1 arası değer çubuğu. Girdi verilmezse yalnızca gösterir.</summary>
 public sealed class DragBar : FrameworkElement
 {
-    private const double Knob = 5, Thickness = 4;
 
     private readonly IslandInput? _input;
     private readonly Core.State.ControlRef _control;
     private double _value;
+    private Brush _ink = Brushes.White;
 
     public DragBar(string name, IslandInput? input = null, Core.State.ControlRef control = default)
     {
@@ -24,6 +24,25 @@ public sealed class DragBar : FrameworkElement
         IsHitTestVisible = input is not null;
         AutomationProperties.SetName(this, name);
     }
+
+    public double Thickness { get; init; } = 4;
+
+    /// <summary>Kalın çubuk: bütün kutu dolar, tutma noktası yoktur.</summary>
+    public bool Fills { get; init; }
+
+    public Brush Ink
+    {
+        get => _ink;
+        set
+        {
+            if (_ink == value)
+                return;
+            _ink = value;
+            InvalidateVisual();
+        }
+    }
+
+    private double Knob => Fills || _input is null ? 0 : 5;
 
     /// <summary>Kullanıcı sürüklerken gösterilen değer değişti.</summary>
     public event Action<double>? Dragged;
@@ -44,12 +63,17 @@ public sealed class DragBar : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        double y = ActualHeight / 2, x = Knob + _value * Math.Max(0, ActualWidth - 2 * Knob);
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // Tıklama alanı.
-        dc.DrawRoundedRectangle(ContentView.Track, null, new Rect(0, y - Thickness / 2, ActualWidth, Thickness), 2, 2);
-        dc.DrawRoundedRectangle(Brushes.White, null, new Rect(0, y - Thickness / 2, _input is null ? _value * ActualWidth : x, Thickness), 2, 2);
-        if (_input is not null)
-            dc.DrawEllipse(Brushes.White, null, new Point(x, y), Knob, Knob);
+        double x = Knob + _value * Math.Max(0, ActualWidth - 2 * Knob);
+        double height = Fills ? ActualHeight : Thickness, top = (ActualHeight - height) / 2, radius = Fills ? 12 : height / 2;
+        var track = new Rect(0, top, ActualWidth, height);
+        // Dolu kısım zeminin yuvarlak köşesine göre kesilir; düşük değerde ezilmiş görünmez.
+        dc.DrawRoundedRectangle(Fills ? ContentView.Tile : ContentView.Track, null, track, radius, radius);
+        dc.PushClip(new RectangleGeometry(track, radius, radius));
+        dc.DrawRectangle(Fills ? ContentView.TileFill : _ink, null, new Rect(0, top, x, height));
+        dc.Pop();
+        if (Knob > 0)
+            dc.DrawEllipse(_ink, null, new Point(x, ActualHeight / 2), Knob, Knob);
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

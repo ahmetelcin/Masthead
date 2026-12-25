@@ -104,6 +104,7 @@ public sealed class SonarModule : IIslandModule
         {
             _state = null;
             _context!.Remove(SonarContent.ContentId);
+            _context.Remove(SonarContent.PresetsId);
             _context.Log("Sonar bağlantısı kapandı");
         }
         return false;
@@ -117,6 +118,10 @@ public sealed class SonarModule : IIslandModule
             _context!.Log($"Sonar bağlı, mod: {state.Mode}");
         _state = state;
         _context!.Publish(SonarContent.Build(state));
+        if (SonarContent.BuildPresets(state) is { } presets)
+            _context.Publish(presets);
+        else
+            _context.Remove(SonarContent.PresetsId);
     }
 
     public Task OnPanelAsync(bool open, CancellationToken ct)
