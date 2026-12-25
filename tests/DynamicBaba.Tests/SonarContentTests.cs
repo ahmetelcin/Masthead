@@ -104,7 +104,7 @@ public class SonarContentTests
         Assert.Null(SonarJson.GgAddress("""{"ggEncryptedAddress":"127.0.0.1@evil.com"}"""));
         Assert.Null(SonarJson.GgAddress("{}"));
         static string Sub(string running, string address) =>
-            """{"subApps":{"sonar":{"isRunning":RUN,"metadata":{"webServerAddress":"ADR"}}}}""".Replace("RUN", running).Replace("ADR", address);
+            """{"subApps":{"sonar":{"isRunning":RUN,"metadata":{"webServerAddress":"ADR"}}}}""".Replace("RUN", running, StringComparison.Ordinal).Replace("ADR", address, StringComparison.Ordinal);
         Assert.Equal(5555, SonarJson.SonarAddress(Sub("true", "http://127.0.0.1:5555"))!.Port);
         Assert.Null(SonarJson.SonarAddress(Sub("false", "http://127.0.0.1:5555")));
         Assert.Null(SonarJson.SonarAddress(Sub("true", "http://example.com:5555")));

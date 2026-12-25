@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows.Media;
 using DynamicBaba.App.Logging;
 using DynamicBaba.Core.Animation;
@@ -60,7 +61,8 @@ public sealed class IslandAnimator(Action applyFrame, Action settled)
         CompositionTarget.Rendering -= OnRendering;
         _running = false;
         if (Trace)
-            FileLog.Write("anim", $"{_frames} kare, {_elapsed.TotalMilliseconds:F0} ms, en uzun {_longest.TotalMilliseconds:F1} ms");
+            FileLog.Write("anim", string.Create(CultureInfo.InvariantCulture,
+                $"{_frames} kare, {_elapsed.TotalMilliseconds:F0} ms, en uzun {_longest.TotalMilliseconds:F1} ms"));
         settled();
     }
 }

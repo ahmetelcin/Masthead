@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
@@ -78,7 +79,7 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         lock (_gate)
             _channels = _channels.Select(c => c.Id == sliderId ? c with { Value = value } : c).ToArray();
         ShowMixer();
-        _context?.Log($"{sliderId} = {value:F2}");
+        _context?.Log(string.Create(CultureInfo.InvariantCulture, $"{sliderId} = {value:F2}"));
     }
 
     public async Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct)

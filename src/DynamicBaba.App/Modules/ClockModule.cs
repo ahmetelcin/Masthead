@@ -1,3 +1,4 @@
+using System.Globalization;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using Microsoft.Win32;
@@ -20,7 +21,7 @@ public sealed class ClockModule : IIslandModule
         while (true)
         {
             var now = DateTime.Now;
-            context.Publish(new IslandContent(ContentId, now.ToString("t"), now.ToString("d MMMM dddd")));
+            context.Publish(new IslandContent(ContentId, now.ToString("t", CultureInfo.CurrentCulture), now.ToString("d MMMM dddd", CultureInfo.CurrentCulture)));
             // Zamanlayıcı birkaç ms erken uyanabilir; küçük pay eski dakikayı yazmayı önler.
             var untilNextMinute = TimeSpan.FromMinutes(1) - TimeSpan.FromTicks(now.Ticks % TimeSpan.TicksPerMinute)
                 + TimeSpan.FromMilliseconds(20);

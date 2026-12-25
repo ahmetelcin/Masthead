@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 
 namespace DynamicBaba.App.Logging;
@@ -12,7 +13,7 @@ public static class FileLog
 
     public static void Write(string source, string message, Exception? error = null)
     {
-        string line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{source}] {message}";
+        string line = string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{source}] {message}");
         if (error is not null)
             line += Environment.NewLine + error;
 

@@ -57,7 +57,7 @@ public class ModuleHostTests
         await bad.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         PumpUntil(() => _ui.Count == 0 && _state.Current.Contents.Count == 1 && _state.Current.Mode == IslandMode.Closed);
         Assert.Equal("good", _state.Current.Main!.Key.ModuleId);
-        Assert.Contains(_log, l => l.StartsWith("bad:"));
+        Assert.Contains(_log, l => l.StartsWith("bad:", StringComparison.Ordinal));
     }
 
     [Fact]
