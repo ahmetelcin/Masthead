@@ -147,4 +147,27 @@ public class StateTests
         Assert.Equal(IslandMode.Closed, m.Current.Mode);
         Assert.Equal([Clock], Keys(m));
     }
+
+    [Fact]
+    public void Pinned_island_stays_open_when_mouse_leaves()
+    {
+        var m = Create();
+        m.TogglePinned();
+        Assert.Equal(IslandMode.Expanded, m.Current.Mode);
+        m.SetHovered(true);
+        m.SetHovered(false);
+        Assert.Equal(IslandMode.Expanded, m.Current.Mode);
+        m.TogglePinned();
+        Assert.Equal(IslandMode.Closed, m.Current.Mode);
+    }
+
+    [Fact]
+    public void Hiding_releases_pin()
+    {
+        var m = Create();
+        m.TogglePinned();
+        m.SetHidden(HideReasons.Fullscreen, true);
+        m.SetHidden(HideReasons.Fullscreen, false);
+        Assert.Equal(IslandMode.Closed, m.Current.Mode);
+    }
 }

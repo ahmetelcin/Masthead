@@ -32,13 +32,15 @@ public sealed class IslandStateMachine(ContentOrder order)
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification;
     private HideReasons _hidden;
-    private bool _hovered;
+    private bool _hovered, _pinned;
 
     public IslandSnapshot Current { get; private set; } = new(IslandMode.Closed, [], null);
 
     public event Action<IslandSnapshot>? Changed;
 
     public HideReasons Hidden => _hidden;
+
+    private bool IsOpen => _hovered || _pinned;
 
     public void Publish(ContentKey key, IslandContent content)
     {
@@ -77,13 +79,20 @@ public sealed class IslandStateMachine(ContentOrder order)
         Update();
     }
 
-    public void SetHovered(bool hovered)
+    public void SetHovered(bool hovered) => SetOpen(hovered, _pinned);
+
+    /// <summary>Fareden bağımsız olarak adayı açık tutar veya bırakır.</summary>
+    public void TogglePinned() => SetOpen(_hovered, !_pinned);
+
+    private void SetOpen(bool hovered, bool pinned)
     {
-        if (_hovered == hovered)
-            return;
+        bool wasOpen = IsOpen;
         _hovered = hovered;
-        // Üzerine gelinen bildirim açık görünümde okunmuştur, kapanınca yeniden gösterilmez.
-        if (!hovered)
+        _pinned = pinned;
+        if (wasOpen == IsOpen)
+            return;
+        // Açık görünümde duran bildirim okunmuştur, kapanınca yeniden gösterilmez.
+        if (wasOpen)
             _notification = null;
         Update();
     }
@@ -95,7 +104,7 @@ public sealed class IslandStateMachine(ContentOrder order)
             return;
         _hidden = next;
         if (hidden)
-            _hovered = false;
+            _hovered = _pinned = false;
         Update();
     }
 
@@ -108,14 +117,14 @@ public sealed class IslandStateMachine(ContentOrder order)
     private void Update()
     {
         // Açıkken veya gizliyken gelen bildirimler sırada bekler.
-        if (_hidden == HideReasons.None && !_hovered && _notification is null && _pending.Count > 0)
+        if (_hidden == HideReasons.None && !IsOpen && _notification is null && _pending.Count > 0)
         {
             _notification = _pending[0];
             _pending.RemoveAt(0);
         }
 
         var mode = _hidden != HideReasons.None ? IslandMode.Hidden
-            : _hovered ? IslandMode.Expanded
+            : IsOpen ? IslandMode.Expanded
             : _notification is not null ? IslandMode.Notification
             : _contents.Count > 1 ? IslandMode.Split
             : IslandMode.Closed;

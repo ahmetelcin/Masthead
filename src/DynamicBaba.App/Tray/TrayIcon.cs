@@ -26,6 +26,7 @@ public sealed class TrayIcon : IDisposable
         tests.DropDownItems.Add("Sahte bildirim gönder", null, (_, _) => test.SendNotification());
         tests.DropDownItems.Add("İkiye böl", null, (_, _) => test.Split());
         tests.DropDownItems.Add("Birleştir", null, (_, _) => test.Merge());
+        tests.DropDownItems.Add("Adayı aç/kapat", null, (_, _) => state.TogglePinned());
 
         _menu = new ContextMenuStrip();
         _menu.Items.AddRange([show, autoStart, new ToolStripSeparator(), tests, new ToolStripSeparator(),
