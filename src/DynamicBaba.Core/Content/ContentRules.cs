@@ -55,7 +55,7 @@ public static class ContentRules
             .Where(s => s is not null && IsValidId(s.Id) && double.IsFinite(s.Value))
             .DistinctBy(s => s.Id)
             .Take(MaxSliders)
-            .Select(s => s with { Label = Clip(s.Label, MaxLabel) ?? s.Id, Value = Math.Clamp(s.Value, 0, 1) })
+            .Select(s => s with { Label = Clip(s.Label, MaxLabel) ?? s.Id, Value = Math.Clamp(s.Value, 0, 1), Action = Normalize(s.Action) })
             .ToArray();
         return valid is { Length: > 0 } ? valid : null;
     }
@@ -64,12 +64,16 @@ public static class ContentRules
     {
         // Modül listeyi sonradan değiştirebilir; kopyası alınır.
         var valid = actions?
-            .Where(a => a is not null && IsValidId(a.Id))
+            .Select(Normalize)
+            .OfType<IslandAction>()
             .Take(MaxActions)
-            .Select(a => a with { Label = Clip(a.Label, MaxLabel) ?? a.Id, Icon = Normalize(a.Icon) })
             .ToArray();
         return valid is { Length: > 0 } ? valid : null;
     }
+
+    private static IslandAction? Normalize(IslandAction? action) => action is not null && IsValidId(action.Id)
+        ? action with { Label = Clip(action.Label, MaxLabel) ?? action.Id, Icon = Normalize(action.Icon) }
+        : null;
 
     private static IslandIcon? Normalize(IslandIcon? icon)
     {

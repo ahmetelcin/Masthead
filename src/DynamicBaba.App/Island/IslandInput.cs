@@ -9,4 +9,5 @@ public sealed record IslandInput(
     Func<ControlRef, bool> BeginDrag,
     Action<double> MoveDrag,
     Action<double> EndDrag,
-    Action CancelDrag);
+    Action CancelDrag,
+    Action<int> ScrollPage);

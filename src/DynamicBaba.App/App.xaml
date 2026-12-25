@@ -23,5 +23,16 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="IslandIconButton" TargetType="Button" BasedOn="{StaticResource IslandButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="9" Width="26" Height="18">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Application.Resources>
 </Application>

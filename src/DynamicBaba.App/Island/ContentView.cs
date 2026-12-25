@@ -1,25 +1,22 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using DynamicBaba.App.Logging;
 using DynamicBaba.Core.Content;
-using DynamicBaba.Core.Display;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App.Island;
 
-/// <summary>Ortak içerik modelini adanın şablonlarıyla çizer.</summary>
-public sealed class ContentView(IslandTheme theme, IslandInput input)
+/// <summary>Hapların görünümü ve içerik görünümlerinin ortak parçaları.</summary>
+public sealed class ContentView(IslandTheme theme)
 {
-    private static readonly Thickness ExpandedPadding = new(20, 16, 20, 18);
 
     private static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-    private static readonly Brush Secondary = Frozen(0xA0);
+    internal static readonly Brush Secondary = Frozen(0xA0);
     internal static readonly Brush Track = Frozen(0x38);
 
     public FrameworkElement Compact(IslandContent? content, long receivedAt)
@@ -36,16 +33,17 @@ public sealed class ContentView(IslandTheme theme, IslandInput input)
             row.Children.Add(icon);
             row.MinWidth = 0;
         }
-        var title = Text(content.Title, 13, Brushes.White, FontWeights.SemiBold);
+        var title = Text(13, Brushes.White, FontWeights.SemiBold);
+        title.Text = content.Title;
         title.MinWidth = row.MinWidth;
         title.TextAlignment = TextAlignment.Center;
         row.Children.Add(title);
         if (content.Timeline is { Countdown: true } timeline)
         {
             row.MinWidth = title.MinWidth = 0;
-            var left = Text("", 13, Brushes.White, FontWeights.SemiBold);
+            var left = Text(13, Brushes.White, FontWeights.SemiBold);
             left.Margin = new Thickness(8, 0, 0, 0);
-            LiveTimeline.Attach(left, timeline, receivedAt, position => left.Text = timeline.Label(position));
+            _ = new LiveTimeline(left, timeline, receivedAt, (t, position) => SetText(left, t.Label(position)));
             row.Children.Add(left);
         }
         return Root(row, new Thickness(14, 0, 14, 0));
@@ -55,13 +53,13 @@ public sealed class ContentView(IslandTheme theme, IslandInput input)
     {
         var grid = new Grid { Width = theme.ClosedHeight, Height = theme.ClosedHeight };
         var symbol = Icon(content.Icon, 11)
-            ?? Text(content.Title.Length > 2 ? content.Title[..1] : content.Title, 12, Brushes.White, FontWeights.SemiBold);
+            ?? Text(12, Brushes.White, FontWeights.SemiBold, content.Title.Length > 2 ? content.Title[..1] : content.Title);
         symbol.HorizontalAlignment = HorizontalAlignment.Center;
         grid.Children.Add(symbol);
         if (content.Timeline is { } timeline)
         {
             var ring = new Decorator();
-            LiveTimeline.Attach(ring, timeline, receivedAt, position => ring.Child = Ring(timeline.FractionAt(position), Brushes.White));
+            _ = new LiveTimeline(ring, timeline, receivedAt, (t, position) => ring.Child = Ring(t.FractionAt(position), Brushes.White));
             grid.Children.Add(Ring(1, Track));
             grid.Children.Add(ring);
         }
@@ -74,144 +72,7 @@ public sealed class ContentView(IslandTheme theme, IslandInput input)
     }
 
     public FrameworkElement Notification(NotificationEntry entry) =>
-        Root(Details(entry.Key, entry.Content, entry.ReceivedAt, interactive: false), new Thickness(18, 10, 20, 11));
-
-    /// <param name="hidden">Pencereye sığmadığı için gösterilmeyen veya kırpılan içerikler.</param>
-    public FrameworkElement Expanded(IslandSnapshot snapshot, out ContentKey[] hidden)
-    {
-        var stack = new StackPanel { Width = theme.ExpandedWidth };
-        var keys = new List<ContentKey>();
-        void Add(ContentKey key, IslandContent content, long receivedAt)
-        {
-            var details = Details(key, content, receivedAt, interactive: true);
-            if (keys.Count > 0)
-                details.Margin = new Thickness(0, 14, 0, 0);
-            stack.Children.Add(details);
-            keys.Add(key);
-        }
-        if (snapshot.Notification is { } n)
-            Add(n.Key, n.Content, n.ReceivedAt);
-        foreach (var entry in snapshot.Contents)
-            Add(entry.Key, entry.Content, entry.ReceivedAt);
-
-        var root = Root(stack, ExpandedPadding);
-        root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double available = theme.WindowHeight - theme.TopMargin - ExpandedPadding.Top - ExpandedPadding.Bottom;
-        var heights = stack.Children.Cast<UIElement>().Select(c => c.DesiredSize.Height).ToArray();
-        int count = RowFit.Count(heights, available);
-        stack.Children.RemoveRange(count, stack.Children.Count - count);
-        root.InvalidateMeasure(); // Henüz ağaçta olmadığı için kendiliğinden yenilenmez.
-        bool clipped = heights.Length > 0 && heights[0] > available;
-        hidden = clipped ? [.. keys] : [.. keys.Skip(count)];
-        return root;
-    }
-
-    private FrameworkElement Details(ContentKey key, IslandContent content, long receivedAt, bool interactive)
-    {
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        lines.Children.Add(Text(content.Title, 14, Brushes.White, FontWeights.SemiBold));
-        if (content.Text is not null)
-            lines.Children.Add(Text(content.Text, 12, Secondary, FontWeights.Normal));
-
-        var top = new DockPanel();
-        if (Icon(content.Icon, 20) is { } icon)
-        {
-            icon.Margin = new Thickness(0, 0, 14, 0);
-            DockPanel.SetDock(icon, Dock.Left);
-            top.Children.Add(icon);
-        }
-        top.Children.Add(lines);
-
-        var stack = new StackPanel();
-        stack.Children.Add(top);
-        if (content.Timeline is { } timeline)
-            stack.Children.Add(Timeline(key, timeline, receivedAt, interactive));
-        else if (content.Progress is { } progress)
-            stack.Children.Add(new DragBar("İlerleme") { Value = progress, Margin = new Thickness(0, 4, 0, 0) });
-        if (interactive && content.Sliders is { } sliders)
-            stack.Children.Add(Sliders(key, sliders));
-        if (interactive && content.Actions is { } actions)
-            stack.Children.Add(Buttons(actions, id => input.Action(key, id)));
-        return stack;
-    }
-
-    private DockPanel Timeline(ContentKey key, IslandTimeline timeline, long receivedAt, bool interactive)
-    {
-        var bar = new DragBar("Süre", interactive && timeline.CanSeek ? input : null, new ControlRef(key))
-        {
-            Margin = new Thickness(8, 0, 8, 0),
-        };
-        var label = Text(IslandTimeline.Format(timeline.Duration), 11, Secondary, FontWeights.Normal);
-        // En uzun yazıya göre yer ayrılır; rakam sayısı değişince çubuk kaymaz.
-        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        label.MinWidth = Math.Ceiling(label.DesiredSize.Width);
-        var panel = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
-        panel.Children.Add(label);
-        if (!timeline.Countdown)
-        {
-            var total = Text(IslandTimeline.Format(timeline.Duration), 11, Secondary, FontWeights.Normal);
-            DockPanel.SetDock(total, Dock.Right);
-            panel.Children.Add(total);
-        }
-        panel.Children.Add(bar);
-
-        bar.Dragged += value => label.Text = timeline.Label(timeline.Duration * value);
-        LiveTimeline.Attach(panel, timeline, receivedAt, position =>
-        {
-            if (bar.IsDragging)
-                return;
-            bar.Value = timeline.FractionAt(position);
-            label.Text = timeline.Label(position);
-        });
-        return panel;
-    }
-
-    private StackPanel Sliders(ContentKey key, IReadOnlyList<IslandSlider> sliders)
-    {
-        var stack = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var slider in sliders)
-        {
-            var label = Text(slider.Label, 12, Secondary, FontWeights.Normal);
-            label.Width = 88;
-            var row = new DockPanel { Height = 22 };
-            row.Children.Add(label);
-            row.Children.Add(new DragBar(slider.Label, input, new ControlRef(key, slider.Id)) { Value = slider.Value });
-            stack.Children.Add(row);
-        }
-        return stack;
-    }
-
-    private WrapPanel Buttons(IReadOnlyList<IslandAction> actions, Action<string> onAction)
-    {
-        var panel = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var action in actions)
-        {
-            var content = Row();
-            var ink = action.Selected ? Brushes.Black : Brushes.White;
-            if (Icon(action.Icon, 12, ink) is { } icon)
-            {
-                icon.Margin = new Thickness(0, 0, 6, 0);
-                content.Children.Add(icon);
-            }
-            content.Children.Add(Text(action.Label, 12, ink, FontWeights.Normal));
-            var button = new Button
-            {
-                Content = content,
-                Style = (Style)Application.Current.FindResource("IslandButton"),
-                Margin = new Thickness(0, 0, 8, 0),
-            };
-            // Butonun içeriği panel olduğu için adını kendisi çıkaramaz.
-            AutomationProperties.SetName(button, action.Label);
-            if (action.Selected)
-            {
-                button.Background = Brushes.White;
-                AutomationProperties.SetItemStatus(button, "Seçili");
-            }
-            button.Click += (_, _) => onAction(action.Id);
-            panel.Children.Add(button);
-        }
-        return panel;
-    }
+        Root(new ContentRow(new ContentEntry(entry.Key, entry.Content, entry.ReceivedAt), this, null), new Thickness(18, 10, 20, 11));
 
     private static Shape Ring(double progress, Brush brush)
     {
@@ -237,11 +98,11 @@ public sealed class ContentView(IslandTheme theme, IslandInput input)
         };
     }
 
-    private FrameworkElement? Icon(IslandIcon? icon, double size, Brush? ink = null)
+    internal FrameworkElement? Icon(IslandIcon? icon, double size, Brush? ink = null)
     {
         if (icon?.Glyph is { } glyph)
         {
-            var text = Text(glyph, size, ink ?? Brushes.White, FontWeights.Normal);
+            var text = Text(size, ink ?? Brushes.White, FontWeights.Normal, glyph);
             text.FontFamily = IconFont;
             return text;
         }
@@ -264,9 +125,33 @@ public sealed class ContentView(IslandTheme theme, IslandInput input)
         }
     }
 
+    internal IslandTheme Theme => theme;
+
+    /// <summary>Aynı yazıyı yeniden atamak yerleşimi boşuna tetikler.</summary>
+    internal static void SetText(TextBlock block, string text)
+    {
+        if (block.Text != text)
+            block.Text = text;
+    }
+
+    internal double Measure(string text, double size)
+    {
+        var block = Text(size, Brushes.White, FontWeights.Normal, text);
+        block.FontFamily = TextFont;
+        block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return block.DesiredSize.Width;
+    }
+
+    /// <summary>Kapalı hapta aynı görünecek içerik için hap yeniden kurulmaz.</summary>
+    internal static bool LooksSame(ContentEntry? a, ContentEntry? b) => a is null || b is null
+        ? a is null && b is null
+        : a.Key == b.Key && a.Content.Title == b.Content.Title && a.Content.Progress == b.Content.Progress
+            && a.Content.Icon?.Glyph == b.Content.Icon?.Glyph && ReferenceEquals(a.Content.Icon?.Png, b.Content.Icon?.Png)
+            && a.Content.Timeline == b.Content.Timeline && (a.Content.Timeline is null || a.ReceivedAt == b.ReceivedAt);
+
     private static StackPanel Row() => new() { Orientation = Orientation.Horizontal };
 
-    private TextBlock Text(string text, double size, Brush brush, FontWeight weight) => new()
+    internal TextBlock Text(double size, Brush brush, FontWeight weight, string text = "") => new()
     {
         Text = text,
         FontSize = size,
@@ -279,7 +164,7 @@ public sealed class ContentView(IslandTheme theme, IslandInput input)
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private static Border Root(FrameworkElement child, Thickness padding)
+    internal static Border Root(FrameworkElement child, Thickness padding)
     {
         var root = new Border { Child = child, Padding = padding };
         System.Windows.Documents.TextElement.SetFontFamily(root, TextFont);

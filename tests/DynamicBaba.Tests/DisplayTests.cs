@@ -4,14 +4,6 @@ namespace DynamicBaba.Tests;
 
 public class DisplayTests
 {
-    [Theory]
-    [InlineData(new double[] { 100, 100, 100 }, 250, 2)]
-    [InlineData(new double[] { 100, 100 }, 200, 2)]
-    [InlineData(new double[] { 300, 10 }, 200, 1)]
-    [InlineData(new double[] { }, 200, 0)]
-    public void Shows_rows_that_fit(double[] heights, double available, int expected) =>
-        Assert.Equal(expected, RowFit.Count(heights, available));
-
     private static readonly PixelRect Monitor = new(0, 0, 1920, 1080);
 
     [Theory]

@@ -40,7 +40,8 @@ public sealed class PillView : Canvas
     /// İçeriği gösterir ve kapladığı boyutu döndürür. Kimlik aynıysa yerinde günceller,
     /// değiştiyse eskisiyle yenisini çapraz geçirir.
     /// </summary>
-    public Size Show(object identity, FrameworkElement view)
+    /// <param name="resized">Aynı görünüm yeniden gösteriliyorsa boyutunun değişmiş olabileceği.</param>
+    public Size Show(object identity, FrameworkElement view, bool resized = true)
     {
         var layer = _layers.Count > 0 && _layers[^1].Identity.Equals(identity) ? _layers[^1] : null;
         if (layer is null)
@@ -58,6 +59,11 @@ public sealed class PillView : Canvas
         }
 
         var host = layer.Host;
+        if (host.Child == view && !resized)
+            return new Size(host.Width, host.Height);
+        // Aynı görünüm solmakta olan katmanda kalmış olabilir; iki yerde birden duramaz.
+        if (view.Parent is Border previous && previous != host)
+            previous.Child = null;
         host.Child = view;
         host.Width = host.Height = double.NaN;
         host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

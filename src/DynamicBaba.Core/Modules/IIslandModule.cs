@@ -22,6 +22,9 @@ public interface IIslandModule : IAsyncDisposable
     /// </summary>
     Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) => Task.CompletedTask;
 
+    /// <summary>Açık panel göründü veya kapandı. Yoklama gereken modüller yalnızca açıkken okumalı.</summary>
+    Task OnPanelAsync(bool open, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Kullanıcı süre çubuğunu bıraktı. Yalnızca <c>CanSeek</c> verildiyse gelir.</summary>
     Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => Task.CompletedTask;
 }

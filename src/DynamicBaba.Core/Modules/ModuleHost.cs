@@ -62,6 +62,12 @@ public sealed class ModuleHost(
             runner.Seek(key.ContentId, position);
     }
 
+    public void SetPanelOpen(bool open)
+    {
+        foreach (var runner in _runners.Values)
+            runner.SetPanelOpen(open);
+    }
+
     public Task StopAsync(string moduleId) =>
         _runners.TryGetValue(moduleId, out var runner) ? runner.StopAsync() : Task.CompletedTask;
 
@@ -88,6 +94,9 @@ public sealed class ModuleHost(
 
         public void Seek(string contentId, TimeSpan position) =>
             PostValue(contentId, "OnSeekAsync", () => module.OnSeekAsync(contentId, position, _cts.Token));
+
+        public void SetPanelOpen(bool open) =>
+            PostValue(typeof(IslandMode), "OnPanelAsync", () => module.OnPanelAsync(open, _cts.Token));
 
         private void PostValue(object key, string step, Func<Task> run) =>
             _values.Post(key, () => _stopped == 0 ? Guard(step, run) : Task.CompletedTask);

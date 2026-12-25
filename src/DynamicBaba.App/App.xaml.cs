@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using DynamicBaba.App.Island;
@@ -53,7 +54,8 @@ public partial class App : System.Windows.Application
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
-        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag);
+        state.PanelChanged += _modules.SetPanelOpen;
+        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag, state.ScrollPage);
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
@@ -66,6 +68,7 @@ public partial class App : System.Windows.Application
         if (test is not null)
         {
             window.Closed += (_, _) => Shutdown();
+            HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!.AddHook(TestWheel);
             if (test.Contains("open"))
                 state.TogglePinned();
             return;
@@ -73,6 +76,25 @@ public partial class App : System.Windows.Application
         _fullscreen = new FullscreenWatcher(hidden => state.SetHidden(HideReasons.Fullscreen, hidden));
         _tray = new TrayIcon(state, testModule, Shutdown);
         FileLog.Write("app", "Başladı");
+    }
+
+    /// <summary>
+    /// WPF tekerleği yalnızca gerçek imleç üstündeyken dinler. Deneme kipinde aynı olay WM_APP ile de
+    /// başlatılır (wParam: hareket, lParam: pencere içi konum); böylece imleç oynatılmaz.
+    /// </summary>
+    private static nint TestWheel(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        const int WM_APP = 0x8000;
+        if (msg != WM_APP || HwndSource.FromHwnd(hwnd)?.RootVisual is not UIElement root)
+            return 0;
+        var target = root.InputHitTest(new Point((short)lParam, (short)(lParam >> 16))) ?? root;
+        target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, (int)wParam)
+        {
+            RoutedEvent = Mouse.PreviewMouseWheelEvent,
+        });
+        FileLog.Write("test", $"Tekerlek {wParam}: {target.GetType().Name}");
+        handled = true;
+        return 0;
     }
 
     protected override void OnExit(ExitEventArgs e)

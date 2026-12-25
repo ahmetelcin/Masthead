@@ -35,6 +35,8 @@ public sealed class DragBar : FrameworkElement
         get => _value;
         set
         {
+            if (_value == value)
+                return;
             _value = value;
             InvalidateVisual();
         }

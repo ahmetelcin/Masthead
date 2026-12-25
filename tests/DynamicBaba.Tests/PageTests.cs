@@ -1,0 +1,104 @@
+using DynamicBaba.Core.Content;
+using DynamicBaba.Core.State;
+
+namespace DynamicBaba.Tests;
+
+public class PageTests
+{
+    private static readonly ContentKey Clock = new("clock", "now"), Song = new("song", "1"), Sonar = new("sonar", "mix");
+    private readonly IslandStateMachine _m = new(new ContentOrder([]), idle: Clock);
+
+    public PageTests()
+    {
+        _m.Publish(Sonar, new("mix", "Sonar", PanelOnly: true));
+        _m.Publish(Clock, new("now", "12:00"));
+        _m.Publish(Song, new("1", "Şarkı"));
+    }
+
+    private ContentKey Page => _m.Current.Page!.Key;
+
+    [Fact]
+    public void Panel_only_content_never_enters_the_pills()
+    {
+        Assert.Equal((IslandMode.Closed, Song), (_m.Current.Mode, _m.Current.Main!.Key));
+        Assert.Equal([Song, Clock, Sonar], _m.Current.Contents.Select(c => c.Key));
+        _m.Remove(Song);
+        Assert.Equal(Clock, _m.Current.Main!.Key);
+        _m.Remove(Clock);
+        Assert.Null(_m.Current.Main);
+    }
+
+    [Fact]
+    public void Scrolling_moves_one_page_and_stops_at_the_ends()
+    {
+        _m.SetHovered(true);
+        Assert.Equal(Song, Page);
+        _m.ScrollPage(-1);
+        Assert.Equal(Song, Page);
+        _m.ScrollPage(1);
+        Assert.Equal((Clock, 1), (Page, _m.Current.PageIndex));
+        _m.ScrollPage(5);
+        Assert.Equal((Sonar, 2), (Page, _m.Current.PageIndex));
+    }
+
+    [Fact]
+    public void Last_page_is_remembered_even_if_it_disappears_for_a_while()
+    {
+        _m.SetHovered(true);
+        _m.ScrollPage(2);
+        _m.SetHovered(false);
+        _m.SetHovered(true);
+        Assert.Equal(Sonar, Page);
+        _m.Remove(Sonar);
+        Assert.Equal(Song, Page);
+        _m.Publish(Sonar, new("mix", "Sonar", PanelOnly: true));
+        Assert.Equal(Sonar, Page);
+    }
+
+    [Fact]
+    public void Closed_or_dragging_panel_does_not_scroll()
+    {
+        _m.ScrollPage(1);
+        _m.Publish(Song, new("1", "Şarkı", Sliders: [new("a", "a", 0)]));
+        _m.SetHovered(true);
+        Assert.Equal(Song, Page);
+        _m.BeginDrag(new(Song, "a"));
+        _m.ScrollPage(1);
+        _m.EndDrag(1);
+        Assert.Equal(Song, Page);
+    }
+
+    [Fact]
+    public void Notification_is_the_first_page_until_scrolled_away()
+    {
+        _m.Notify(new(new("n", "1"), new("1", "Bildirim"), TimeSpan.FromSeconds(3)));
+        _m.SetHovered(true);
+        Assert.Equal(("Bildirim", 0, 4), (_m.Current.Page!.Content.Title, _m.Current.PageIndex, _m.Current.PageCount));
+        _m.ScrollPage(1);
+        Assert.Equal((Song, 1), (Page, _m.Current.PageIndex));
+        _m.ScrollPage(-1);
+        Assert.True(_m.Current.ShowsNotificationPage);
+    }
+
+    [Fact]
+    public void Panel_change_is_reported_once()
+    {
+        var seen = new List<bool>();
+        _m.PanelChanged += seen.Add;
+        _m.SetHovered(true);
+        _m.Publish(Song, new("1", "Yeni"));
+        _m.SetHovered(false);
+        Assert.Equal([true, false], seen);
+    }
+
+    [Theory]
+    [InlineData(new[] { -120 }, new[] { 1 })]
+    [InlineData(new[] { 120, 120 }, new[] { -1, -1 })]
+    [InlineData(new[] { -40, -40, -40, -40 }, new[] { 0, 0, 1, 0 })]
+    [InlineData(new[] { -80, 80, 40 }, new[] { 0, 0, -1 })]
+    public void One_notch_is_one_page(int[] deltas, int[] expected)
+    {
+        var wheel = new WheelSteps();
+        Assert.Equal(expected, deltas.Select(wheel.Add));
+    }
+}

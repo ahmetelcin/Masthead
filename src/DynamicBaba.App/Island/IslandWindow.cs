@@ -23,13 +23,18 @@ public sealed class IslandWindow : Window
     private readonly IslandAnimator _animator;
     private readonly PillView _main, _mini;
     private IslandSnapshot? _snapshot;
-    private ContentKey[] _unfit = [];
+    private readonly IslandInput _input;
+    private readonly WheelSteps _wheel = new();
+    private PageView? _page;
+    private ContentKey? _unfit;
+    private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
     /// <param name="monitor">Adanın duracağı monitör.</param>
     public IslandWindow(IslandTheme theme, IslandInput input, Func<nint> monitor)
     {
         _theme = theme;
-        _view = new ContentView(theme, input);
+        _input = input;
+        _view = new ContentView(theme);
         _monitor = monitor;
         Title = "DynamicBaba";
         WindowStyle = WindowStyle.None;
@@ -81,7 +86,7 @@ public sealed class IslandWindow : Window
             _main.CenterX.Target = mainCenter;
 
             if (mini is not null)
-                _mini.Show(mini.Key, _view.Mini(mini.Content, mini.ReceivedAt));
+                Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));
             _mini.PillWidth.Target = _mini.PillHeight.Target = mini is null ? 0 : miniSize;
             _mini.CenterX.Target = mini is null
                 ? mainCenter + size.Width / 2 - miniSize / 2
@@ -92,19 +97,44 @@ public sealed class IslandWindow : Window
 
     private Size ShowMain(IslandSnapshot snapshot) => snapshot.Mode switch
     {
-        IslandMode.Expanded => _main.Show(IslandMode.Expanded, Expanded(snapshot)),
+        IslandMode.Expanded => ShowPage(snapshot),
         IslandMode.Notification => _main.Show(snapshot.Notification!, _view.Notification(snapshot.Notification!)),
-        _ => _main.Show(snapshot.Main?.Key ?? default, _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
+        _ => Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
+            () => _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
     };
 
-    private FrameworkElement Expanded(IslandSnapshot snapshot)
+    /// <summary>Görünüm aynı kalacaksa eldekini kullanır; hap boşuna yeniden kurulmaz.</summary>
+    private static Size Show(PillView pill, object identity, ref (ContentEntry? Entry, FrameworkElement? View) face,
+        ContentEntry? entry, Func<FrameworkElement> create)
     {
-        var view = _view.Expanded(snapshot, out var unfit);
-        // Her güncellemede değil, yalnızca sığmayanlar değişince.
-        if (unfit.Length > 0 && !unfit.SequenceEqual(_unfit))
-            FileLog.Write("view", $"Pencereye sığmadı: {string.Join(", ", unfit.Select(k => $"{k.ModuleId}/{k.ContentId}"))}");
+        bool changed = face.View is null || !ContentView.LooksSame(face.Entry, entry);
+        if (changed)
+            face = (entry, create());
+        return pill.Show(identity, face.View!, changed);
+    }
+
+    private Size ShowPage(IslandSnapshot snapshot)
+    {
+        bool resized = true;
+        if (_page is not null && _page.Id.Equals(PageView.IdOf(snapshot)))
+            resized = _page.Update(snapshot);
+        else
+            _page = new PageView(_view, _input, snapshot);
+
+        // Her güncellemede değil, yalnızca sığmayan sayfa değişince.
+        var unfit = _page.Fits ? null : snapshot.Page?.Key;
+        if (unfit is { } key && unfit != _unfit)
+            FileLog.Write("view", $"Pencereye sığmadı: {key.ModuleId}/{key.ContentId}");
         _unfit = unfit;
-        return view;
+        return _main.Show(_page.Id, _page.Root, resized);
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        // Kaydırıcının üstündeyken de sayfa değişir; değer yalnızca sürükleyerek değişir.
+        e.Handled = true;
+        if (_wheel.Add(e.Delta) is not 0 and var steps)
+            _input.ScrollPage(steps);
     }
 
     private void ApplyFrame()

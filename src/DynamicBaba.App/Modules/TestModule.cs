@@ -10,13 +10,14 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
 {
     public const string ModuleId = "test";
     private const string ActivityId = "activity", SongId = "song", CountdownId = "countdown", MixerId = "mixer";
-    private const string StopAction = "stop", PlayAction = "play";
+    private const string StopAction = "stop", PlayAction = "play", MutePrefix = "mute:";
 
     // Gerçek uygulamalar isteği hemen uygulamaz; gecikme, eski değerlerin geri gelmesini taklit eder.
     private static readonly TimeSpan Lag = TimeSpan.FromMilliseconds(300);
 
     private readonly Lock _gate = new();
     private volatile IIslandContext? _context;
+    private readonly HashSet<string> _muted = [];
     private int _count;
     private IslandTimeline _song = new(TimeSpan.FromSeconds(214), TimeSpan.FromSeconds(42), CanSeek: true);
     private long _songAt = Stopwatch.GetTimestamp();
@@ -54,6 +55,14 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
                 lock (_gate)
                     MoveSong(_song.PositionAt(Stopwatch.GetElapsedTime(_songAt)), _song.Rate > 0 ? 0 : 1);
                 PlaySong();
+                break;
+            case (MixerId, _) when actionId.StartsWith(MutePrefix, StringComparison.Ordinal):
+                lock (_gate)
+                {
+                    if (!_muted.Remove(actionId))
+                        _muted.Add(actionId);
+                }
+                ShowMixer();
                 break;
             case (MixerId, _):
                 _preset = actionId;
@@ -114,7 +123,13 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
     {
         IslandSlider[] channels;
         lock (_gate)
-            channels = _channels;
+        {
+            channels = _channels.Select(c => c with
+            {
+                Action = new IslandAction(MutePrefix + c.Id, $"{c.Label} sustur",
+                    new IslandIcon(_muted.Contains(MutePrefix + c.Id) ? "\uE74F" : "\uE767"), _muted.Contains(MutePrefix + c.Id)),
+            }).ToArray();
+        }
         IslandAction Preset(string id, string label) => new(id, label, Selected: id == _preset);
         _context?.Publish(new IslandContent(MixerId, "Ses kanalları", Icon: new IslandIcon("\uE767"), Sliders: channels,
             Actions: [Preset("flat", "Düz"), Preset("fps", "FPS"), Preset("music", "Müzik")]));
