@@ -2,6 +2,7 @@ using System.Windows;
 using DynamicBaba.App.Island;
 using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
+using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.State;
@@ -15,6 +16,7 @@ public partial class App : Application
 
     private Mutex? _singleInstance;
     private ModuleHost? _modules;
+    private FullscreenWatcher? _fullscreen;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -42,11 +44,13 @@ public partial class App : Application
         window.ActionInvoked += _modules.InvokeAction;
         _modules.Start(new ClockModule());
         _modules.Start(new TestModule());
+        _fullscreen = new FullscreenWatcher(hidden => state.SetHidden(HideReasons.Fullscreen, hidden));
         FileLog.Write("app", "Başladı");
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _fullscreen?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
         _singleInstance?.Dispose();

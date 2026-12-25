@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Display;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App.Island;
@@ -38,8 +39,6 @@ public sealed class IslandWindow : Window
         Width = IslandWidth;
         Height = IslandHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = (SystemParameters.PrimaryScreenWidth - IslandWidth) / 2;
-        Top = 0;
 
         _animator = new IslandAnimator(ApplyFrame, OnSettled);
         _main = new PillView(_animator, Center, -ContentView.ClosedHeight);
@@ -110,6 +109,15 @@ public sealed class IslandWindow : Window
         NativeMethods.SetWindowLongPtr(source.Handle, NativeMethods.GWL_EXSTYLE,
             style | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
         source.AddHook(WndProc);
+        PlaceOnPrimaryMonitor(source.Handle);
+    }
+
+    private static void PlaceOnPrimaryMonitor(nint hwnd)
+    {
+        var (bounds, scale) = NativeMethods.Describe(NativeMethods.PrimaryMonitor());
+        var target = IslandPlacement.TopCenter(bounds, scale, IslandWidth, IslandHeight);
+        NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_TOPMOST,
+            target.Left, target.Top, target.Width, target.Height, NativeMethods.SWP_NOACTIVATE);
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -119,6 +127,9 @@ public sealed class IslandWindow : Window
             handled = true;
             return NativeMethods.MA_NOACTIVATE;
         }
+        // WPF kendi boyutlandırmasını bitirdikten sonra yerleştir.
+        if (msg is NativeMethods.WM_DISPLAYCHANGE or NativeMethods.WM_DPICHANGED)
+            Dispatcher.BeginInvoke(() => PlaceOnPrimaryMonitor(hwnd));
         return 0;
     }
 }
