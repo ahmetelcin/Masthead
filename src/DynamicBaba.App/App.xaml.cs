@@ -9,6 +9,7 @@ using DynamicBaba.App.Platform;
 using DynamicBaba.App.Tray;
 using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Audio;
+using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Power;
@@ -30,6 +31,7 @@ public partial class App : System.Windows.Application
         new(VolumeModule.ModuleId, VolumeContent.ContentId),
         new(BatteryModule.ModuleId, BatteryContent.ContentId),
         new(GHelperModule.ModuleId, AsusContent.ContentId),
+        new(BluetoothModule.ModuleId, BluetoothContent.ContentId),
     ];
 
     private static readonly ModuleChoice[] Modules =
@@ -40,6 +42,7 @@ public partial class App : System.Windows.Application
         new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
         new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
         new(GHelperModule.ModuleId, "G-Helper", () => new GHelperModule()),
+        new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
     ];
 
     private Mutex? _singleInstance;
