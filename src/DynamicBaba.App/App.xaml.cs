@@ -27,8 +27,8 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        // Deneme kipi: asıl adaya dokunmadan ikinci monitörde ayrı bir ada açar.
-        // Ör. --test song,countdown,mixer,open; "main" ana monitörü, "spotify" gerçek modülü kullanır.
+        // Deneme kipi: tray simgesi olmadan, sahte içeriklerle ayrı bir ada açar.
+        // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" gerçek modülü kullanır.
         string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
         _singleInstance = new Mutex(initiallyOwned: true, test is null ? @"Local\DynamicBaba" : @"Local\DynamicBaba.Test", out bool first);
         if (!first)
@@ -55,7 +55,7 @@ public partial class App : System.Windows.Application
         state.Seeked += _modules.Seek;
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag);
         var window = new IslandWindow(new IslandTheme(), input,
-            test is null || test.Contains("main") ? NativeMethods.PrimaryMonitor : NativeMethods.SecondaryMonitor);
+            test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
 
         _modules.Start(new ClockModule());
