@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,7 +14,10 @@ namespace DynamicBaba.App.Island;
 /// <summary>Hapların görünümü ve içerik görünümlerinin ortak parçaları.</summary>
 public sealed class ContentView(IslandTheme theme)
 {
-    private (byte[]? Png, BitmapSource? Image, CoverColor? Color, Brush Accent) _cover = (null, null, null, Brushes.White);
+    private sealed record Decoded(BitmapSource? Image, CoverColor? Color, Brush Accent);
+
+    /// <summary>Aynı resim hem haplarda hem sayfada görünür; bayt dizisi bırakılınca kaydı da gider.</summary>
+    private readonly ConditionalWeakTable<byte[], Decoded> _images = [];
 
     private static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
     internal static readonly FontFamily DisplayFont = new("Segoe UI Variable Display, Segoe UI");
@@ -118,11 +122,10 @@ public sealed class ContentView(IslandTheme theme)
         return text;
     }
 
-    /// <summary>Resmi çözer. Aynı kapak hem haplarda hem sayfada göründüğü için sonuncusu saklanır.</summary>
-    internal BitmapSource? Image(byte[]? png)
+    internal BitmapSource? Image(byte[]? png) => png is null ? null : _images.GetValue(png, Decode).Image;
+
+    private static Decoded Decode(byte[] png)
     {
-        if (png is null || ReferenceEquals(png, _cover.Png))
-            return png is null ? null : _cover.Image;
         BitmapSource? decoded = null;
         CoverColor? color = null;
         try
@@ -149,15 +152,14 @@ public sealed class ContentView(IslandTheme theme)
             accent = new SolidColorBrush(Color.FromRgb(a.R, a.G, a.B));
             accent.Freeze();
         }
-        _cover = (png, decoded, color, accent);
-        return decoded;
+        return new Decoded(decoded, color, accent);
     }
 
     /// <returns>Resmin baskın rengi; simgelerde ve renksiz kapaklarda <c>null</c>.</returns>
-    internal CoverColor? ColorOf(IslandIcon? icon) => Image(icon?.Png) is null ? null : _cover.Color;
+    internal CoverColor? ColorOf(IslandIcon? icon) => icon?.Png is { } png ? _images.GetValue(png, Decode).Color : null;
 
     /// <summary>Kapağın renginde vurgu; renk yoksa beyaz.</summary>
-    internal Brush Accent(IslandIcon? icon) => Image(icon?.Png) is null ? Brushes.White : _cover.Accent;
+    internal Brush Accent(IslandIcon? icon) => icon?.Png is { } png ? _images.GetValue(png, Decode).Accent : Brushes.White;
 
     internal IslandTheme Theme => theme;
 

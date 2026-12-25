@@ -34,6 +34,14 @@ public sealed class TrayIcon : IDisposable
         closed.DropDownItems.Add(new ToolStripSeparator());
         closed.DropDownItems.Add("Varsayılana dön", null, (_, _) => state.SetLayouts(ClosedLayouts.Default));
 
+        var lyrics = new ToolStripMenuItem("Şarkı sözü");
+        AddChoices(lyrics, () => state.Lyrics.Mode, v => state.SetLyrics(state.Lyrics with { Mode = v }),
+            (LyricsMode.Off, "Kapalı"), (LyricsMode.PanelOnly, "Yalnızca ada açıkken"),
+            (LyricsMode.WhenClear, "Orada pencere yokken"), (LyricsMode.Always, "Her zaman"));
+        lyrics.DropDownItems.Add(new ToolStripSeparator());
+        AddChoices(lyrics, () => state.Lyrics.Place, v => state.SetLyrics(state.Lyrics with { Place = v }),
+            (LyricsPlace.Below, "Altta"), (LyricsPlace.Left, "Solda"), (LyricsPlace.Right, "Sağda"));
+
         var tests = new ToolStripMenuItem("Test");
         tests.DropDownItems.Add("Sahte bildirim gönder", null, (_, _) => test.SendNotification());
         tests.DropDownItems.Add("İkiye böl", null, (_, _) => test.Split());
@@ -44,7 +52,7 @@ public sealed class TrayIcon : IDisposable
         tests.DropDownItems.Add("Adayı aç/kapat", null, (_, _) => state.TogglePinned());
 
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([show, autoStart, modules, closed, new ToolStripSeparator(), tests, new ToolStripSeparator(),
+        _menu.Items.AddRange([show, autoStart, modules, closed, lyrics, new ToolStripSeparator(), tests, new ToolStripSeparator(),
             new ToolStripMenuItem("Çıkış", null, (_, _) => exit())]);
         _menu.Opening += (_, _) =>
         {
@@ -55,6 +63,16 @@ public sealed class TrayIcon : IDisposable
         };
 
         _icon = new NotifyIcon { Icon = DrawIcon(), Text = "DynamicBaba", ContextMenuStrip = _menu, Visible = true };
+    }
+
+    private static void AddChoices<T>(ToolStripMenuItem menu, Func<T> get, Action<T> set, params (T Value, string Name)[] choices) where T : struct
+    {
+        foreach (var (value, name) in choices)
+        {
+            var item = new ToolStripMenuItem(name, null, (_, _) => set(value));
+            menu.DropDownItems.Add(item);
+            menu.DropDownOpening += (_, _) => item.Checked = EqualityComparer<T>.Default.Equals(get(), value);
+        }
     }
 
     /// <param name="music">Müzik bölümleri de seçilebilir.</param>

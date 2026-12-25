@@ -14,6 +14,7 @@ internal static partial class NativeMethods
     public const nint WS_THICKFRAME = 0x00040000;
     public const nint WS_EX_TRANSPARENT = 0x20;
     public const nint WS_EX_TOOLWINDOW = 0x80;
+    public const uint GW_HWNDNEXT = 2;
     public const nint WS_EX_NOACTIVATE = 0x08000000;
 
     public const int WM_MOUSEACTIVATE = 0x0021;
@@ -57,6 +58,12 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetTopWindow(nint parent);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetWindow(nint hwnd, uint command);
 
     [LibraryImport("user32.dll")]
     public static partial uint GetWindowThreadProcessId(nint hwnd, out uint processId);
@@ -114,6 +121,20 @@ internal static partial class NativeMethods
     {
         char* buffer = stackalloc char[256];
         return new string(buffer, 0, GetClassNameW(hwnd, buffer, 256));
+    }
+
+    /// <summary>Görünen (küçültülmüş de olabilir) penceresi olan süreçler.</summary>
+    public static HashSet<int> WindowProcesses()
+    {
+        var found = new HashSet<int>();
+        nint hwnd = GetTopWindow(0);
+        for (int i = 0; hwnd != 0 && i < 2000; i++, hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+        {
+            if (IsWindowVisible(hwnd) && (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0
+                && GetWindowThreadProcessId(hwnd, out uint pid) != 0)
+                found.Add((int)pid);
+        }
+        return found;
     }
 
     public static bool IsCloaked(nint hwnd) =>

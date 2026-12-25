@@ -8,16 +8,18 @@ using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 namespace DynamicBaba.App.Modules;
 
 /// <summary>
-/// Spotify'da çalan şarkıyı Windows'un medya oturumundan okur. Olaylar yalnızca işaret bırakır;
+/// Çalan şarkıyı Windows'un medya oturumlarından okur; birden çok uygulama varsa aralarında geçilir. Olaylar yalnızca işaret bırakır;
 /// okuma ve yayın tek döngüde, sırayla yapılır.
 /// </summary>
-public sealed class SpotifyModule : IIslandModule
+/// <param name="wantsLyrics">Sözler kapalıysa hiç aranmaz.</param>
+public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
 {
+    /// <summary>Ad ayar dosyalarında kayıtlı; yalnızca Spotify'ı okuduğu günlerden kalma.</summary>
     public const string ModuleId = "spotify";
     public const string ContentId = "now";
 
     [Flags]
-    private enum Dirty { None = 0, Sessions = 1, Track = 2, State = 4 }
+    private enum Dirty { None = 0, Sessions = 1, Track = 2, State = 4, Playback = 8, Next = 16 }
 
     private static readonly TimeSpan HideAfterPause = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
@@ -25,8 +27,16 @@ public sealed class SpotifyModule : IIslandModule
     private static readonly TimeSpan[] CoverChecks = [TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(4)];
 
     private readonly SemaphoreSlim _wake = new(0, 1);
-    private readonly MediaContent _content = new(ContentId);
-    private readonly CoverGate _coverGate = new();
+    private readonly MediaSources _sources = new();
+    private readonly LyricsClient _lyricsClient = new();
+    private readonly CancellationTokenSource _stop = new();
+    private MediaContent _content = new(ContentId);
+    private CoverGate _coverGate = new();
+    private IReadOnlyList<Session> _sessions = [];
+    private string? _name;
+    private Task<Lyrics?>? _search;
+    private (MediaTrack Track, TimeSpan Duration)? _searched;
+    private Lyrics? _lyrics;
     private int _dirty;
     private Manager? _manager;
     private volatile Session? _session;
@@ -52,8 +62,9 @@ public sealed class SpotifyModule : IIslandModule
             }
             catch (Exception e)
             {
-                // Spotify kapanırken yarım kalan çağrılar olağandır; baştan bağlanılır.
+                // Oynatıcı kapanırken yarım kalan çağrılar olağandır; baştan bağlanılır.
                 context.Log("Medya oturumu okunamadı, yeniden denenecek", e);
+                Watch([]);
                 Attach(null);
                 Hide(context);
                 await Task.Delay(RetryDelay, ct);
@@ -74,8 +85,19 @@ public sealed class SpotifyModule : IIslandModule
         }
         if (dirty.HasFlag(Dirty.Sessions))
         {
-            var found = _manager.GetSessions().FirstOrDefault(s => SpotifyApp.IsSource(s.SourceAppUserModelId));
-            Attach(found);
+            Watch([.. _manager.GetSessions().DistinctBy(s => s.SourceAppUserModelId)]);
+            dirty |= Dirty.Playback | Dirty.Track;
+        }
+        if (dirty.HasFlag(Dirty.Playback))
+        {
+            _sources.Update([.. _sessions.Select(s => new MediaSource(s.SourceAppUserModelId, IsPlaying(s)))]);
+            dirty |= Dirty.State;
+        }
+        if (dirty.HasFlag(Dirty.Next))
+            _sources.Next();
+        if (dirty.HasFlag(Dirty.Sessions) || _session?.SourceAppUserModelId != _sources.Current)
+        {
+            Attach(_sessions.FirstOrDefault(s => s.SourceAppUserModelId == _sources.Current));
             dirty |= Dirty.Track;
         }
         if (_session is not { } session)
@@ -100,7 +122,7 @@ public sealed class SpotifyModule : IIslandModule
         var controls = playback.Controls;
         var timeline = session.GetTimelineProperties();
         now = DateTimeOffset.UtcNow;
-        bool playing = playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        bool playing = IsPlaying(session);
         var media = new MediaSnapshot(_track,
             timeline.EndTime > TimeSpan.Zero ? new MediaTimeline(timeline.EndTime, timeline.Position, timeline.LastUpdatedTime) : null,
             playing, controls.IsPlayPauseToggleEnabled || controls.IsPauseEnabled || controls.IsPlayEnabled,
@@ -118,11 +140,46 @@ public sealed class SpotifyModule : IIslandModule
                 Hide(context);
         }
         // Açılışta zaten duraklatılmışsa çalana kadar gösterilmez.
-        var content = _content.Update(media, _cover, now);
+        FollowLyrics(context, session, media);
+        var content = _content.Update(media, _cover, now, _lyrics, _sources.CanSwitch ? _name : null);
         if (!_shown)
             _content.Forget();
         else if (content is not null)
             context.Publish(content);
+    }
+
+    private static bool IsPlaying(Session session) =>
+        session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+
+    /// <summary>
+    /// Sözü arka planda arar; bulununca döngü uyanır. Yalnızca Spotify için: tarayıcıdaki videonun
+    /// adı dışarı gönderilmez.
+    /// </summary>
+    private void FollowLyrics(IIslandContext context, Session session, MediaSnapshot media)
+    {
+        if (!wantsLyrics() || !SpotifyApp.IsSource(session.SourceAppUserModelId))
+        {
+            (_search, _searched, _lyrics) = (null, null, null);
+            return;
+        }
+        if (_searched is { } last && last.Track != media.Track)
+            (_search, _searched, _lyrics) = (null, null, null);
+        // Süre, adın arkasından gelir; ilk kapak denetimine kadar önceki şarkının olabilir.
+        if (_coverChecks > 0 && media.IsPlaying && media.Track.Artist.Length > 0 && media.Timeline is { } timeline
+            && (_searched is not { } done || (done.Duration - timeline.Duration).Duration() > TimeSpan.FromSeconds(2)))
+        {
+            _searched = (media.Track, timeline.Duration);
+            _lyrics = null;
+            _search = _lyricsClient.FindAsync(media.Track, timeline.Duration, _stop.Token);
+            _search.ContinueWith(_ => Signal(Dirty.State), TaskScheduler.Default);
+        }
+        if (_search is not { IsCompleted: true } search)
+            return;
+        _search = null;
+        if (search.IsCompletedSuccessfully)
+            _lyrics = search.Result;
+        else
+            context.Log($"Şarkı sözü alınamadı: {search.Exception?.InnerException?.Message ?? "zaman aşımı"}");
     }
 
     private async Task ReadTrackAsync(IIslandContext context, Session session)
@@ -190,6 +247,11 @@ public sealed class SpotifyModule : IIslandModule
 
     public async Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
+        if (actionId == MediaContent.SourceAction)
+        {
+            Signal(Dirty.Next);
+            return;
+        }
         if (_session is not { } session)
             return;
         await Send(() => actionId switch
@@ -203,7 +265,7 @@ public sealed class SpotifyModule : IIslandModule
     public Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) =>
         _session is { } session ? Send(() => session.TryChangePlaybackPositionAsync(position.Ticks).OnPool()) : Task.CompletedTask;
 
-    /// <summary>Spotify o sırada kapanmış olabilir; komutun başarısızlığı modülü kapatmamalı.</summary>
+    /// <summary>Oynatıcı o sırada kapanmış olabilir; komutun başarısızlığı modülü kapatmamalı.</summary>
     private async Task Send(Func<Task<bool>> command)
     {
         try
@@ -216,6 +278,25 @@ public sealed class SpotifyModule : IIslandModule
         }
     }
 
+    /// <summary>Hangisinin çaldığını bilmek için hepsinin çalma durumu dinlenir.</summary>
+    private void Watch(IReadOnlyList<Session> sessions)
+    {
+        foreach (var old in _sessions)
+        {
+            try
+            {
+                old.PlaybackInfoChanged -= OnPlaybackChanged;
+            }
+            catch (Exception)
+            {
+                // Oturumun sahibi kapanmış; olaylar zaten gelmez.
+            }
+        }
+        _sessions = sessions;
+        foreach (var session in sessions)
+            session.PlaybackInfoChanged += OnPlaybackChanged;
+    }
+
     private void Attach(Session? session)
     {
         if (_session is { } old)
@@ -223,13 +304,18 @@ public sealed class SpotifyModule : IIslandModule
             try
             {
                 old.MediaPropertiesChanged -= OnTrackChanged;
-                old.PlaybackInfoChanged -= OnPlaybackChanged;
                 old.TimelinePropertiesChanged -= OnTimelineChanged;
             }
             catch (Exception)
             {
                 // Oturumun sahibi kapanmış; olaylar zaten gelmez.
             }
+        }
+        if (session?.SourceAppUserModelId != _session?.SourceAppUserModelId)
+        {
+            // Başka uygulama: önceki şarkıdan kalan konum ve kapak yenisine karışmasın.
+            (_content, _coverGate, _track, _cover, _hideAt) = (new(ContentId), new(), null, null, null);
+            _name = session is null ? null : AppNames.Of(session.SourceAppUserModelId);
         }
         _session = session;
         if (session is null)
@@ -239,13 +325,20 @@ public sealed class SpotifyModule : IIslandModule
             return;
         }
         session.MediaPropertiesChanged += OnTrackChanged;
-        session.PlaybackInfoChanged += OnPlaybackChanged;
         session.TimelinePropertiesChanged += OnTimelineChanged;
+    }
+
+    /// <summary>Panel açılınca bir kez bakılır: söz ayarı bu arada açılmış olabilir.</summary>
+    public Task OnPanelAsync(bool open, CancellationToken ct)
+    {
+        if (open)
+            Signal(Dirty.State);
+        return Task.CompletedTask;
     }
 
     private void OnSessionsChanged(Manager sender, SessionsChangedEventArgs args) => Signal(Dirty.Sessions);
     private void OnTrackChanged(Session sender, MediaPropertiesChangedEventArgs args) => Signal(Dirty.Track);
-    private void OnPlaybackChanged(Session sender, PlaybackInfoChangedEventArgs args) => Signal(Dirty.State);
+    private void OnPlaybackChanged(Session sender, PlaybackInfoChangedEventArgs args) => Signal(Dirty.Playback);
     private void OnTimelineChanged(Session sender, TimelinePropertiesChangedEventArgs args) => Signal(Dirty.State);
 
     private void Signal(Dirty dirty)
@@ -265,6 +358,9 @@ public sealed class SpotifyModule : IIslandModule
     {
         if (_manager is not null)
             _manager.SessionsChanged -= OnSessionsChanged;
+        _stop.Cancel();
+        _lyricsClient.Dispose();
+        Watch([]);
         Attach(null);
         return ValueTask.CompletedTask;
     }

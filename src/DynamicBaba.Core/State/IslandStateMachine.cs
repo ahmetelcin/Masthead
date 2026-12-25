@@ -14,6 +14,8 @@ public sealed record NotificationEntry(ContentKey Key, IslandContent Content, Ti
 /// <param name="Mini">Küçük hap: bölünmüşken ikinci etkinlik, bildirim varken ana etkinlik.</param>
 /// <param name="Face">Ana hapın bölümleri; müzik dışında bir etkinlik gösteriliyorsa <c>null</c>.</param>
 /// <param name="MiniFace">Küçük hap müzikse bölümleri.</param>
+/// <param name="Companion">Açık sayfanın altındaki ikinci menü.</param>
+/// <param name="ClosedLyrics">Ada kapalıyken sözü ayrı hapta gösterilecek şarkı.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -25,7 +27,10 @@ public sealed record IslandSnapshot(
     int ContentPage = 0,
     bool ShowsNotificationPage = false,
     ClosedFace? Face = null,
-    ClosedFace? MiniFace = null)
+    ClosedFace? MiniFace = null,
+    ContentEntry? Companion = null,
+    ContentEntry? ClosedLyrics = null,
+    LyricsPlace LyricsPlace = LyricsPlace.Below)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -44,7 +49,7 @@ public sealed record IslandSnapshot(
 /// <param name="idle">Yalnızca başka içerik yokken ana hapta duran içerik; küçük hapa hiç geçmez.</param>
 public sealed class IslandStateMachine(
     ContentOrder order, TimeProvider? time = null, ContentKey? idle = null, ContentKey? page = null,
-    ClosedLayouts? layouts = null)
+    ClosedLayouts? layouts = null, LyricsSettings? lyrics = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
@@ -54,7 +59,7 @@ public sealed class IslandStateMachine(
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification;
     private HideReasons _hidden;
-    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded;
+    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
     private ContentKey? _page = page;
     private readonly HeldValues _held = new(time ?? TimeProvider.System);
@@ -87,6 +92,28 @@ public sealed class IslandStateMachine(
     public ClosedLayouts Layouts { get; private set; } = layouts ?? ClosedLayouts.Default;
 
     public event Action? LayoutsChanged;
+
+    public LyricsSettings Lyrics { get; private set; } = lyrics ?? LyricsSettings.Default;
+
+    public event Action? LyricsChanged;
+
+    public void SetLyrics(LyricsSettings value)
+    {
+        if (value == Lyrics)
+            return;
+        Lyrics = value;
+        LyricsChanged?.Invoke();
+        Update();
+    }
+
+    /// <summary>Kapalı adanın çevresinde bir pencere var.</summary>
+    public void SetCovered(bool covered)
+    {
+        if (covered == _covered)
+            return;
+        _covered = covered;
+        Update();
+    }
 
     public void SetLayouts(ClosedLayouts value)
     {
@@ -319,9 +346,17 @@ public sealed class IslandStateMachine(
         var song = main?.Content is { Layout: IslandLayout.Media } media ? media : null;
         var face = activities.Length > 0 && song is null ? null
             : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
+        bool showsNotification = _notification is not null && !_notificationSkipped;
+        var companion = mode != IslandMode.Expanded || showsNotification || page >= pages.Length ? null
+            : Lyrics.Mode != LyricsMode.Off && pages[page].Content is { Lyrics: not null, Timeline: not null } ? pages[page]
+            : Companion(sorted, pages[page].Key);
+        bool closedLyrics = mode is IslandMode.Closed or IslandMode.Split or IslandMode.Notification
+            && (Lyrics.Mode == LyricsMode.Always || (Lyrics.Mode == LyricsMode.WhenClear && !_covered));
+        var sung = closedLyrics ? Array.Find(activities, e => e.Content is { Playing: true, Lyrics: not null, Timeline: not null }) : null;
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
-            _drag?.Control, page, _notification is not null && !_notificationSkipped, face,
-            mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null);
+            _drag?.Control, page, showsNotification, face,
+            mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
+            companion, sung, Lyrics.Place);
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;
@@ -331,10 +366,15 @@ public sealed class IslandStateMachine(
         PanelChanged?.Invoke(expanded);
     }
 
+    /// <summary>Eşlik ettiği içerik başka sayfaya katıldıysa ikinci menü o sayfada görünür.</summary>
+    private static ContentEntry? Companion(ContentEntry[] sorted, ContentKey page) => Array.Find(sorted, e =>
+        e.Content.CompanionOf is { } target && (target == page
+            || Array.Find(sorted, t => t.Key == target)?.Content.JoinTo == page));
+
     private static ContentEntry[] Pages(ContentEntry[] sorted)
     {
         bool Joins(ContentEntry e) => e.Content.JoinTo is { } target && target != e.Key && Array.Exists(sorted, t => t.Key == target);
-        return [.. sorted.Where(e => !Joins(e)).Select(e =>
+        return [.. sorted.Where(e => e.Content.CompanionOf is null && !Joins(e)).Select(e =>
         {
             IslandRow[] added = e.Content.Layout == IslandLayout.Summary ? ClosedSlots.Summary(sorted)
                 : [.. sorted.Where(j => j.Content.JoinTo == e.Key && Joins(j)).SelectMany(j => j.Content.Rows ?? [])];

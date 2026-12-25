@@ -23,16 +23,21 @@ public sealed class FullscreenWatcher : IDisposable
         "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow", "TopLevelWindowForOverflowXamlIsland",
     ];
 
-    private readonly Action<bool> _changed;
+    private readonly Action<bool> _changed, _coveredChanged;
+    private readonly Func<PixelRect, double, PixelRect> _area;
     private readonly NativeMethods.WinEventProc _callback;
     private readonly DispatcherTimer _settle = new() { Interval = SettleDelay };
     private readonly DispatcherTimer _recheck = new() { Interval = RecheckDelay };
     private readonly nint _foregroundHook;
     private WindowWatch? _foreground, _hiding;
 
-    public FullscreenWatcher(Action<bool> changed)
+    /// <param name="area">Monitör ve ölçeğinden, sözün duracağı yer.</param>
+    /// <param name="coveredChanged">O yerde bir pencere var mı.</param>
+    public FullscreenWatcher(Action<bool> changed, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged)
     {
         _changed = changed;
+        _area = area;
+        _coveredChanged = coveredChanged;
         _callback = OnEvent;
         _settle.Tick += (_, _) => { _settle.Stop(); Evaluate(); };
         _recheck.Tick += (_, _) => { _recheck.Stop(); Evaluate(); };
@@ -60,7 +65,8 @@ public sealed class FullscreenWatcher : IDisposable
     private void Evaluate()
     {
         nint monitor = NativeMethods.PrimaryMonitor();
-        var bounds = NativeMethods.Describe(monitor).Bounds;
+        var (bounds, scale) = NativeMethods.Describe(monitor);
+        _coveredChanged(IsCovered(_area(bounds, scale)));
         nint front = NativeMethods.GetForegroundWindow();
         bool wasHidden = _hiding is not null;
 
@@ -78,6 +84,22 @@ public sealed class FullscreenWatcher : IDisposable
         if (hiding != 0)
             FileLog.Write("fullscreen", $"Gizleniyor: program {ProcessName(hiding)}, sınıf {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
         _changed(hiding != 0);
+    }
+
+    private static bool IsCovered(PixelRect area)
+    {
+        nint hwnd = NativeMethods.GetTopWindow(0);
+        // Pencereler gezilirken sıra değişebilir; sınır sonsuz döngüyü önler.
+        for (int i = 0; hwnd != 0 && i < 2000; i++, hwnd = NativeMethods.GetWindow(hwnd, NativeMethods.GW_HWNDNEXT))
+        {
+            const nint overlay = NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE;
+            if (NativeMethods.IsWindowVisible(hwnd) && !NativeMethods.IsIconic(hwnd)
+                && (NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE) & overlay) == 0
+                && NativeMethods.GetWindowRect(hwnd, out var rect) && rect.Intersects(area)
+                && !NativeMethods.IsCloaked(hwnd) && !ShellClasses.Contains(NativeMethods.GetClassName(hwnd)))
+                return true;
+        }
+        return false;
     }
 
     private static bool IsAppOn(nint hwnd, nint monitor)

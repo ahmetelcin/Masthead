@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Diagnostics;
+using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Media;
@@ -8,7 +9,7 @@ using DynamicBaba.Core.Modules;
 namespace DynamicBaba.App.Modules;
 
 /// <summary>Tray'deki test menüsünün ve <c>--test</c> kipinin içerik kaynağı.</summary>
-/// <param name="initial">Başlarken yayınlanacaklar: split, song, countdown, mixer.</param>
+/// <param name="initial">Başlarken yayınlanacaklar: split, song, lyrics, countdown, mixer, fakeapps.</param>
 public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandModule
 {
     public const string ModuleId = "test";
@@ -34,6 +35,9 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         new("aux", "Aux", 0.5), new("chatmix", "ChatMix", 0.5),
     ];
 
+    private static readonly Lyrics FakeLyrics = Lyrics.Parse(string.Join('\n', Enumerable.Range(0, 60).Select(i =>
+        string.Create(CultureInfo.InvariantCulture, $"[{i * 4 / 60}:{i * 4 % 60}]{(i % 7) switch { 3 => "", 5 => "Bu satır, ikinci menüde iki satıra taşacak kadar uzun yazılmış sahte bir söz", var n => $"Sahte sözün {i}. satırı{new string('.', n)}" }}"))))!;
+
     public string Id => ModuleId;
 
     public Task StartAsync(IIslandContext context, CancellationToken ct)
@@ -43,6 +47,12 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
             Split();
         if (initial.Contains("song"))
             PlaySong();
+        if (initial.Contains("fakeapps"))
+        {
+            AppVolume App(string name, double level, bool muted = false) => new(name, name, level, muted, true);
+            context.Publish(AppVolumeContent.Build([App("Spotify", 0.8), App("Zen", 1), App("Discord", 0.35), App("Oyun", 0.6, muted: true), App("Uzun adlı bir uygulama", 0.5)])!
+                with { CompanionOf = new(ModuleId, MixerId) });
+        }
         if (initial.Contains("countdown"))
             StartCountdown();
         if (initial.Contains("mixer"))
@@ -126,7 +136,7 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
             : new IslandAction(PlayAction, "Devam et", new IslandIcon("\uE768"));
         _context?.Publish(new IslandContent(SongId, "Test şarkısı", "Sahte sanatçı", new IslandIcon("\uE8D6"),
             Actions: [play, new IslandAction(StopAction, "Bitir", new IslandIcon("\uE71A"))], Timeline: now,
-            Layout: IslandLayout.Media, Playing: now.Rate > 0));
+            Layout: IslandLayout.Media, Playing: now.Rate > 0, Lyrics: initial.Contains("lyrics") ? FakeLyrics : null));
     }
 
     public void StartCountdown() => _context?.Publish(new IslandContent(CountdownId, "Geri sayım",

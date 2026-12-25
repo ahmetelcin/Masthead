@@ -23,7 +23,7 @@ internal partial interface IMMDeviceCollection
 [GeneratedComInterface, Guid("D666063F-1587-4E43-81F1-B948E807363F")]
 internal partial interface IMMDevice
 {
-    void Activate(in Guid id, uint context, nint parameters, out IAudioEndpointVolume volume);
+    void Activate(in Guid id, uint context, nint parameters, [MarshalAs(UnmanagedType.Interface)] out object result);
     void OpenPropertyStore(uint access, out IPropertyStore store);
     [return: MarshalAs(UnmanagedType.LPWStr)] string GetId();
 }
@@ -124,7 +124,8 @@ internal sealed partial class DefaultOutput(Action changed) : IDisposable
         if (id == _id)
             return;
         Unbind();
-        device.Activate(typeof(IAudioEndpointVolume).GUID, 23 /* CLSCTX_ALL */, 0, out var volume);
+        device.Activate(typeof(IAudioEndpointVolume).GUID, 23 /* CLSCTX_ALL */, 0, out object result);
+        var volume = (IAudioEndpointVolume)result;
         volume.RegisterControlChangeNotify(_callback);
         (_volume, _id, Name) = (volume, id, ReadName(device));
     }
@@ -223,7 +224,8 @@ internal sealed class OutputWatch(Func<string, bool> matches, Action changed) : 
             }
             if (!matches(DefaultOutput.ReadName(device)))
                 continue;
-            device.Activate(typeof(IAudioEndpointVolume).GUID, 23 /* CLSCTX_ALL */, 0, out var volume);
+            device.Activate(typeof(IAudioEndpointVolume).GUID, 23 /* CLSCTX_ALL */, 0, out object result);
+            var volume = (IAudioEndpointVolume)result;
             volume.RegisterControlChangeNotify(_callback);
             _volumes[id] = volume;
             present.Add(id);

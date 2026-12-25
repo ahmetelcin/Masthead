@@ -25,8 +25,15 @@ public sealed class MediaPage : Page
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-7, 2, 0, 0) };
         foreach (var action in entry.Content.Actions ?? [])
         {
-            var button = new ActionButton(view, "IslandRoundButton", showLabel: false, id => input.Action(Key, id),
-                action.Id == MediaContent.ToggleAction ? 17 : 14) { Margin = new Thickness(0, 0, 4, 0) };
+            var button = new ActionButton(view, "IslandRoundButton", showLabel: action.Id == MediaContent.SourceAction, id => input.Action(Key, id),
+                action.Id == MediaContent.ToggleAction ? 17 : action.Id == MediaContent.SourceAction ? 10 : 14) { Margin = new Thickness(0, 0, 4, 0) };
+            if (action.Id == MediaContent.SourceAction)
+            {
+                // Adı da görünen geniş düğme: hangi uygulamanın çaldığını söyler, basınca sıradakine geçer.
+                (button.Width, button.Height, button.MaxWidth) = (double.NaN, 22, 104);
+                button.Padding = new Thickness(9, 0, 9, 0);
+                button.Margin = new Thickness(6, 0, 0, 0);
+            }
             _actions.Add(button);
             buttons.Children.Add(button);
         }

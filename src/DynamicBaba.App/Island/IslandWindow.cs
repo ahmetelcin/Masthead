@@ -21,12 +21,16 @@ public sealed class IslandWindow : Window
     private readonly ContentView _view;
     private readonly Func<nint> _monitor;
     private readonly IslandAnimator _animator;
-    private readonly PillView _main, _mini;
+    private readonly PillView _main, _mini, _side, _lyric;
+    private readonly LyricClock _clock;
+    private Pages.Page? _sidePage;
+    private (double Left, double Right, double Bottom) _edges;
     private IslandSnapshot? _snapshot;
     private readonly IslandInput _input;
     private readonly WheelSteps _wheel = new();
     private readonly PanelView _panel;
     private readonly ShadowWindow _shadow;
+    private Size _lineSize;
     private NoticeView? _notice;
     private ClosedView? _closed, _miniClosed;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
@@ -54,12 +58,15 @@ public sealed class IslandWindow : Window
         _animator = new IslandAnimator(ApplyFrame, OnSettled);
         _main = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
         _mini = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _side = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _lyric = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _clock = new LyricClock(ShowLine);
         _panel = new PanelView(_view, input, _animator);
-        _shadow = new ShadowWindow(theme);
+        _shadow = new ShadowWindow(theme, _lyric);
         // Sahibi olduğu pencerenin hep altında kalır.
         new WindowInteropHelper(this).Owner = _shadow.Handle;
-        // Küçük hap altta: ayrılırken ana hapın içinden çıkıyor gibi görünür.
-        Content = new Grid { Children = { _mini, _main } };
+        // Küçük hap ve ikinci menü altta: ana hapın içinden çıkıyor gibi görünürler.
+        Content = new Grid { Children = { _side, _mini, _main } };
     }
 
     public void Apply(IslandSnapshot snapshot)
@@ -77,6 +84,9 @@ public sealed class IslandWindow : Window
             // Gölge de ekranın dışına çıksın.
             _main.Top.Target = -_main.PillHeight.Target - 3 * _theme.TopMargin;
             _mini.Top.Target = -_theme.ClosedHeight - 3 * _theme.TopMargin;
+            _side.Top.Target = -_side.PillHeight.Target - 3 * _theme.TopMargin;
+            _lyric.Top.Target = -_lyric.PillHeight.Target - 3 * _theme.TopMargin;
+            _clock.Set(null);
         }
         else
         {
@@ -102,8 +112,86 @@ public sealed class IslandWindow : Window
             _mini.CenterX.Target = mini is null
                 ? mainCenter + size.Width / 2 - _theme.ClosedHeight / 2
                 : mainCenter + size.Width / 2 + _theme.PillGap + miniWidth / 2;
+            _edges = (mainCenter - size.Width / 2, mainCenter + size.Width / 2 + (mini is null ? 0 : _theme.PillGap + miniWidth),
+                _theme.TopMargin + size.Height);
+            ShowSide(snapshot);
         }
         _animator.Start();
+    }
+
+    /// <summary>İkinci menü (açıkken) ve söz hapı (kapalıyken). Sözün satırını saat yazar.</summary>
+    private void ShowSide(IslandSnapshot snapshot)
+    {
+        var companion = snapshot.Companion;
+        if (companion is { Content.Lyrics: null })
+        {
+            if (_sidePage?.TryUpdate(companion) != true)
+            {
+                _sidePage = Pages.Page.Create(companion, _view, _input);
+                int count = companion.Content.Sliders?.Count ?? 0;
+                _sidePage.Root.Height = 32 * (count <= 2 ? count : (count + 1) / 2);
+                // Sütunlar üstteki sayfayla aynı hizada dursun.
+                _sidePage.Root.Margin = new Thickness(_theme.PagePadding, 12, _theme.PanelWidth - _theme.PagePadding - _theme.PageWidth, 12);
+            }
+            _side.SetTint(null);
+            Attach(_side, _side.Content.Show(companion.Key, _sidePage.Root), LyricsPlace.Below);
+        }
+        else if (companion is null)
+        {
+            Retract(_side);
+        }
+        if (snapshot.ClosedLyrics is null)
+            Retract(_lyric);
+        _clock.Set(snapshot.ClosedLyrics ?? (companion is { Content.Lyrics: not null } ? companion : null));
+    }
+
+    private void ShowLine(int index)
+    {
+        if (_snapshot is not { } snapshot || (snapshot.ClosedLyrics ?? snapshot.Companion) is not { Content.Lyrics: { } lyrics } entry)
+            return;
+        var place = snapshot.LyricsPlace;
+        bool below = place == LyricsPlace.Below;
+        var pill = snapshot.ClosedLyrics is null ? _side : _lyric;
+        var identity = (lyrics, index, below);
+        pill.SetTint(_view.ColorOf(entry.Content.Icon));
+        Size size;
+        if (pill == _side)
+        {
+            size = below ? new(_theme.PanelWidth, _theme.LyricsHeight) : new(_theme.LyricsSideWidth, _theme.PanelHeight);
+            if (!pill.Content.IsShown(identity))
+                pill.Content.Show(identity, LyricsView.Panel(_view, lyrics, index, size));
+        }
+        else
+        {
+            if (!pill.Content.IsShown(identity))
+                _lineSize = pill.Content.Show(identity, LyricsView.Pill(_view, lyrics, index,
+                    below ? _theme.LyricPillWidth : _theme.LyricPillSideWidth, _theme.LyricPillHeight));
+            size = _lineSize;
+        }
+        Attach(pill, size, place);
+        _animator.Start();
+    }
+
+    /// <summary>Hapı ana hapın altına veya yanına koyar; kapalıysa oradan büyüyerek çıkar.</summary>
+    private void Attach(PillView pill, Size size, LyricsPlace place)
+    {
+        pill.PillWidth.Target = size.Width;
+        pill.PillHeight.Target = size.Height;
+        (pill.CenterX.Target, pill.Top.Target) = place switch
+        {
+            LyricsPlace.Left => (_edges.Left - _theme.SideGap - size.Width / 2, SideTop(size)),
+            LyricsPlace.Right => (_edges.Right + _theme.SideGap + size.Width / 2, SideTop(size)),
+            _ => ((_edges.Left + _edges.Right) / 2, _edges.Bottom + _theme.SideGap),
+        };
+    }
+
+    private double SideTop(Size size) => _theme.TopMargin + Math.Max(0, _edges.Bottom - _theme.TopMargin - size.Height) / 2;
+
+    private void Retract(PillView pill)
+    {
+        pill.PillWidth.Target = pill.PillHeight.Target = 0;
+        pill.CenterX.Target = _main.CenterX.Target;
+        pill.Top.Target = _theme.TopMargin + _theme.ClosedHeight / 2;
     }
 
     /// <summary>Ana hapın rengini veren müzik; başka bir şey gösteriliyorsa <c>null</c>.</summary>
@@ -181,7 +269,9 @@ public sealed class IslandWindow : Window
         _panel.ApplyFrame();
         _main.ApplyFrame();
         _mini.ApplyFrame();
-        _shadow.Follow(_main, _mini);
+        _side.ApplyFrame();
+        _lyric.ApplyFrame();
+        _shadow.Follow(_main, _mini, _side, _lyric);
     }
 
     private void OnSettled()

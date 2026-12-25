@@ -11,6 +11,7 @@ using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Display;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Power;
 using DynamicBaba.Core.Sonar;
@@ -25,7 +26,7 @@ public partial class App : System.Windows.Application
     /// <summary>Kullanıcı hiç sıralamadıysa. Listede olmayan içerikler sona eklenir.</summary>
     private static readonly ContentKey[] DefaultOrder =
     [
-        new(SpotifyModule.ModuleId, SpotifyModule.ContentId),
+        new(MediaModule.ModuleId, MediaModule.ContentId),
         Clock,
         new(SonarModule.ModuleId, SonarContent.ContentId),
         new(SonarModule.ModuleId, SonarContent.PresetsId),
@@ -35,13 +36,14 @@ public partial class App : System.Windows.Application
         new(BluetoothModule.ModuleId, BluetoothContent.ContentId),
     ];
 
-    private static readonly ModuleChoice[] Modules =
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
-        new(SpotifyModule.ModuleId, "Spotify", () => new SpotifyModule()),
+        new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
         new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
         new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
         new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
+        new(AppVolumeModule.ModuleId, "Uygulama sesleri", () => new AppVolumeModule()),
         new(GHelperModule.ModuleId, "G-Helper", () => new GHelperModule()),
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
     ];
@@ -84,7 +86,7 @@ public partial class App : System.Windows.Application
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(DefaultOrder)), idle: Clock, page: settings.Page,
-            layouts: settings.Closed);
+            layouts: settings.Closed, lyrics: settings.Lyrics);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
@@ -97,11 +99,13 @@ public partial class App : System.Windows.Application
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
 
+        var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off);
         var switches = new ModuleSwitches(_modules,
-            test is null ? Modules : [.. Modules.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
+            test is null ? choices : [.. choices.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts));
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics));
+            state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
             switches.Changed += _save;
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
@@ -116,14 +120,21 @@ public partial class App : System.Windows.Application
             var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
             source.AddHook(TestWheel);
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule));
+            if (test.Contains("covered"))
+                _fullscreen = Watch(state);
             if (test.Contains("open"))
                 state.TogglePinned();
             return;
         }
-        _fullscreen = new FullscreenWatcher(hidden => state.SetHidden(HideReasons.Fullscreen, hidden));
+        _fullscreen = Watch(state);
         _tray = new TrayIcon(state, switches, testModule, Shutdown);
         FileLog.Write("app", "Başladı");
     }
+
+    private static FullscreenWatcher Watch(IslandStateMachine state) =>
+        new(hidden => state.SetHidden(HideReasons.Fullscreen, hidden),
+            // Sözün durabileceği bant: üst orta, kapalı adanın altı ve iki yanı.
+            (bounds, scale) => IslandPlacement.TopCenter(bounds, scale, 700, 76), state.SetCovered);
 
     /// <summary>Modüller, kapalı adada görünmeyen bilgi için boşuna çalışmasın.</summary>
     private void SendSlots() => _modules!.SetSlots([.. _state!.Layouts.Idle.All.Concat(_state.Layouts.Music.All).Distinct()]);

@@ -13,12 +13,14 @@ public sealed record IslandSettings(
     IReadOnlyList<ContentKey> Order,
     ContentKey? Page,
     IReadOnlyList<string> DisabledModules,
-    ClosedLayouts? Closed = null)
+    ClosedLayouts? Closed = null,
+    LyricsSettings? Lyrics = null)
 {
     public static IslandSettings Empty { get; } = new([], null, []);
 
     /// <summary>Dosya biçimi; alanlar eksik olabilir.</summary>
-    private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null);
+    private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null,
+        string? LyricsMode = null, string? LyricsPlace = null);
 
     private sealed record Slots(string? Left, string? Center, string? Right)
     {
@@ -27,11 +29,11 @@ public sealed record IslandSettings(
 
         /// <summary>Tanınmayan bölüm varsayılana döner.</summary>
         public ClosedLayout Read(ClosedLayout fallback) =>
-            new(Read(Left, fallback.Left), Read(Center, fallback.Center), Read(Right, fallback.Right));
-
-        private static ClosedSlot Read(string? name, ClosedSlot fallback) =>
-            Enum.TryParse<ClosedSlot>(name, out var slot) && Enum.IsDefined(slot) ? slot : fallback;
+            new(ReadName(Left, fallback.Left), ReadName(Center, fallback.Center), ReadName(Right, fallback.Right));
     }
+
+    private static T ReadName<T>(string? name, T fallback) where T : struct, Enum =>
+        Enum.TryParse<T>(name, out var value) && Enum.IsDefined(value) ? value : fallback;
 
     private sealed record Key(string? Module, string? Content)
     {
@@ -44,7 +46,8 @@ public sealed record IslandSettings(
     public string Serialize() => JsonSerializer.Serialize(new Saved(
         [.. Order.Select(k => new Key(k.ModuleId, k.ContentId))],
         Page is { } p ? new Key(p.ModuleId, p.ContentId) : null,
-        [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music)), Format);
+        [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music),
+        Lyrics?.Mode.ToString(), Lyrics?.Place.ToString()), Format);
 
     /// <returns>Dosya bozuksa <c>null</c>; geçersiz tek tek kayıtlar atlanır.</returns>
     public static IslandSettings? Parse(string json)
@@ -58,7 +61,9 @@ public sealed record IslandSettings(
                     [.. (saved.DisabledModules ?? []).OfType<string>().Distinct(StringComparer.Ordinal)],
                     saved.ClosedIdle is null && saved.ClosedMusic is null ? null : new ClosedLayouts(
                         saved.ClosedIdle?.Read(ClosedLayouts.Default.Idle) ?? ClosedLayouts.Default.Idle,
-                        saved.ClosedMusic?.Read(ClosedLayouts.Default.Music) ?? ClosedLayouts.Default.Music))
+                        saved.ClosedMusic?.Read(ClosedLayouts.Default.Music) ?? ClosedLayouts.Default.Music),
+                    saved.LyricsMode is null && saved.LyricsPlace is null ? null : new LyricsSettings(
+                        ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)))
                 : null;
         }
         catch (JsonException)

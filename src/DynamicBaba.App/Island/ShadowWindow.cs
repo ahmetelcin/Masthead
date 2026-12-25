@@ -7,14 +7,15 @@ using DynamicBaba.Core.Display;
 namespace DynamicBaba.App.Island;
 
 /// <summary>
-/// Hapların gölgesi. Yarı saydam pikseller tıklamayı yutmasın diye adanın hemen altında,
+/// Hapların gölgesi ve kapalı adanın söz hapı. Yarı saydam pikseller tıklamayı yutmasın diye adanın hemen altında,
 /// fareyi tamamen geçiren ayrı bir pencerededir.
 /// </summary>
 public sealed class ShadowWindow : Window
 {
     private readonly Layer _layer = new();
 
-    public ShadowWindow(IslandTheme theme)
+    /// <param name="lyric">Fareyi hiç engellememesi için burada duran söz hapı.</param>
+    public ShadowWindow(IslandTheme theme, PillView lyric)
     {
         Title = "DynamicBaba gölge";
         WindowStyle = WindowStyle.None;
@@ -29,7 +30,7 @@ public sealed class ShadowWindow : Window
         Width = theme.WindowWidth;
         Height = theme.WindowHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Content = _layer;
+        Content = new System.Windows.Controls.Grid { Children = { _layer, lyric } };
         Handle = new WindowInteropHelper(this).EnsureHandle();
         nint style = NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE,
@@ -41,15 +42,15 @@ public sealed class ShadowWindow : Window
     public void Place(PixelRect target) => NativeMethods.SetWindowPos(Handle, NativeMethods.HWND_TOPMOST,
         target.Left, target.Top, target.Width, target.Height, NativeMethods.SWP_NOACTIVATE);
 
-    public void Follow(PillView main, PillView mini)
+    public void Follow(params ReadOnlySpan<PillView> pills)
     {
-        _layer.Shadows[0].Set(main.Bounds, main.Radius);
-        _layer.Shadows[1].Set(mini.Bounds, mini.Radius);
+        for (int i = 0; i < pills.Length; i++)
+            _layer.Shadows[i].Set(pills[i].Bounds, pills[i].Radius);
     }
 
     private sealed class Layer : FrameworkElement
     {
-        public Shadow[] Shadows { get; } = [new(), new()];
+        public Shadow[] Shadows { get; } = [new(), new(), new(), new()];
 
         protected override void OnRender(DrawingContext dc)
         {

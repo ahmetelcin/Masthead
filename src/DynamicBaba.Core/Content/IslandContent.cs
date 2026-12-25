@@ -1,3 +1,5 @@
+using DynamicBaba.Core.Media;
+
 namespace DynamicBaba.Core.Content;
 
 /// <summary>
@@ -8,6 +10,8 @@ namespace DynamicBaba.Core.Content;
 /// <param name="Layout">Sayfanın düzeni; verilmezse içerikte ne varsa ona göre seçilir.</param>
 /// <param name="Playing">Müzik şu an çalıyor.</param>
 /// <param name="JoinTo">O sayfa varsa bu içerik ayrı sayfa olmaz, satırları ona eklenir.</param>
+/// <param name="CompanionOf">O sayfa açıkken altındaki ikinci menüde durur, kendi sayfası olmaz.</param>
+/// <param name="Lyrics">Zamanı <paramref name="Timeline"/> ile işleyen sözler.</param>
 /// <param name="Facts">Kapalı adanın bölümlerinde durabilecek kısa bilgiler.</param>
 public sealed record IslandContent(
     string Id,
@@ -23,7 +27,9 @@ public sealed record IslandContent(
     IslandLayout Layout = IslandLayout.Auto,
     bool Playing = false,
     IReadOnlyList<IslandFact>? Facts = null,
-    ContentKey? JoinTo = null);
+    ContentKey? JoinTo = null,
+    ContentKey? CompanionOf = null,
+    Lyrics? Lyrics = null);
 
 public enum IslandLayout
 {
