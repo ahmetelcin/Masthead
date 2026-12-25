@@ -14,13 +14,14 @@ namespace DynamicBaba.App.Island;
 public sealed class ContentRow : StackPanel
 {
     /// <summary>Hangi öğelerin bulunduğu; değişirse satır baştan kurulur.</summary>
-    private sealed record Shape(bool Icon, bool Text, bool Progress, (bool Countdown, bool CanSeek)? Timeline, string Sliders, string Actions)
+    private sealed record Shape(bool Icon, bool Text, bool Progress, (bool Countdown, bool CanSeek)? Timeline, string Sliders, string Actions, string Rows)
     {
         public static Shape Of(IslandContent c, bool interactive) => new(c.Icon is not null, c.Text is not null,
             c.Progress is not null && c.Timeline is null,
             c.Timeline is { } t ? (t.Countdown, t.CanSeek) : null,
             interactive && c.Sliders is { } s ? string.Join('\n', s.Select(x => $"{x.Id}\t{x.Action?.Id}")) : "",
-            interactive && c.Actions is { } a ? string.Join('\n', a.Select(x => x.Id)) : "");
+            interactive && c.Actions is { } a ? string.Join('\n', a.Select(x => x.Id)) : "",
+            c.Rows is { } r ? string.Join('\n', r.Select(x => $"{x.Id}\t{x.Value is not null}")) : "");
     }
 
     private readonly ContentKey _key;
@@ -34,6 +35,7 @@ public sealed class ContentRow : StackPanel
     private readonly LiveTimeline? _timeline;
     private readonly List<(TextBlock Label, DragBar Bar, ActionButton? Button)> _sliders = [];
     private readonly List<ActionButton> _actions = [];
+    private readonly List<(TextBlock Label, TextBlock Text, DragBar? Bar)> _rows = [];
 
     /// <param name="input">Verilmezse yalnızca gösterir.</param>
     public ContentRow(ContentEntry entry, ContentView view, IslandInput? input)
@@ -62,6 +64,8 @@ public sealed class ContentRow : StackPanel
             Children.Add(BuildTimeline(timeline, entry.ReceivedAt, out _timeline));
         else if (_shape.Progress)
             Children.Add(_progress = new DragBar("İlerleme") { Margin = new Thickness(0, 4, 0, 0) });
+        if (_shape.Rows.Length > 0)
+            Children.Add(BuildRows(content.Rows!));
         if (_shape.Sliders.Length > 0)
             Children.Add(BuildSliders(content.Sliders!));
         if (_shape.Actions.Length > 0)
@@ -105,6 +109,15 @@ public sealed class ContentRow : StackPanel
         _icon?.Set(content.Icon, Brushes.White);
         if (_progress is not null)
             _progress.Value = content.Progress!.Value;
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            var row = content.Rows![i];
+            var (label, text, bar) = _rows[i];
+            ContentView.SetText(label, row.Label);
+            ContentView.SetText(text, row.Text);
+            if (bar is not null)
+                bar.Value = row.Value!.Value;
+        }
         for (int i = 0; i < _sliders.Count; i++)
         {
             var slider = content.Sliders![i];
@@ -156,6 +169,38 @@ public sealed class ContentRow : StackPanel
         });
         bar.Dragged += value => ContentView.SetText(label, current.Label(current.Duration * value));
         return panel;
+    }
+
+    private StackPanel BuildRows(IReadOnlyList<IslandRow> rows)
+    {
+        var stack = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var row in rows)
+        {
+            var label = _view.Text(12, ContentView.Secondary, FontWeights.Normal);
+            label.Width = 104;
+            var text = _view.Text(12, Brushes.White, FontWeights.Normal);
+            text.HorizontalAlignment = HorizontalAlignment.Right;
+            text.TextAlignment = TextAlignment.Right;
+            var line = new DockPanel { Height = 22 };
+            line.Children.Add(label);
+            DragBar? bar = null;
+            if (row.Value is not null)
+            {
+                bar = new DragBar(row.Label);
+                // Sabit genişlik: çubuklar alt alta aynı yerde bitsin.
+                text.Width = 44;
+                DockPanel.SetDock(text, Dock.Right);
+                line.Children.Add(text);
+                line.Children.Add(bar);
+            }
+            else
+            {
+                line.Children.Add(text);
+            }
+            stack.Children.Add(line);
+            _rows.Add((label, text, bar));
+        }
+        return stack;
     }
 
     private StackPanel BuildSliders(IReadOnlyList<IslandSlider> sliders)

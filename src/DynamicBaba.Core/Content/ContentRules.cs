@@ -11,6 +11,8 @@ public static class ContentRules
     public const int MaxLabel = 24;
     public const int MaxActions = 6;
     public const int MaxSliders = 6;
+    public const int MaxRows = 8;
+    public const int MaxRowText = 40;
     public const double MaxRate = 16;
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);
     public const int MaxPngBytes = 256 * 1024;
@@ -33,6 +35,7 @@ public static class ContentRules
             Actions = Normalize(content.Actions),
             Timeline = Normalize(content.Timeline),
             Sliders = Normalize(content.Sliders),
+            Rows = Normalize(content.Rows),
         };
     }
 
@@ -56,6 +59,22 @@ public static class ContentRules
             .DistinctBy(s => s.Id)
             .Take(MaxSliders)
             .Select(s => s with { Label = Clip(s.Label, MaxLabel) ?? s.Id, Value = Math.Clamp(s.Value, 0, 1), Action = Normalize(s.Action) })
+            .ToArray();
+        return valid is { Length: > 0 } ? valid : null;
+    }
+
+    private static IslandRow[]? Normalize(IReadOnlyList<IslandRow>? rows)
+    {
+        var valid = rows?
+            .Where(r => r is not null && IsValidId(r.Id))
+            .DistinctBy(r => r.Id)
+            .Take(MaxRows)
+            .Select(r => r with
+            {
+                Label = Clip(r.Label, MaxLabel) ?? r.Id,
+                Text = Clip(r.Text, MaxRowText) ?? "",
+                Value = r.Value is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : null,
+            })
             .ToArray();
         return valid is { Length: > 0 } ? valid : null;
     }

@@ -14,7 +14,8 @@ public sealed record IslandContent(
     IReadOnlyList<IslandAction>? Actions = null,
     IslandTimeline? Timeline = null,
     IReadOnlyList<IslandSlider>? Sliders = null,
-    bool PanelOnly = false);
+    bool PanelOnly = false,
+    IReadOnlyList<IslandRow>? Rows = null);
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>
 /// <param name="Selected">Seçenekler arasında etkin olan; ör. geçerli EQ ayarı.</param>
@@ -33,3 +34,7 @@ public readonly record struct ContentKey(string ModuleId, string ContentId);
 
 /// <param name="ReceivedAt">Modülün yayınladığı an (<see cref="TimeProvider.GetTimestamp"/>); süre buradan ilerler.</param>
 public sealed record ContentEntry(ContentKey Key, IslandContent Content, long ReceivedAt);
+
+/// <summary>Yalnızca gösterilen satır: solda ad, sağda değer.</summary>
+/// <param name="Value">0 ile 1 arası; verilirse arada çubuk çizilir.</param>
+public sealed record IslandRow(string Id, string Label, string Text, double? Value = null);

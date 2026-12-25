@@ -9,6 +9,8 @@ using DynamicBaba.App.Platform;
 using DynamicBaba.App.Tray;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
+using DynamicBaba.Core.Power;
+using DynamicBaba.Core.Sonar;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App;
@@ -21,6 +23,9 @@ public partial class App : System.Windows.Application
     private static readonly ContentKey[] DefaultOrder =
     [
         new(SpotifyModule.ModuleId, SpotifyModule.ContentId),
+        Clock,
+        new(SonarModule.ModuleId, SonarContent.ContentId),
+        new(BatteryModule.ModuleId, BatteryContent.ContentId),
     ];
 
     private static readonly ModuleChoice[] Modules =
@@ -28,6 +33,7 @@ public partial class App : System.Windows.Application
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(SpotifyModule.ModuleId, "Spotify", () => new SpotifyModule()),
         new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
+        new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
     ];
 
     private Mutex? _singleInstance;
