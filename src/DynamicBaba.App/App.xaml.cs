@@ -61,6 +61,7 @@ public partial class App : System.Windows.Application
     private Func<SettingsWindow>? _settings;
     private SettingsWindow? _settingsWindow;
     private FullscreenWatcher? _fullscreen;
+    private WindowsFlyout? _flyout;
     private TrayIcon? _tray;
     private Action? _save;
 
@@ -84,6 +85,7 @@ public partial class App : System.Windows.Application
         AppDomain.CurrentDomain.UnhandledException += (_, a) =>
         {
             WindowsBanner.Release();
+            _flyout?.Release();
             WindowsTones.Release();
             FileLog.Write("app", "Beklenmeyen hata", a.ExceptionObject as Exception);
         };
@@ -138,6 +140,16 @@ public partial class App : System.Windows.Application
         _settings = () => new SettingsWindow(state, switches, notices, plugins) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
+        if (test is null || test.Contains("flyout"))
+        {
+            var flyout = _flyout = new WindowsFlyout();
+            // Windows'un tek penceresi hem sesi hem parlaklığı gösterir; ada ikisini de gösterebiliyorsa gizlenir.
+            void Update() => flyout.Set(state.Hidden == HideReasons.None && switches.IsOn(VolumeModule.ModuleId) && switches.IsOn(IndicatorContent.ModuleId));
+            state.Changed += _ => Update();
+            switches.Changed += Update;
+            switches.Faulted += Update;
+            Update();
+        }
         var testModule = new TestModule(test ?? []);
         _modules.Start(testModule);
         if (test is not null)
@@ -270,6 +282,7 @@ public partial class App : System.Windows.Application
         _save?.Invoke();
         _tray?.Dispose();
         _fullscreen?.Dispose();
+        _flyout?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
         _singleInstance?.Dispose();
