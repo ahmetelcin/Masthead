@@ -15,6 +15,7 @@ using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Display;
+using DynamicBaba.Core.Indicators;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
@@ -38,6 +39,7 @@ public partial class App : System.Windows.Application
         new(AppVolumeModule.ModuleId, "Uygulama sesleri", () => new AppVolumeModule()),
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
         new(PrivacyContent.ModuleId, "Mikrofon ve kamera", () => new PrivacyModule()),
+        new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
     ];
 
     /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>
