@@ -7,6 +7,8 @@ The rule: anything that needs a specific brand or app is a plugin. Anything usef
 | Plugin | What it shows |
 |---|---|
 | **G-Helper** (`ghelper`) | Power mode, temperatures, fans, next mode; mode and CPU temperature in the closed island |
+| **Steam** (`steam`) | The game being downloaded and its size. Steam often doesn't write its progress to its files, so there may be no percentage |
+| **Taskbar progress** (`taskbar`) | Apps that show a percentage on the taskbar, such as Unreal (not tested with it) |
 | **SteelSeries** (`sonar`) | Sonar channels, ChatMix, EQ, Arctis GameBuds battery; earbuds in the closed island |
 
 SteelSeries replaces the volume page only while GG is running, Sonar is in classic mode and the default output is Sonar's
@@ -14,15 +16,6 @@ device. Otherwise, or if the plugin stops or is turned off, the island goes back
 
 When GG closes and Windows' output is left on a virtual device of Sonar, or of FxSound when it isn't running, the plugin
 switches to the real device Sonar was using, or to another connected device.
-
-## Planned
-
-The current **Downloads** plugin will be split in two:
-
-| Plugin | What it shows | Status |
-|---|---|---|
-| **Steam** | The game being downloaded, with separate Download and Files bars as in Steam | Name and size work. Steam doesn't write progress to its files, so its network and disk counters still have to be measured during a real download |
-| **Taskbar progress** (name not final) | Apps that show a percentage on the taskbar, such as Unreal | Works; not tested with Unreal |
 
 ## Security
 
@@ -47,12 +40,18 @@ A plugin carries its own texts: `Languages/en.json` and one more file per langua
 name and `names` holds the others:
 
 ```json
-"name": "Downloads",
-"names": { "tr": "İndirmeler" }
+"name": "Taskbar progress",
+"names": { "tr": "Görev çubuğu ilerlemesi" }
 ```
 
 The island picks the language; a text missing in it falls back to English.
 
+## Packages
+
+`installer/plugins.ps1` builds the plugins, packs each one as a zip and writes `catalog.json`, the list of plugins with the
+SHA-256 hash of every package. The list is signed with the same key as updates. A changed plugin needs a higher `version` in
+its `plugin.json`; the script stops otherwise. The store page that uses the list isn't in the app yet.
+
 ## Ideas
 
-Not decided: a plugin store, a "download finished" notification, download speed and time left.
+Not decided: a "download finished" notification, download speed and time left.

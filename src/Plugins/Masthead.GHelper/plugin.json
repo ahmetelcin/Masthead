@@ -4,5 +4,8 @@
   "version": "1.0",
   "api": 1,
   "file": "Masthead.GHelper.dll",
+  "author": "Ahmet Elçin",
+  "description": "Power mode, temperatures and fans of ASUS laptops. Needs G-Helper.",
+  "descriptions": { "tr": "ASUS laptoplarda güç modu, sıcaklıklar ve fanlar. G-Helper gerekir." },
   "pages": [{ "id": "power", "name": "G-Helper", "glyph": "\uE945" }]
 }

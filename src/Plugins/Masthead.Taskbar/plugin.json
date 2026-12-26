@@ -1,0 +1,12 @@
+{
+  "id": "taskbar",
+  "name": "Taskbar progress",
+  "names": { "tr": "Görev çubuğu ilerlemesi" },
+  "version": "1.0",
+  "api": 1,
+  "file": "Masthead.Taskbar.dll",
+  "author": "Ahmet Elçin",
+  "description": "Shows the progress of apps that display one on the taskbar, such as downloads and exports.",
+  "descriptions": { "tr": "İlerlemesini görev çubuğunda gösteren programların yüzdesi, ör. indirme ve dışa aktarma." },
+  "pages": [{ "id": "progress", "name": "Taskbar progress", "names": { "tr": "Görev çubuğu ilerlemesi" }, "glyph": "\uE9F5" }]
+}

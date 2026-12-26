@@ -47,6 +47,29 @@ public sealed class PluginTrust
         }
     }
 
+    /// <summary>Mağazadan, imzası doğrulanarak kurulan hâl; kullanıcı kurarken onayladı.</summary>
+    public void Approve(string id, string hash)
+    {
+        lock (_gate)
+        {
+            _approved[id] = hash;
+            _next.Remove(id);
+            _changed.Remove(id);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Kaldırılan eklenti yeniden kurulursa yeniden sorulur.</summary>
+    public void Forget(string id)
+    {
+        lock (_gate)
+        {
+            if (!_approved.Remove(id))
+                return;
+        }
+        Changed?.Invoke();
+    }
+
     /// <returns>Eklenti çalışabilir.</returns>
     internal bool Check(string id, string hash)
     {

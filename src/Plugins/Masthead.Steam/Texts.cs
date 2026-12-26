@@ -1,11 +1,11 @@
 using Masthead.Core.Languages;
 
-namespace Masthead.Downloads;
+namespace Masthead.Steam;
 
 /// <summary>Eklentinin kendi metinleri; dili ada seçer.</summary>
 internal static class Texts
 {
-    private static readonly TextSet Set = new(typeof(Texts).Assembly, "Masthead.Downloads");
+    private static readonly TextSet Set = new(typeof(Texts).Assembly, "Masthead.Steam");
 
     public static string Get(string key) => Set.Get(key);
 

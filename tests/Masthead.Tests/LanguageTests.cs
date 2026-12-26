@@ -37,7 +37,7 @@ public sealed partial class LanguageTests : IDisposable
     private static string[] Names(string text) => [.. Placeholder().Matches(text).Select(m => m.Groups[1].Value).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>Adanın ve eklentilerin metinleri; her biri yalnızca kendi kodunda kullanılır.</summary>
-    public static TheoryData<string> Sets => ["texts", "Masthead.Downloads", "Masthead.GHelper", "Masthead.SteelSeries"];
+    public static TheoryData<string> Sets => ["texts", "Masthead.GHelper", "Masthead.SteelSeries", "Masthead.Steam", "Masthead.Taskbar"];
 
     private static TextSet Set(string name) => name == "texts" ? Texts.Set : new TextSet(typeof(LanguageTests).Assembly, name);
 
@@ -118,7 +118,7 @@ public sealed partial class LanguageTests : IDisposable
         Assert.Equal("L 80% · R in case", Masthead.SteelSeries.EarbudContent.Build(sonar)!.Rows![0].Note);
         Assert.Equal("Silent", Masthead.GHelper.GHelperConfig.Parse("""{"performance_mode":2}""")!.ModeName);
         Assert.Equal("fan 2400 rpm", Masthead.GHelper.AsusContent.Build(null, new(60, null, false, 2400, null), false)!.Rows![0].Note);
-        Assert.Equal("50% · Steam, 0.5 / 1.0 GB", new Masthead.Downloads.SteamManifest("Oyun", 1L << 30, 1L << 29, 0, 0).ToItem(1, default) is { } item ? Masthead.Downloads.ProgressItem.Build([item])!.Text : null);
+        Assert.Equal("50% · 0.5 / 1.0 GB", new Masthead.Steam.SteamManifest("Oyun", 1L << 30, 1L << 29, 0, 0).ToItem(1, default) is { } item ? Masthead.Progress.ProgressItem.Build([item], n => "")!.Text : null);
     }
 
     [Fact]

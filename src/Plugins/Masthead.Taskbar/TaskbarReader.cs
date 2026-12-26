@@ -2,8 +2,9 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using Masthead.Core.Content;
+using Masthead.Progress;
 
-namespace Masthead.Downloads;
+namespace Masthead.Taskbar;
 
 /// <summary>
 /// Ana görev çubuğundaki düğmelerin ilerleme çubukları. Windows bunu erişilebilirlik üzerinden verir ve

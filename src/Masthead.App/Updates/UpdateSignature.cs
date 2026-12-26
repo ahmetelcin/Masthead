@@ -15,7 +15,7 @@ internal enum UpdateCheck { Valid, WrongHash, BadSignature }
 internal static class UpdateSignature
 {
     /// <summary>Aynı anahtarla başka amaçla atılmış bir imza güncelleme yerine geçemesin.</summary>
-    private const string Domain = "masthead-update-v1\n";
+    private const string Domain = "masthead-update-v1\n", PluginDomain = "masthead-plugins-v1\n";
 
     public static string HashFile(string path)
     {
@@ -25,23 +25,32 @@ internal static class UpdateSignature
 
     public static byte[] MessageFor(string hash) => Encoding.UTF8.GetBytes(Domain + hash);
 
+    public static byte[] MessageForPlugins(byte[] catalog) => Encoding.UTF8.GetBytes(PluginDomain + Convert.ToHexStringLower(SHA256.HashData(catalog)));
+
+    /// <summary>Mağazanın eklenti listesi; paketlerin özetleri onun içindedir.</summary>
+    public static bool VerifyPlugins(byte[] catalog, string signature, string publicKey) => IsSigned(MessageForPlugins(catalog), signature, publicKey);
+
     /// <param name="hashText">Yayınlanan <c>.sha256</c> dosyası: özet ve dosyanın adı.</param>
     public static UpdateCheck Verify(string exe, string hashText, string signature, string publicKey)
     {
         string hash = HashFile(exe);
         if (!string.Equals(hash, hashText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(), StringComparison.OrdinalIgnoreCase))
             return UpdateCheck.WrongHash;
+        return IsSigned(MessageFor(hash), signature, publicKey) ? UpdateCheck.Valid : UpdateCheck.BadSignature;
+    }
+
+    private static bool IsSigned(byte[] message, string signature, string publicKey)
+    {
         try
         {
             var signer = new Ed25519Signer();
             signer.Init(false, new Ed25519PublicKeyParameters(Convert.FromBase64String(publicKey)));
-            byte[] message = MessageFor(hash);
             signer.BlockUpdate(message, 0, message.Length);
-            return signer.VerifySignature(Convert.FromBase64String(signature.Trim())) ? UpdateCheck.Valid : UpdateCheck.BadSignature;
+            return signer.VerifySignature(Convert.FromBase64String(signature.Trim()));
         }
         catch (Exception e) when (e is FormatException or ArgumentException)
         {
-            return UpdateCheck.BadSignature;
+            return false;
         }
     }
 }

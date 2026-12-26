@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using Masthead.Core.Content;
+using Masthead.Progress;
 
-namespace Masthead.Downloads;
+namespace Masthead.Taskbar;
 
 /// <summary>Programın adı ve simgesi. Okunamayan simge yerine sayfanın kendi simgesi kalır.</summary>
 internal static class AppIcons
@@ -22,36 +22,12 @@ internal static class AppIcons
             string? name = FileVersionInfo.GetVersionInfo(path).FileDescription;
             using var icon = Icon.ExtractAssociatedIcon(path);
             using var bitmap = icon?.ToBitmap();
-            return (string.IsNullOrWhiteSpace(name) ? null : name, bitmap is null ? null : Png(bitmap));
+            return (string.IsNullOrWhiteSpace(name) ? null : name, bitmap is null ? null : ProgressIcon.Of(bitmap));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
         {
             return default;
         }
-    }
-
-    /// <summary>Oyunun küçük simgesi, Steam'in önbelleğinde adı 40 haneli olan resimdir.</summary>
-    public static IslandIcon? OfSteam(string folder)
-    {
-        try
-        {
-            string? file = Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.jpg").FirstOrDefault(f => Path.GetFileName(f).Length == 44) : null;
-            if (file is null)
-                return null;
-            using var image = new Bitmap(file);
-            return Png(image);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
-        {
-            return null;
-        }
-    }
-
-    private static IslandIcon Png(Bitmap bitmap)
-    {
-        using var png = new MemoryStream();
-        bitmap.Save(png, ImageFormat.Png);
-        return new IslandIcon(Png: png.ToArray());
     }
 
     private static string KnownFolder(Guid id)

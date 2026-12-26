@@ -1,9 +1,11 @@
 using Masthead.Core.Content;
-using Masthead.Downloads;
+using Masthead.Progress;
+using Masthead.Steam;
+using Masthead.Taskbar;
 
 namespace Masthead.Tests;
 
-public class DownloadsTests
+public class ProgressTests
 {
     private const long GB = 1L << 30;
 
@@ -24,10 +26,10 @@ public class DownloadsTests
     {
         var item = SteamManifest.Parse(Manifest(4 * GB, GB))!.ToItem(740, default);
         Assert.Equal(("steam-740", "Oyun \"İki\"", 0.25), (item.Id, item.Name, item.Progress));
-        Assert.StartsWith("Steam, 1", item.Note, StringComparison.Ordinal);
+        Assert.StartsWith("1", item.Note, StringComparison.Ordinal);
         // Dosya başlangıçtan beri yenilenmediyse yüzde uydurulmaz.
         var stale = SteamManifest.Parse(Manifest(0, 0))!.ToItem(740, new(0, 159L << 20));
-        Assert.Equal((null, "Steam, 159 MB iniyor"), (stale.Progress, stale.Note));
+        Assert.Equal((null, "159 MB iniyor"), (stale.Progress, stale.Note));
         Assert.Null(SteamManifest.Parse(Manifest(4 * GB, GB))!.ToItem(740, new(GB, 4 * GB)).Progress);
         Assert.Equal(0.1, SteamManifest.Parse(Manifest(0, 0, 100, 10))!.ToItem(740, default).Progress);
         Assert.Null(SteamManifest.Parse(Manifest(0, 0))!.ToItem(740, default).Progress);
@@ -65,15 +67,17 @@ public class DownloadsTests
         Assert.Null(TaskbarText.Program(""));
     }
 
+    private static string Many(int count) => $"{count} iş";
+
     [Fact]
     public void One_job_fills_the_page_and_many_become_rows()
     {
-        Assert.Null(ProgressItem.Build([]));
-        var one = ProgressItem.Build([new("a", "Oyun", 0.427, "Steam")])!;
-        Assert.Equal(("Oyun", "%42 · Steam", 0.42), (one.Title, one.Text, one.Progress));
+        Assert.Null(ProgressItem.Build([], Many));
+        var one = ProgressItem.Build([new("a", "Oyun", 0.427, "not")], Many)!;
+        Assert.Equal(("Oyun", "%42 · not", 0.42), (one.Title, one.Text, one.Progress));
         Assert.Null(one.Rows);
-        var two = ProgressItem.Build([new("a", "Oyun", 0.5), new("b", "Unreal", null)])!;
-        Assert.Equal(("2 işlem", 0.5), (two.Title, two.Progress));
+        var two = ProgressItem.Build([new("a", "Oyun", 0.5), new("b", "Unreal", null)], Many)!;
+        Assert.Equal(("2 iş", 0.5), (two.Title, two.Progress));
         Assert.Equal(["%50", ""], two.Rows!.Select(r => r.Text));
         Assert.NotNull(ContentRules.Normalize(two));
     }

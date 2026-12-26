@@ -471,5 +471,7 @@
   "setup.done": "Ready",
   "setup.doneText": "You can change all of this later in the settings: the gear in the large menu, or the tray icon.",
   "setup.running": "Programs that are on",
-  "setup.autostartNote": "The island appears when you sign in to Windows."
+  "setup.autostartNote": "The island appears when you sign in to Windows.",
+
+  "store.badPackage": "The package didn't pass the security check, so nothing was installed."
 }

@@ -28,7 +28,8 @@
 
   <!-- Eklenti yalnızca Windows için derlenir; Windows'suz kuralları burada denenir. -->
   <ItemGroup>
-    <Compile Include="..\..\src\Plugins\Masthead.Downloads\Texts.cs;..\..\src\Plugins\Masthead.Downloads\ProgressItem.cs;..\..\src\Plugins\Masthead.Downloads\SteamFiles.cs;..\..\src\Plugins\Masthead.Downloads\TaskbarText.cs" LinkBase="Downloads" />
+    <Compile Include="..\..\src\Plugins\Shared\ProgressItem.cs;..\..\src\Plugins\Masthead.Steam\Texts.cs;..\..\src\Plugins\Masthead.Steam\SteamFiles.cs" LinkBase="Steam" />
+    <Compile Include="..\..\src\Plugins\Masthead.Taskbar\TaskbarText.cs" LinkBase="Taskbar" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +39,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\Masthead.App\Updates\UpdateSignature.cs" LinkBase="Updates" />
+    <Compile Include="..\..\tools\MastheadSign\PluginPacker.cs" LinkBase="Store" />
   </ItemGroup>
 
   <ItemGroup>
@@ -46,7 +48,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Languages\*.json" LogicalName="texts/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Downloads\Languages\*.json" LogicalName="Masthead.Downloads/%(Filename)%(Extension)" LinkBase="Downloads\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Steam\Languages\*.json" LogicalName="Masthead.Steam/%(Filename)%(Extension)" LinkBase="Steam\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Taskbar\Languages\*.json" LogicalName="Masthead.Taskbar/%(Filename)%(Extension)" LinkBase="Taskbar\Languages" />
     <EmbeddedResource Include="..\..\src\Plugins\Masthead.GHelper\Languages\*.json" LogicalName="Masthead.GHelper/%(Filename)%(Extension)" LinkBase="GHelper\Languages" />
     <EmbeddedResource Include="..\..\src\Plugins\Masthead.SteelSeries\Languages\*.json" LogicalName="Masthead.SteelSeries/%(Filename)%(Extension)" LinkBase="SteelSeries\Languages" />
   </ItemGroup>

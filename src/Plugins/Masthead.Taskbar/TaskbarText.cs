@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Masthead.Downloads;
+namespace Masthead.Taskbar;
 
 /// <summary>Görev çubuğu düğmesinin erişilebilirlik bilgisinden program.</summary>
 public static partial class TaskbarText

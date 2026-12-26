@@ -1,0 +1,11 @@
+{
+  "id": "steam",
+  "name": "Steam",
+  "version": "1.0",
+  "api": 1,
+  "file": "Masthead.Steam.dll",
+  "author": "Ahmet Elçin",
+  "description": "Shows the game Steam is downloading.",
+  "descriptions": { "tr": "Steam'de inen oyunu gösterir." },
+  "pages": [{ "id": "progress", "name": "Steam", "glyph": "\uE896" }]
+}

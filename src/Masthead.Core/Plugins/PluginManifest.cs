@@ -36,7 +36,7 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
             throw new PluginException(Texts.Get("plugin.empty"));
         if (saved.Api != CurrentApi)
             throw new PluginException(Texts.Format("plugin.api", ("api", saved.Api), ("own", CurrentApi)));
-        if (saved.Id is not { Length: > 0 and <= MaxId } id || !id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
+        if (saved.Id is not { } id || !IsId(id))
             throw new PluginException(Texts.Get("plugin.idLetters"));
         if (id != folder)
             throw new PluginException(Texts.Format("plugin.idFolder", ("id", id)));
@@ -48,6 +48,13 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
         return new PluginManifest(id, name, Text(saved.Version) ?? "?", file,
             [.. pages.Select(p => new PluginPage(new ContentKey(id, p.Id!), Named(p.Names, p.Name) ?? name, Text(p.Glyph)))]);
     }
+
+    /// <summary>Klasör ve dosya adı olarak da güvenlidir.</summary>
+    public static bool IsId(string id) => id.Length is > 0 and <= MaxId && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-') && !IsDevice(id);
+
+    /// <summary>Windows'un ayırdığı ad; dosya olarak açılamaz.</summary>
+    internal static bool IsDevice(string name) => name.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL"
+        || name.Length == 4 && char.IsAsciiDigit(name[3]) && (name.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || name.StartsWith("LPT", StringComparison.OrdinalIgnoreCase));
 
     /// <summary><c>"names": { "tr": "İndirmeler" }</c>: seçili dilde ad yoksa <c>name</c>.</summary>
     private static string? Named(Dictionary<string, string?>? names, string? name) => Text(names?.GetValueOrDefault(Language.Code)) ?? Text(name);

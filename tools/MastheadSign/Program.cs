@@ -2,6 +2,8 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
 using Masthead.App.Updates;
+using Masthead.Core.Plugins;
+using Masthead.Core.Store;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 using Org.BouncyCastle.Security;
@@ -17,10 +19,11 @@ try
     {
         "keygen" => KeyGen(Option("--key") ?? defaultKey, Option("--source")),
         "sign" when args.Length >= 2 => Sign(args[1], Option("--key") ?? defaultKey, args.Contains("--no-key-check")),
+        "plugins" when args.Length >= 3 => SignPlugins(args[1], args[2], Option("--key") ?? defaultKey, args.Contains("--no-key-check")),
         _ => Usage(),
     };
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyFileException)
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyFileException or InvalidDataException or PluginException)
 {
     Console.Error.WriteLine($"Error: {ex.Message}");
     return 1;
@@ -37,6 +40,7 @@ static int Usage()
     Console.Error.WriteLine("Usage:");
     Console.Error.WriteLine("  MastheadSign keygen [--key <path>] [--source <UpdateKey.cs>]");
     Console.Error.WriteLine("  MastheadSign sign <Masthead-Setup.exe> [--key <path>] [--no-key-check]");
+    Console.Error.WriteLine("  MastheadSign plugins <built plugins> <output folder> [--key <path>] [--no-key-check]");
     return 2;
 }
 
@@ -92,26 +96,12 @@ static int Sign(string exePath, string keyPath, bool skipKeyCheck)
         return 1;
     }
 
-    if (!File.Exists(keyPath))
-    {
-        Console.Error.WriteLine($"Error: {keyPath} doesn't exist. Run keygen first.");
+    if (LoadKey(keyPath, skipKeyCheck) is not { } privateKey)
         return 1;
-    }
-
-    var privateKey = new Ed25519PrivateKeyParameters(KeyFile.Read(keyPath, Passphrase.Ask()));
     var publicKey = Convert.ToBase64String(privateKey.GeneratePublicKey().GetEncoded());
-    if (!skipKeyCheck && publicKey != UpdateKey.PublicKey)
-    {
-        Console.Error.WriteLine("Error: this key doesn't match the public key built into Masthead. Installed copies would reject the update.");
-        return 1;
-    }
 
     var hash = UpdateSignature.HashFile(exePath);
-    var signer = new Ed25519Signer();
-    signer.Init(true, privateKey);
-    var message = UpdateSignature.MessageFor(hash);
-    signer.BlockUpdate(message, 0, message.Length);
-    var signature = Convert.ToBase64String(signer.GenerateSignature());
+    var signature = SignMessage(privateKey, UpdateSignature.MessageFor(hash));
 
     var hashText = $"{hash}  {Path.GetFileName(exePath)}";
     if (UpdateSignature.Verify(exePath, hashText, signature, publicKey) != UpdateCheck.Valid)
@@ -125,6 +115,60 @@ static int Sign(string exePath, string keyPath, bool skipKeyCheck)
     Console.WriteLine($"Signed: {exePath}");
     Console.WriteLine($"SHA-256: {hash}");
     return 0;
+}
+
+static int SignPlugins(string plugins, string output, string keyPath, bool skipKeyCheck)
+{
+    // Asked first, so that nothing is written when the passphrase is wrong.
+    if (LoadKey(keyPath, skipKeyCheck) is not { } privateKey)
+        return 1;
+    if (PluginPacker.Pack(plugins, output) is not { } catalog)
+    {
+        Console.WriteLine("Nothing changed since the last catalog.");
+        return 0;
+    }
+
+    var signature = SignMessage(privateKey, UpdateSignature.MessageForPlugins(catalog));
+    if (!UpdateSignature.VerifyPlugins(catalog, signature, Convert.ToBase64String(privateKey.GeneratePublicKey().GetEncoded())))
+    {
+        Console.Error.WriteLine("Error: the new signature didn't verify. The catalog wasn't written.");
+        return 1;
+    }
+
+    var path = Path.Combine(output, StoreCatalog.FileName);
+    File.WriteAllBytes(path, catalog);
+    File.WriteAllText(path + ".sig", signature + "\n");
+    var read = StoreCatalog.Parse(System.Text.Encoding.UTF8.GetString(catalog))!;
+    Console.WriteLine($"Signed: {path}, catalog {read.Serial}");
+    foreach (var plugin in read.Plugins)
+        Console.WriteLine($"  {plugin.Id} {plugin.Version}, {plugin.Size / 1024} KB");
+    return 0;
+}
+
+static Ed25519PrivateKeyParameters? LoadKey(string keyPath, bool skipKeyCheck)
+{
+    if (!File.Exists(keyPath))
+    {
+        Console.Error.WriteLine($"Error: {keyPath} doesn't exist. Run keygen first.");
+        return null;
+    }
+
+    var privateKey = new Ed25519PrivateKeyParameters(KeyFile.Read(keyPath, Passphrase.Ask()));
+    if (!skipKeyCheck && Convert.ToBase64String(privateKey.GeneratePublicKey().GetEncoded()) != UpdateKey.PublicKey)
+    {
+        Console.Error.WriteLine("Error: this key doesn't match the public key built into Masthead. Installed copies would reject what it signs.");
+        return null;
+    }
+
+    return privateKey;
+}
+
+static string SignMessage(Ed25519PrivateKeyParameters privateKey, byte[] message)
+{
+    var signer = new Ed25519Signer();
+    signer.Init(true, privateKey);
+    signer.BlockUpdate(message, 0, message.Length);
+    return Convert.ToBase64String(signer.GenerateSignature());
 }
 
 static bool IsInsideGitRepository(string path)

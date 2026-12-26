@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Masthead.Core.Languages;
+using Masthead.Progress;
 
-namespace Masthead.Downloads;
+namespace Masthead.Steam;
 
 /// <summary>Steam'in <c>appmanifest_*.acf</c> dosyasından gerekenler.</summary>
 public sealed record SteamManifest(string Name, long ToDownload, long Downloaded, long ToStage, long Staged)
@@ -32,7 +33,7 @@ public sealed record SteamManifest(string Name, long ToDownload, long Downloaded
         if (total > 0)
         {
             return Downloaded > start.Done
-                ? new(id, Name, Math.Clamp((double)Downloaded / total, 0, 1), $"Steam, {Size(Downloaded, total)}")
+                ? new(id, Name, Math.Clamp((double)Downloaded / total, 0, 1), Size(Downloaded, total))
                 : new(id, Name, null, Texts.Format("steam.downloading", ("size", Size(total))));
         }
         // İndirilecek bir şey yoksa yalnızca dosyalar yerleştiriliyordur.

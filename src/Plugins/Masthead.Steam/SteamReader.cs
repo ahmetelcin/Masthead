@@ -3,9 +3,10 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Masthead.Core.Content;
+using Masthead.Progress;
 using Microsoft.Win32;
 
-namespace Masthead.Downloads;
+namespace Masthead.Steam;
 
 /// <summary>Steam'in kendi dosyalarını okur; Steam'e hiçbir şey göndermez.</summary>
 /// <param name="root">Steam klasörü; verilmezse kayıt defterinden bulunur.</param>
@@ -40,7 +41,7 @@ internal sealed class SteamReader(string? root = null)
             if (ReadText(Path.Combine(library, file)) is not { } text || SteamManifest.Parse(text) is not { } manifest)
                 continue;
             if (!_icons.TryGetValue(app, out var icon))
-                _icons[app] = icon = AppIcons.OfSteam(Path.Combine(folder, "appcache", "librarycache", app.ToString(CultureInfo.InvariantCulture)));
+                _icons[app] = icon = GameIcon.Read(Path.Combine(folder, "appcache", "librarycache", app.ToString(CultureInfo.InvariantCulture)));
             return manifest.ToItem(app, start) with { Icon = icon };
         }
         return null;

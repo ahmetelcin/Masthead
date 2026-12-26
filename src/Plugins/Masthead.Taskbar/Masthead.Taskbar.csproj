@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- UI Automation ve simge çizimi için; ikisi de adada zaten yüklü. -->
+    <!-- Simge çizimi ve UI Automation için; adada zaten yüklü. -->
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Progress*.cs" LinkBase="Shared" />
+  </ItemGroup>
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

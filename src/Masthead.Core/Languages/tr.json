@@ -464,5 +464,7 @@
   "setup.done": "Hazır",
   "setup.doneText": "Hepsini sonra ayarlardan değiştirebilirsin: büyük menüdeki çark ya da tray simgesi.",
   "setup.running": "Açık programlar",
-  "setup.autostartNote": "Windows'a giriş yapınca ada kendiliğinden açılır."
+  "setup.autostartNote": "Windows'a giriş yapınca ada kendiliğinden açılır.",
+
+  "store.badPackage": "Paket güvenlik kontrolünden geçmedi, hiçbir şey kurulmadı."
 }

@@ -1,0 +1,2 @@
+# Plugin packages must come out the same on every checkout.
+src/Plugins/** text eol=lf
