@@ -72,6 +72,15 @@ internal static class SettingsParts
     }
 
     /// <summary>Önizlemenin durduğu koyu zemin.</summary>
+    public static Border Box(UIElement child) => new()
+    {
+        Child = child,
+        CornerRadius = new CornerRadius(14),
+        Background = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)),
+        Padding = new Thickness(12, 10, 12, 8),
+        Margin = new Thickness(4, 4, 4, 4),
+    };
+
     public static Border Stage(UIElement child, double height) => new()
     {
         Child = child,

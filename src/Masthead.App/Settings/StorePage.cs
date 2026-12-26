@@ -220,15 +220,6 @@ internal sealed class StorePage : StackPanel
         return box;
     }
 
-    private static Border Box(UIElement child) => new()
-    {
-        Child = child,
-        CornerRadius = new CornerRadius(14),
-        Background = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)),
-        Padding = new Thickness(12, 10, 12, 8),
-        Margin = new Thickness(4, 4, 4, 4),
-    };
-
     private static TextBlock Small(string text) => new() { Text = text, FontSize = 11.5, Opacity = 0.65, TextWrapping = TextWrapping.Wrap };
 
     private WrapPanel Buttons(string id, StoreEntry? entry)

@@ -1,4 +1,5 @@
 using Masthead.Core.Content;
+using Masthead.Core.Updates;
 
 namespace Masthead.Core.State;
 
@@ -90,6 +91,7 @@ public sealed class IslandStateMachine(
     private ContentKey? _dropTo;
     private readonly HeldValues _held = new(time ?? TimeProvider.System);
     private DragSession? _drag;
+    private UpdateOffer? _offer;
 
     /// <param name="Content">Sürükleme başladığındaki içerik.</param>
     private sealed record DragSession(ControlRef Control, IslandContent Content, double? LastSent = null);
@@ -120,6 +122,15 @@ public sealed class IslandStateMachine(
     }
 
     public ContentKey? LastPage => _page;
+
+    /// <summary>Büyük menüde duyurulan yeni sürüm; <c>null</c> ise yok.</summary>
+    public void SetUpdate(UpdateOffer? offer)
+    {
+        if (offer == _offer)
+            return;
+        _offer = offer;
+        Update();
+    }
 
     /// <summary>Kapalı adanın bölümleri.</summary>
     public ClosedLayouts Layouts { get; private set; } = layouts ?? ClosedLayouts.Default;
@@ -540,7 +551,7 @@ public sealed class IslandStateMachine(
         bool showsNotification = _notification is not null && !_notificationSkipped && _dropTo is null;
         if (mode != IslandMode.Expanded)
             (_menuOpen, _menuPage) = (false, null);
-        var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage) : null;
+        var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage) with { Update = _offer } : null;
         // Büyük menünün ana sayfasında sözler ve sesler zaten kartlardadır.
         var shown = mode != IslandMode.Expanded ? null
             : menu is not null ? menu.Page

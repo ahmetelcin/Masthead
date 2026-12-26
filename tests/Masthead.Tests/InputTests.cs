@@ -47,6 +47,21 @@ public class InputTests
         Assert.Equal(Shortcut.Default, IslandSettings.Parse("""{"shortcut":"bozuk"}""")!.Shortcut);
     }
 
+    [Theory]
+    [InlineData(PassKey.Ctrl, true, false, false, true)]
+    [InlineData(PassKey.Ctrl, true, true, false, false)] // AltGr
+    [InlineData(PassKey.Alt, false, true, false, true)]
+    [InlineData(PassKey.Alt, true, true, false, false)]
+    [InlineData(PassKey.Shift, false, false, true, true)]
+    [InlineData(PassKey.Shift, true, false, false, false)]
+    [InlineData(PassKey.Off, true, true, true, false)]
+    public void Click_through_key_can_be_changed(PassKey key, bool ctrl, bool alt, bool shift, bool pressed)
+    {
+        Assert.Equal(pressed, key.IsPressed(ctrl, alt, shift));
+        Assert.Equal(key, IslandSettings.Parse((IslandSettings.Empty with { PassKey = key }).Serialize())!.PassKey);
+        Assert.Equal(PassKey.Ctrl, IslandSettings.Parse("{}")!.PassKey);
+    }
+
     private static IslandStateMachine Island() => new(new ContentOrder([]), idle: new ContentKey("clock", "time"));
 
     [Fact]

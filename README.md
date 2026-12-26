@@ -56,6 +56,7 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 - Settings let you choose the screen: the main one, the one with the mouse, a specific one or all of them. If a full-screen program hides the island, it can move to another screen.
 - Ctrl+Alt+J hides the island and brings it back, from any program. You can change or turn off the shortcut under **General**.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks and dragged files through until you move away.
+  You can choose Alt or Shift instead, or turn it off, under **General**.
 - Animations follow Windows; under **General** you can also set them to full or reduced.
 - To open the settings, use the gear in the large menu or the tray icon.
 - The first time Masthead runs, a short setup covers the look, programs, notifications, connections and privacy. You can skip it, and reopen it under **General** in the settings. Notifications stay off until you turn them on.
@@ -109,13 +110,16 @@ that Masthead muted go back to how they were. You're asked whether to delete you
 
 ## Updates
 
-Once a day Masthead asks GitHub for the newest version. Under **General** in the settings, choose whether it asks you first,
+Every 15 minutes Masthead asks GitHub for the newest version. When there is one, you get a notification and an **Update**
+button at the bottom of the big menu; **Later** hides both for 24 hours, and you can turn them off in the settings. Under **General** in the settings, choose whether it asks you first,
 installs on its own while you're away from the PC, or never checks. An update is installed only if its Ed25519 signature matches
 the key built into your copy, and it's newer than your version. Otherwise the file is deleted. Builds you make yourself don't
 update themselves.
 
 If Masthead crashes, it asks the next time it starts whether you want to report it. You see the whole text first, and it's sent
 only if you submit the form on GitHub yourself.
+
+To report a problem or send an idea, use **General › Report a problem** in the settings. It goes to the developer and needs no account.
 
 ## Build from source
 

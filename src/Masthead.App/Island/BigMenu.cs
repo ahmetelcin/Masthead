@@ -26,6 +26,7 @@ public sealed class BigMenu
     private IslandMenu? _menu;
     private readonly HomePage _home;
     private WidePage? _page;
+    private readonly UpdateBar _update;
 
     public BigMenu(ContentView view, IslandInput input)
     {
@@ -33,13 +34,14 @@ public sealed class BigMenu
         double width = theme.MenuWidth - 2 * theme.MenuPadding;
         _input = input;
         _home = new HomePage(view, input, width);
+        _update = new UpdateBar(view, input);
         _view = view.Resized(theme with { Wide = true, PageWidth = width - 8, PageHeight = double.NaN, MaxTextWidth = 380 });
         _bar = new Tabs(_view, input, named: false);
         _hidden = new Tabs(_view, input, named: true) { Margin = new Thickness(0, 6, 0, -5) };
         _arrow = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
         {
             _hiddenOpen = !_hiddenOpen;
-            UpdateBar(_menu!);
+            ShowTabs(_menu!);
             input.OpenMenu(_menu!.Page?.Key); // Menünün boyu yeniden ölçülsün.
         }, 11);
         var gear = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ => input.OpenSettings(), 15);
@@ -47,7 +49,7 @@ public sealed class BigMenu
         DockPanel.SetDock(gear, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Left);
         var top = new DockPanel { Height = 30, LastChildFill = false, Children = { gear, _bar, _arrow } };
-        Root = ContentView.Root(new StackPanel { Children = { top, _hidden, _body } }, new Thickness(theme.MenuPadding));
+        Root = ContentView.Root(new StackPanel { Children = { top, _hidden, _body, _update.Root } }, new Thickness(theme.MenuPadding));
         Root.Width = theme.MenuWidth;
         Root.Background = Brushes.Transparent;
     }
@@ -62,12 +64,14 @@ public sealed class BigMenu
         if (snapshot.Typing)
             return;
         var menu = _menu = snapshot.Menu!;
-        UpdateBar(menu);
+        ShowTabs(menu);
+        _update.Set(menu.Page is null ? menu.Update : null);
         if (menu.Page is not { } page)
         {
             LeavePage();
             _home.Update(menu.Cards);
             Show(_home.Root);
+            Root.UpdateLayout();
             return;
         }
         _home.Stop();
@@ -104,7 +108,7 @@ public sealed class BigMenu
         _body.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Fade));
     }
 
-    private void UpdateBar(IslandMenu menu)
+    private void ShowTabs(IslandMenu menu)
     {
         _bar.Set([null, .. menu.Pages], menu.Page?.Key);
         _hidden.Set(menu.Hidden, menu.Page?.Key);

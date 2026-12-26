@@ -22,7 +22,7 @@ public sealed record AppRelease(string Tag, Version Version);
 /// <summary>Güncellemenin ağsız ve dosyasız kuralları.</summary>
 public static partial class UpdateRules
 {
-    public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(24), AskEvery = TimeSpan.FromHours(24);
+    public static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(15), RetryEvery = TimeSpan.FromHours(24), AskEvery = TimeSpan.FromHours(24);
 
     // Etiket adrese yazılır; sürümden başka bir şey olamaz.
     [GeneratedRegex(@"^v?([0-9]{1,5}(?:\.[0-9]{1,5}){1,2})\z", RegexOptions.CultureInvariant)]
@@ -63,6 +63,18 @@ public static partial class UpdateRules
 /// <param name="Tag">Bulunan yeni sürüm; ada yeniden açılınca da bilinsin.</param>
 public sealed record UpdateState(DateTimeOffset Checked = default, string? Tag = null, string? AskedTag = null, DateTimeOffset Asked = default)
 {
+    /// <summary>Kullanıcının "Sonra" dediği an; o günden sonra yeniden gösterilir.</summary>
+    public DateTimeOffset Postponed { get; init; }
+
+    /// <summary>Kendiliğinden kurulması denenen sürüm: kurulum yarıda kalırsa aynı gün yeniden denenmez.</summary>
+    public string? TriedTag { get; init; }
+
+    public DateTimeOffset Tried { get; init; }
+
+    public bool IsPostponed(DateTimeOffset now) => !UpdateRules.IsDue(Postponed, UpdateRules.AskEvery, now);
+
+    public bool MayInstall(DateTimeOffset now) => Tag is not null && (Tag != TriedTag || UpdateRules.IsDue(Tried, UpdateRules.RetryEvery, now));
+
     public string Serialize() => JsonSerializer.Serialize(this, JsonSerializerOptions.Web);
 
     public static UpdateState Parse(string? json)
@@ -77,13 +89,18 @@ public sealed record UpdateState(DateTimeOffset Checked = default, string? Tag =
         }
     }
 
-    public bool ShouldAsk(DateTimeOffset now) => Tag is not null && (Tag != AskedTag || UpdateRules.IsDue(Asked, UpdateRules.AskEvery, now));
+    public bool ShouldAsk(DateTimeOffset now) => Tag is not null && !IsPostponed(now) && (Tag != AskedTag || UpdateRules.IsDue(Asked, UpdateRules.AskEvery, now));
 }
+
+/// <summary>Büyük menünün altındaki "yeni sürüm var" satırı.</summary>
+/// <param name="Text">Açıklama, indirmenin durumu veya neden kurulamadığı.</param>
+/// <param name="Busy">İniyor; düğmeler görünmez.</param>
+public sealed record UpdateOffer(Version Version, string Text, bool Busy);
 
 /// <summary>"Yeni sürüm var" hapı.</summary>
 public static class UpdateNotice
 {
-    public const string ModuleId = "updates", InstallAction = "install", LaterAction = "later";
+    public const string ModuleId = "updates", MenuId = "menu", InstallAction = "install", LaterAction = "later";
 
     public static NotificationEntry Build(Version version) => new(new(ModuleId, "new"),
         new IslandContent("new", Texts.Format("update.title", ("version", version)), Texts.Get("update.text"), new("\uE896"),

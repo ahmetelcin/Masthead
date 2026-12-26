@@ -4,7 +4,7 @@ namespace Masthead.App.Island;
 public sealed record IslandTheme
 {
     public double WindowWidth { get; init; } = 860;
-    public double WindowHeight { get; init; } = 400;
+    public double WindowHeight { get; init; } = 460;
     public double TopMargin { get; init; } = 8;
     public double PillGap { get; init; } = 10;
     public double ClosedHeight { get; init; } = 32;

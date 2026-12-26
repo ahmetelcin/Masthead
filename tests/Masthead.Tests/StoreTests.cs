@@ -247,6 +247,16 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Problem_reports_are_cleaned()
+    {
+        string id = Guid.NewGuid().ToString();
+        var report = Assert.Single(Feedback.Read($$"""[{"id":"{{id}}","body":"a\u202e\n{{new string('z', 3000)}}","contact":" ","version":"1.0.2","windows":"10\n0","at":"2026-12-27T10:00:00+00:00"},{"id":"x"},null]"""));
+        Assert.Equal((null, "1.0.2", "10 0", Feedback.MaxText), (report.Contact, report.Version, report.Windows, report.Text.Length));
+        Assert.StartsWith("a\nz", report.Text, StringComparison.Ordinal);
+        Assert.Throws<System.Text.Json.JsonException>(() => Feedback.Read("null"));
+    }
+
+    [Fact]
     public async Task Installed_plugin_joins_the_running_island_and_leaves_it()
     {
         await using var host = new Masthead.Core.Modules.ModuleHost(new Masthead.Core.State.IslandStateMachine(new([])), a => a(), (_, _, _) => { });

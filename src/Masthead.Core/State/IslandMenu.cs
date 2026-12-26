@@ -1,6 +1,7 @@
 using Masthead.Core.Audio;
 using Masthead.Core.Content;
 using Masthead.Core.Power;
+using Masthead.Core.Updates;
 
 namespace Masthead.Core.State;
 
@@ -16,6 +17,9 @@ public sealed record HomeCard(ContentEntry Entry, bool Lyrics = false, bool Wide
 /// <param name="Extra">Sayfaya eşlik eden içerik: sözler, uygulama sesleri veya bildirimin metni. Aynı sayfada durur.</param>
 public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Cards, IReadOnlyList<ContentEntry> Pages, IReadOnlyList<ContentEntry> Hidden, ContentEntry? Extra = null)
 {
+    /// <summary>Ana sayfanın altında duyurulan yeni sürüm.</summary>
+    public UpdateOffer? Update { get; init; }
+
     /// <param name="all">Sayfası olan bütün içerikler, sıralı.</param>
     public static IslandMenu Create(IReadOnlyList<ContentEntry> all, PageChoices choices, ContentKey? page = null)
     {

@@ -26,6 +26,8 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     private enum Dirty { None = 0, Sessions = 1, Track = 2, State = 4, Playback = 8 }
 
     private static readonly TimeSpan HideAfterPause = TimeSpan.FromMinutes(1);
+    /// <summary>Tarayıcı şarkı geçerken adı boşaltır veya oturumu kapatıp yeniden açar; sayfa bu kadar yerinde bekler.</summary>
+    private static readonly TimeSpan KeepWhenLost = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5), NotReadyDelay = TimeSpan.FromSeconds(0.5);
     /// <summary>ERROR_NOT_READY: şarkı değişirken olağandır.</summary>
     private const int NotReady = unchecked((int)0x80070015);
@@ -58,6 +60,8 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     private int _coverChecks;
     private DateTimeOffset? _hideAt;
     private bool _shown;
+    /// <summary>Adada duran şarkının bilgisi bu andan beri yok.</summary>
+    private DateTimeOffset? _lostAt;
 
     public string Id => ModuleId;
 
@@ -100,6 +104,15 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             Watch([.. _manager.GetSessions().DistinctBy(s => s.SourceAppUserModelId)]);
             dirty |= Dirty.Playback | Dirty.Track;
         }
+        if (_shown && _picked is null && _sources.Current is { } current && _sessions.All(s => s.SourceAppUserModelId != current)
+            // Bu arada başlatılan başka oynatıcıya hemen geçilir; zaten çalan beklemeye engel değildir.
+            && !_sessions.Any(s => IsPlaying(s) && !_sources.All.Any(o => o.Playing && o.Id == s.SourceAppUserModelId)))
+        {
+            Lose(context);
+            if (_shown)
+                return;
+            dirty |= Dirty.Sessions | Dirty.Playback;
+        }
         if (dirty.HasFlag(Dirty.Playback))
         {
             _sources.Update([.. _sessions.Select(s => new MediaSource(s.SourceAppUserModelId, IsPlaying(s)))]);
@@ -126,7 +139,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             await ReadTrackAsync(context, session);
         if (_track is null)
         {
-            Hide(context);
+            Lose(context);
             return;
         }
 
@@ -136,6 +149,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             _notReady = true;
             return;
         }
+        _lostAt = null;
         now = DateTimeOffset.UtcNow;
         bool playing = IsPlaying(session);
         var media = new MediaSnapshot(_track,
@@ -269,6 +283,11 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
 
     private TimeSpan NextCheck()
     {
+        if (_lostAt is { } lost)
+        {
+            var left = lost + KeepWhenLost - DateTimeOffset.UtcNow;
+            return left > TimeSpan.Zero ? left + TimeSpan.FromMilliseconds(20) : TimeSpan.Zero;
+        }
         if (_session is not null && _notReady)
             return NotReadyDelay;
         if (_session is null || _track is null)
@@ -285,12 +304,20 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         return wait > TimeSpan.Zero ? wait + TimeSpan.FromMilliseconds(20) : TimeSpan.Zero;
     }
 
+    /// <summary>Şarkı bir an görünmüyor; geri gelmezse kaldırılır.</summary>
+    private void Lose(IIslandContext context)
+    {
+        _lostAt ??= DateTimeOffset.UtcNow;
+        if (!_shown || DateTimeOffset.UtcNow - _lostAt >= KeepWhenLost)
+            Hide(context);
+    }
+
     private void Hide(IIslandContext context)
     {
         if (_shown)
             context.Remove(ContentId);
         _shown = false;
-        _hideAt = null;
+        _hideAt = _lostAt = null;
         _content.Forget();
     }
 

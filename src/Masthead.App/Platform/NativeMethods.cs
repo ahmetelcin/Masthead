@@ -60,8 +60,7 @@ internal static partial class NativeMethods
 
     public static (int X, int Y) CursorPosition() => GetCursorPos(out var at) ? at : default;
 
-    /// <summary>Ctrl tek başına basılı; AltGr, Ctrl ve Alt birlikte sayılır.</summary>
-    public static bool IsCtrlDown() => GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) >= 0;
+    public static bool IsKeyDown(int key) => GetAsyncKeyState(key) < 0;
 
     /// <summary>Sol veya sağ düğme; düğmeler yer değiştirmiş olabilir.</summary>
     public static bool IsMouseDown() => GetAsyncKeyState(0x01) < 0 || GetAsyncKeyState(0x02) < 0;

@@ -12,7 +12,7 @@ namespace Masthead.App.Updates;
 internal sealed class UpdateException(string message) : Exception(message);
 
 /// <summary>
-/// Günde bir kez GitHub'daki son sürüme bakar. İndirilen kurulum programının özeti, imzası ve içindeki sürüm tutmazsa dosya
+/// Çeyrek saatte bir GitHub'daki son sürüme bakar. İndirilen kurulum programının özeti, imzası ve içindeki sürüm tutmazsa dosya
 /// silinir, kurulmaz. Uygulama kapanırken sessizce çalıştırılır. Yalnızca arayüz thread'inden kullanılır.
 /// </summary>
 internal sealed class Updater
@@ -30,14 +30,17 @@ internal sealed class Updater
     private UpdateState _state;
     private DateTimeOffset _retryAt;
     private (string Hash, string Signature)? _checked;
-    private bool _ready, _restart;
+    private bool _ready, _restart, _downloading;
+    /// <summary>İndirmenin durumu; denetlemeninki menüde görünmez.</summary>
+    private string _installStatus = "";
+    private UpdateOffer? _offered;
 
     /// <param name="file">Son bakılan zamanın yazıldığı dosya; <c>null</c> ise saklanmaz.</param>
     /// <param name="testHost">Yalnızca Debug derlemesinde: GitHub yerine kullanılan adres.</param>
     /// <param name="testKey">Yalnızca Debug derlemesinde: açık anahtar.</param>
-    public Updater(string? file, UpdateMode mode, string? testHost = null, string? testKey = null)
+    public Updater(string? file, UpdateMode mode, bool alerts, string? testHost = null, string? testKey = null)
     {
-        (_file, Mode) = (file, mode);
+        (_file, Mode, Alerts) = (file, mode, alerts);
         _setup = Path.Combine(Path.GetDirectoryName(file) ?? Path.GetTempPath(), "update", SetupName);
         bool testing = false;
 #if DEBUG
@@ -68,6 +71,13 @@ internal sealed class Updater
 
     public bool Busy { get; private set; }
 
+    /// <summary>Yeni sürüm haber verilir ve büyük menüde görünür; kapalıysa yalnızca ayarlardadır.</summary>
+    public bool Alerts { get; private set; } = true;
+
+    /// <summary>Büyük menüde gösterilecek; yoksa, ertelendiyse veya istenmiyorsa <c>null</c>.</summary>
+    public UpdateOffer? Offer => Found is not { } found || !_downloading && (!Alerts || Mode == UpdateMode.Off || _state.IsPostponed(DateTimeOffset.Now)) ? null
+        : new(found.Version, _installStatus.Length > 0 ? _installStatus : Texts.Get("update.text"), _downloading);
+
     /// <summary>Ayarlarda görünen durum; söylenecek bir şey yoksa boş.</summary>
     public string Status { get; private set; } = "";
 
@@ -93,6 +103,28 @@ internal sealed class Updater
             return;
         Mode = mode;
         ModeChanged?.Invoke();
+        ShowOffer();
+    }
+
+    public void SetAlerts(bool on)
+    {
+        if (on == Alerts)
+            return;
+        Alerts = on;
+        ModeChanged?.Invoke();
+        ShowOffer();
+    }
+
+    /// <summary><see cref="Offer"/> değişti.</summary>
+    public event Action? OfferChanged;
+
+    private void ShowOffer()
+    {
+        var offer = Offer;
+        if (offer == _offered)
+            return;
+        _offered = offer;
+        OfferChanged?.Invoke();
     }
 
     public async Task RunAsync()
@@ -106,6 +138,7 @@ internal sealed class Updater
         do
         {
             await TickAsync();
+            ShowOffer(); // Erteleme süresi dolmuş olabilir.
         }
         while (await timer.WaitForNextTickAsync());
     }
@@ -128,9 +161,12 @@ internal sealed class Updater
         if (Found is not { } found)
             return;
         if (Mode == UpdateMode.Automatic)
-            await DownloadAsync(found);
-        else if (_state.ShouldAsk(now) && Ask(found.Version))
-            Later();
+        {
+            if (_state.MayInstall(now))
+                await DownloadAsync(found);
+        }
+        else if (Alerts && _state.ShouldAsk(now) && Ask(found.Version))
+            Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
     }
 
     /// <summary>Kullanıcı şimdi bakılmasını istedi.</summary>
@@ -151,8 +187,12 @@ internal sealed class Updater
             Apply();
     }
 
-    /// <summary>Bir gün sonra yeniden sorulur.</summary>
-    public void Later() => Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
+    /// <summary>Kullanıcı erteledi: bir gün boyunca ne haber verilir ne menüde görünür.</summary>
+    public void Later()
+    {
+        Save(_state with { Postponed = DateTimeOffset.Now });
+        ShowOffer();
+    }
 
     private async Task<bool> CheckAsync()
     {
@@ -165,6 +205,8 @@ internal sealed class Updater
             // Hiç sürüm yayınlanmamışsa 404 döner.
             var latest = response.IsSuccessStatusCode ? UpdateRules.ParseLatest(await response.Content.ReadAsStringAsync(stop.Token)) : null;
             Save(_state with { Checked = DateTimeOffset.Now, Tag = latest?.Version > Current ? latest!.Tag : null });
+            if (!_ready)
+                _installStatus = "";
             Report("");
             return true;
         }
@@ -182,8 +224,8 @@ internal sealed class Updater
 
     private async Task<bool> DownloadAsync(AppRelease release)
     {
-        Busy = true;
-        Report(Texts.Format("update.downloading", ("version", release.Version)));
+        Busy = _downloading = true;
+        ReportInstall(Texts.Format("update.downloading", ("version", release.Version)));
         string problem;
         try
         {
@@ -195,13 +237,14 @@ internal sealed class Updater
             await Task.Run(() => Verify(hash, signature, release.Version), stop.Token);
             _checked = (hash, signature);
             _ready = true;
-            Report(Texts.Format("update.ready", ("version", release.Version)));
+            _downloading = false;
+            ReportInstall(Texts.Format("update.ready", ("version", release.Version)));
             return true;
         }
         catch (UpdateException e)
         {
             problem = e.Message;
-            _retryAt = DateTimeOffset.Now + UpdateRules.CheckEvery;
+            _retryAt = DateTimeOffset.Now + UpdateRules.RetryEvery;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
         {
@@ -211,10 +254,10 @@ internal sealed class Updater
         }
         finally
         {
-            Busy = false;
+            Busy = _downloading = false;
         }
         Delete(_setup);
-        Report(problem);
+        ReportInstall(problem);
         return false;
     }
 
@@ -243,8 +286,8 @@ internal sealed class Updater
     {
         if (!_ready || _checked is not { } known)
             return;
-        // Kurulum yarıda kalırsa her açılışta yeniden denenmesin; yarın yine bakılır.
-        Save(_state with { Checked = DateTimeOffset.Now, Tag = null });
+        // Kurulum yarıda kalırsa her açılışta yeniden denenmesin; yarın yine denenir.
+        Save(_state with { Checked = DateTimeOffset.Now, Tag = null, TriedTag = _state.Tag, Tried = DateTimeOffset.Now });
         try
         {
             // İndikten sonra değiştirilmiş olabilir: kilitlenir, yeniden denetlenir ve kilitliyken başlatılır.
@@ -287,10 +330,17 @@ internal sealed class Updater
         }
     }
 
+    private void ReportInstall(string status)
+    {
+        _installStatus = status;
+        Report(status);
+    }
+
     private void Report(string status)
     {
         Status = status;
         Changed?.Invoke();
+        ShowOffer();
     }
 
     private void Save(UpdateState state)

@@ -91,7 +91,7 @@ internal sealed partial class SettingsWindow : Window
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Masthead;component/Settings/SettingsStyles.xaml", UriKind.Relative) });
 
         Section general = new(Texts.Get("settings.general"), "\uE713", (Texts.Get("settings.general"), General), (Texts.Get("general.look"), Look),
-            (Texts.Get("general.links"), Links), (Texts.Get("general.updates"), Updates));
+            (Texts.Get("general.links"), Links), (Texts.Get("feedback.title"), () => new FeedbackPage(store.Account)), (Texts.Get("general.updates"), Updates));
         Section[] sections =
         [
             new(Texts.Get("settings.menus"), "\uE80A", ("", () => new MenusPage(state, switches, _view, _tint.Brush))),
@@ -157,7 +157,7 @@ internal sealed partial class SettingsWindow : Window
         // Açıkken başka yerden değişmiş olabilir: ör. yeni uygulama bildirim gönderdi.
         Activated += (_, _) =>
         {
-            if (_page.Content is not (MenusPage or ClosedPage or StorePage))
+            if (_page.Content is not (MenusPage or ClosedPage or StorePage or FeedbackPage))
                 Rebuild();
         };
         state.Changed += SetColor;
@@ -375,6 +375,9 @@ internal sealed partial class SettingsWindow : Window
         LanguageSection(),
         Heading(Texts.Get("general.shortcut")),
         new ShortcutField(_hotKey),
+        Heading(Texts.Get("general.passKey")),
+        Chips(Texts.Get("general.passKey"), [(PassKey.Ctrl, "Ctrl"), (PassKey.Alt, "Alt"), (PassKey.Shift, "Shift"), (PassKey.Off, Texts.Get("general.passKeyOff"))], Passing.Key, Passing.Set),
+        Note(Texts.Get("general.passKeyNote")),
         Heading(Texts.Get("setup.title")),
         TextButton(Texts.Get("setup.again"), () =>
         {
@@ -428,6 +431,8 @@ internal sealed partial class SettingsWindow : Window
             return section;
         }
         section.Children.Add(UpdateChips());
+        section.Children.Add(Tiles(1, [new SettingsTile(Texts.Get("update.alerts"), "\uEA8F", _updater.Alerts, _updater.SetAlerts)]));
+        section.Children.Add(Note(Texts.Get("update.alertsNote")));
         section.Children.Add(Note(Texts.Get("update.note")));
         if (_updater.Status.Length > 0)
             section.Children.Add(Note(_updater.Status));

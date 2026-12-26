@@ -52,6 +52,18 @@ public class PageTests
     }
 
     [Fact]
+    public void Big_menu_announces_the_update()
+    {
+        var offer = new Masthead.Core.Updates.UpdateOffer(new(1, 1, 0), "", false);
+        _m.SetUpdate(offer);
+        _m.SetHovered(true);
+        _m.OpenMenu();
+        Assert.Equal(offer, _m.Current.Menu!.Update);
+        _m.SetUpdate(null);
+        Assert.Null(_m.Current.Menu!.Update);
+    }
+
+    [Fact]
     public void Each_menu_shows_only_its_ticked_pages()
     {
         int changes = 0;

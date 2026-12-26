@@ -1,4 +1,4 @@
--- Masthead plugin store: ratings, comments, reports and download counts.
+-- Masthead plugin store: ratings, comments, reports and download counts. Also the problem reports sent from the app.
 -- Run the whole file in Supabase > SQL Editor. It can be run again; existing data is kept.
 --
 -- The tables are in their own schema, which the Data API doesn't expose. The app can only call the functions below.
@@ -63,6 +63,18 @@ create table if not exists store.salts (
   salt uuid not null default gen_random_uuid()
 );
 
+-- What people wrote to the developer from the app. No account is stored with it. Deleted after 180 days.
+create table if not exists store.feedback (
+  id uuid primary key default gen_random_uuid(),
+  body text not null check (char_length(body) between 5 and 2000),
+  contact text not null default '' check (char_length(contact) <= 100),
+  version text not null default '' check (char_length(version) <= 30),
+  windows text not null default '' check (char_length(windows) <= 30),
+  sent timestamptz not null default now()
+);
+create index if not exists feedback_sent on store.feedback (sent);
+
+alter table store.feedback enable row level security;
 alter table store.plugins enable row level security;
 alter table store.profiles enable row level security;
 alter table store.reviews enable row level security;
@@ -113,6 +125,7 @@ language sql volatile security definer set search_path = '' as $$
   delete from store.actions x where x.at < now() - interval '1 day';
   delete from store.visits v where v.day < (now() at time zone 'utc')::date;
   delete from store.salts s where s.day < (now() at time zone 'utc')::date;
+  delete from store.feedback f where f.sent < now() - interval '180 days';
   delete from cron.job_run_details d where d.end_time < now() - interval '7 days';
 $$;
 select cron.schedule('store-clean-up', '5 * * * *', 'select store.clean_up()');
@@ -172,6 +185,40 @@ begin
   if found then
     update store.plugins p set downloads = p.downloads + 1 where p.id = plugin_id;
   end if;
+end;
+$$;
+
+-- A problem report for the developer: 5 a day from a network and 200 a day in all. The network is remembered like in store_count.
+create or replace function public.store_send_feedback(new_body text, new_contact text, app text, os text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  today date := (now() at time zone 'utc')::date;
+  address inet := (nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip')::inet;
+  day_salt uuid;
+  clean text := btrim(coalesce(new_body, ''), E' \n\t');
+begin
+  if char_length(clean) not between 5 and 2000 or char_length(new_contact) > 100 then
+    raise exception 'text_length';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('feedback', 0));
+  if (select count(*) >= 200 from store.feedback f where f.sent > now() - interval '1 day') then
+    raise exception 'too_many';
+  end if;
+  insert into store.salts (day) values (today) on conflict do nothing;
+  select s.salt into day_salt from store.salts s where s.day = today;
+  address := network(set_masklen(address, case when family(address) = 6 then 64 else 32 end));
+  for slot in 1..6 loop
+    if slot = 6 then
+      raise exception 'too_many';
+    end if;
+    -- '#' can't be in a plugin ID, so this never meets a counted download.
+    insert into store.visits (day, hash)
+      values (today, sha256(convert_to(concat_ws('|', day_salt, '#feedback' || slot, coalesce(address::text, '?')), 'utf8')))
+      on conflict do nothing;
+    exit when found;
+  end loop;
+  insert into store.feedback (body, contact, version, windows)
+    values (clean, btrim(coalesce(new_contact, '')), left(coalesce(app, ''), 30), left(coalesce(os, ''), 30));
 end;
 $$;
 
@@ -259,6 +306,27 @@ begin
 end;
 $$;
 
+-- Problem reports, newest first. Nobody but the owner gets any rows.
+create or replace function public.store_feedback(skip integer default 0)
+returns table (id uuid, body text, contact text, version text, windows text, at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select f.id, f.body, f.contact, f.version, f.windows, f.sent
+  from store.feedback f
+  where store.is_owner()
+  order by f.sent desc, f.id
+  limit 21 offset least(greatest(skip, 0), 10000);
+$$;
+
+create or replace function public.store_delete_feedback(feedback_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform store.need_user();
+  if store.is_owner() then
+    delete from store.feedback f where f.id = feedback_id;
+  end if;
+end;
+$$;
+
 -- Everything the account wrote goes with it, and so do the leftovers of its sign-ins, which Supabase doesn't link to the account.
 create or replace function public.store_delete_account() returns void
 language plpgsql volatile security definer set search_path = '' as $$
@@ -276,9 +344,11 @@ $$;
 revoke execute on all functions in schema store from public, anon, authenticated;
 revoke execute on function public.store_plugins(), public.store_reviews(text, integer), public.store_count(text), public.store_me(),
   public.store_set_name(text), public.store_save_review(text, integer, text), public.store_delete_review(uuid),
-  public.store_report_review(uuid), public.store_clear_reports(uuid), public.store_delete_account() from public, anon, authenticated;
-grant execute on function public.store_plugins(), public.store_reviews(text, integer), public.store_count(text) to anon, authenticated;
+  public.store_report_review(uuid), public.store_clear_reports(uuid), public.store_delete_account(),
+  public.store_send_feedback(text, text, text, text), public.store_feedback(integer), public.store_delete_feedback(uuid) from public, anon, authenticated;
+grant execute on function public.store_plugins(), public.store_reviews(text, integer), public.store_count(text), public.store_send_feedback(text, text, text, text) to anon, authenticated;
 grant execute on function public.store_me(), public.store_set_name(text), public.store_save_review(text, integer, text), public.store_delete_review(uuid),
-  public.store_report_review(uuid), public.store_clear_reports(uuid), public.store_delete_account() to authenticated;
+  public.store_report_review(uuid), public.store_clear_reports(uuid), public.store_delete_account(),
+  public.store_feedback(integer), public.store_delete_feedback(uuid) to authenticated;
 
 notify pgrst, 'reload schema';

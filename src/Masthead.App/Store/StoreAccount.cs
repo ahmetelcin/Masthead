@@ -15,7 +15,11 @@ using Masthead.Core.Store;
 namespace Masthead.App.Store;
 
 /// <summary>Sunucu isteği geri çevirdi veya ulaşılamadı; ileti kullanıcıya gösterilebilir.</summary>
-internal sealed class StoreException(string message) : Exception(message);
+internal sealed class StoreException(string message, string? reason = null) : Exception(message)
+{
+    /// <summary>Sunucunun verdiği neden, ör. <c>too_many</c>.</summary>
+    public string? Reason { get; } = reason;
+}
 
 /// <summary>
 /// Mağaza hesabı: Discord veya GitHub ile. Parola onların kendi sayfasında yazılır; burada yalnızca oturum anahtarı şifreli
@@ -168,7 +172,7 @@ internal sealed class StoreAccount(string? path, Action<Uri> openPage, string? h
                     "text_length" => Texts.Get("store.errorText"),
                     "too_many" => Texts.Get("store.errorTooMany"),
                     _ => Texts.Get("store.serverDown"),
-                });
+                }, reason);
             }
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)

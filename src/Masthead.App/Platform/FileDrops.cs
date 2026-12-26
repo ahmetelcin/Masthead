@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Masthead.Core.Content;
+using Masthead.App.Island;
 using Masthead.Core.State;
 
 namespace Masthead.App.Platform;
@@ -56,7 +57,7 @@ internal sealed partial class FileDrops
 
     /// <summary>Her ekrandaki ada penceresi için bir kez.</summary>
     /// <param name="page">Dosya üstteyken gösterilecek sayfa.</param>
-    /// <param name="passThrough">Ekrandaki yer ve Ctrl basılı mı; ada sürükleneni alttakine geçiriyorsa <c>true</c>.</param>
+    /// <param name="passThrough">Ekrandaki yer ve geçirme tuşu basılı mı; ada sürükleneni alttakine geçiriyorsa <c>true</c>.</param>
     /// <param name="activate">Dosya bu pencerenin üstünde; açılan ada o olsun.</param>
     public void Attach(Window window, IslandStateMachine state, ContentKey page, Func<int, int, bool, bool> passThrough, Action activate)
     {
@@ -77,14 +78,13 @@ internal sealed partial class FileDrops
                 Dropped?.Invoke(paths);
             CloseAfter(ShowDelay);
         };
-        // Sürüklerken fare ve klavye olayları gelmez; Ctrl'yi yalnızca sürüklemenin kendisi söyler.
+        // Sürüklerken fare ve klavye olayları gelmez; tuşu yalnızca sürüklemenin kendisi söyler.
         bool Passes(DragEventArgs e)
         {
             if (_dragsOut)
                 return false;
-            bool ctrl = e.KeyStates.HasFlag(DragDropKeyStates.ControlKey) && !e.KeyStates.HasFlag(DragDropKeyStates.AltKey);
             var at = window.PointToScreen(e.GetPosition(window));
-            if (!passThrough((int)at.X, (int)at.Y, ctrl))
+            if (!passThrough((int)at.X, (int)at.Y, Passing.IsDown(e.KeyStates)))
                 return false;
             Leave();
             return true;

@@ -3,8 +3,8 @@ using Masthead.Core.Display;
 namespace Masthead.Core.State;
 
 /// <summary>
-/// Ctrl'ye basınca ada soluklaşır, tıklamalar alttakine geçer. Tuş bırakılsa da fare adanın yerinden ayrılana kadar
-/// sürer; böylece alttakine Ctrl'siz, normal tıklanır. Fare düğmesi basılıysa bırakılana kadar da sürer: sürüklenen dosya
+/// Seçili tuşa (<see cref="PassKey"/>) basınca ada soluklaşır, tıklamalar alttakine geçer. Tuş bırakılsa da fare adanın yerinden ayrılana kadar
+/// sürer; böylece alttakine tuşsuz, normal tıklanır. Fare düğmesi basılıysa bırakılana kadar da sürer: sürüklenen dosya
 /// yolda adaya takılmaz.
 /// </summary>
 public sealed class ClickThrough

@@ -17,7 +17,7 @@ internal sealed class IslandController : IDisposable
     private static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Ctrl yalnızca fare adanın üstündeyken sorulur; klavye dinlenmez.</summary>
+    /// <summary>Tuş (<see cref="Passing"/>) yalnızca fare adanın üstündeyken sorulur; klavye dinlenmez.</summary>
     private static readonly TimeSpan KeyCheck = TimeSpan.FromMilliseconds(30);
 
     private readonly IslandStateMachine _state;
@@ -40,7 +40,7 @@ internal sealed class IslandController : IDisposable
         _keyTimer.Tick += (_, _) =>
         {
             var (x, y) = NativeMethods.CursorPosition();
-            CheckKey(Window.IsMouseOver, x, y, NativeMethods.IsCtrlDown(), NativeMethods.IsMouseDown());
+            CheckKey(Window.IsMouseOver, x, y, Passing.IsDown(), NativeMethods.IsMouseDown());
         };
         window.MouseEnter += (_, _) =>
         {

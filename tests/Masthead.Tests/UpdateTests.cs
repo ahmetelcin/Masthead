@@ -102,6 +102,23 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void Later_hides_the_update_for_a_day_and_a_failed_install_waits()
+    {
+        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var state = UpdateState.Parse((new UpdateState(now, "v1.1.0") { Postponed = now, TriedTag = "v1.1.0", Tried = now }).Serialize());
+        Assert.True(state.IsPostponed(now.AddHours(23)));
+        Assert.False(state.ShouldAsk(now.AddHours(23)));
+        Assert.False((state with { Tag = "v1.2.0" }).ShouldAsk(now.AddHours(23)));
+        Assert.True(state.ShouldAsk(now.AddHours(24)));
+        Assert.False(new UpdateState().IsPostponed(now));
+        Assert.False(state.MayInstall(now.AddHours(23)));
+        Assert.True(state.MayInstall(now.AddHours(24)));
+        Assert.True((state with { Tag = "v1.2.0" }).MayInstall(now));
+        Assert.False(IslandSettings.Parse((IslandSettings.Empty with { UpdateAlerts = false }).Serialize())!.UpdateAlerts);
+        Assert.True(IslandSettings.Parse("{}")!.UpdateAlerts);
+    }
+
+    [Fact]
     public void Mode_is_kept_in_the_settings()
     {
         var saved = IslandSettings.Empty with { Updates = UpdateMode.Automatic };

@@ -153,7 +153,7 @@ internal sealed partial class SettingsWindow
             }),
             Fact("\uE7C9", Texts.Get("setup.tipOpen"), Texts.Get("setup.tipOpenText")),
             Fact("\uEC8F", Texts.Get("setup.tipScroll"), Texts.Get("setup.tipScrollText")),
-            Fact("\uE8B0", Texts.Get("setup.tipCtrl"), Texts.Get("setup.tipCtrlText")));
+            Passing.Key == PassKey.Off ? new StackPanel() : Fact("\uE8B0", Texts.Format("setup.tipKey", ("key", Passing.Key)), Texts.Get("setup.tipKeyText")));
     }
 
     private StackPanel SetupLook()
