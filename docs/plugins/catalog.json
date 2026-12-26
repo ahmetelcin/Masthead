@@ -1,0 +1,68 @@
+{
+  "serial": 1,
+  "plugins": [
+    {
+      "id": "ghelper",
+      "name": "G-Helper",
+      "description": "Power mode, temperatures and fans of ASUS laptops. Needs G-Helper.",
+      "descriptions": {
+        "tr": "ASUS laptoplarda güç modu, sıcaklıklar ve fanlar. G-Helper gerekir."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE945",
+      "version": "1.0",
+      "api": 1,
+      "file": "ghelper-1.0.zip",
+      "sha256": "53acb099a13a06f89f6d8ea3f03dafb76c3ac21036aff5e7acf8c89d5e2430b3",
+      "size": 16970
+    },
+    {
+      "id": "sonar",
+      "name": "SteelSeries",
+      "description": "Sonar channels, ChatMix, EQ and Arctis GameBuds battery. Needs SteelSeries GG.",
+      "descriptions": {
+        "tr": "Sonar kanalları, ChatMix, EQ ve Arctis GameBuds pili. SteelSeries GG gerekir."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE9E9",
+      "version": "1.0",
+      "api": 1,
+      "file": "sonar-1.0.zip",
+      "sha256": "9e42aeb0607012edcc61769b1e7acca767610dbeb2e7077fa23ee46351808049",
+      "size": 51896
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "description": "Shows the game Steam is downloading.",
+      "descriptions": {
+        "tr": "Steam'de inen oyunu gösterir."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE896",
+      "version": "1.0",
+      "api": 1,
+      "file": "steam-1.0.zip",
+      "sha256": "d7d18bb30174722ae2138457e3aba9f23efb7aff74b0fd647ab21e1344e0e2a2",
+      "size": 16262
+    },
+    {
+      "id": "taskbar",
+      "name": "Taskbar progress",
+      "names": {
+        "tr": "Görev çubuğu ilerlemesi"
+      },
+      "description": "Shows the progress of apps that display one on the taskbar, such as downloads and exports.",
+      "descriptions": {
+        "tr": "İlerlemesini görev çubuğunda gösteren programların yüzdesi, ör. indirme ve dışa aktarma."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE9F5",
+      "version": "1.0",
+      "api": 1,
+      "file": "taskbar-1.0.zip",
+      "sha256": "7c5e7944a46f90cde5ffadcad82bf1117a1648bdd13d985965ced9b2ed3f7f0b",
+      "size": 14621
+    }
+  ]
+}
