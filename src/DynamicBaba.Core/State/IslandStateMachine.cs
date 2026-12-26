@@ -10,7 +10,8 @@ public enum HideReasons { None = 0, User = 1, Fullscreen = 2 }
 /// <param name="Transient">Ses göstergesi gibi: sonradan anlamı kalmaz, sıraya girmez.</param>
 public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0, bool Transient = false);
 
-/// <param name="Contents">Paneldeki sayfalar, kullanıcının sırasıyla. Başka sayfaya katılanlar ayrıca yer almaz.</param>
+/// <param name="Song">Rengi bütün adaya yayılan şarkı; önce çalan.</param>
+/// <param name="Contents">Küçük adadaki sayfalar, kullanıcının sırasıyla. Başka sayfaya katılanlar ayrıca yer almaz.</param>
 /// <param name="Main">Ana hap: ilk etkinlik, etkinlik yoksa boşta içeriği (saat).</param>
 /// <param name="Mini">Küçük hap: bölünmüşken ikinci etkinlik, bildirim varken ana etkinlik.</param>
 /// <param name="Face">Ana hapın bölümleri; müzik dışında bir etkinlik gösteriliyorsa <c>null</c>.</param>
@@ -37,7 +38,8 @@ public sealed record IslandSnapshot(
     LyricsPlace LyricsPlace = LyricsPlace.Below,
     NotificationEntry? Under = null,
     bool Typing = false,
-    IslandMenu? Menu = null)
+    IslandMenu? Menu = null,
+    ContentEntry? Song = null)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -56,7 +58,7 @@ public sealed record IslandSnapshot(
 /// <param name="idle">Yalnızca başka içerik yokken ana hapta duran içerik; küçük hapa hiç geçmez.</param>
 public sealed class IslandStateMachine(
     ContentOrder order, TimeProvider? time = null, ContentKey? idle = null, ContentKey? page = null,
-    ClosedLayouts? layouts = null, LyricsSettings? lyrics = null)
+    ClosedLayouts? layouts = null, LyricsSettings? lyrics = null, PageChoices? choices = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
@@ -107,6 +109,20 @@ public sealed class IslandStateMachine(
     public LyricsSettings Lyrics { get; private set; } = lyrics ?? LyricsSettings.Default;
 
     public event Action? LyricsChanged;
+
+    public PageChoices Choices { get; private set; } = choices ?? PageChoices.Default;
+
+    /// <summary>Görünen sayfalar veya sıraları ayarlardan değişti.</summary>
+    public event Action? PagesChanged;
+
+    public void SetChoices(PageChoices value)
+    {
+        if (value == Choices)
+            return;
+        Choices = value;
+        PagesChanged?.Invoke();
+        Update();
+    }
 
     public void SetLyrics(LyricsSettings value)
     {
@@ -370,6 +386,15 @@ public sealed class IslandStateMachine(
         Update();
     }
 
+    /// <summary>O an yayında olmayanları da içeren bir listede taşır.</summary>
+    /// <param name="list">Kullanıcının gördüğü liste.</param>
+    public void Move(IReadOnlyList<ContentKey> list, ContentKey key, int index)
+    {
+        order.Move(list, key, index);
+        PagesChanged?.Invoke();
+        Update();
+    }
+
     private void Update()
     {
         if (_drag is { } drag && !CanContinue(drag))
@@ -409,7 +434,11 @@ public sealed class IslandStateMachine(
             : IslandMode.Closed;
 
         // Şarkı çalarken panel onun sayfasıyla açılır. Yoksa hatırlanan sayfa, o da yoksa ana hapta görünen gelir.
-        var pages = Pages(sorted);
+        var all = Pages(sorted);
+        var pages = Array.FindAll(all, e => Choices.Shows(PageMenu.Small, e.Key));
+        // Hepsi gizliyse ada boş açılmasın.
+        if (pages.Length == 0)
+            pages = [.. all.OrderByDescending(e => e.Key == idle).Take(1)];
         if (mode != IslandMode.Expanded)
             _opened = null;
         else if (!_wasExpanded)
@@ -427,7 +456,8 @@ public sealed class IslandStateMachine(
         bool showsNotification = _notification is not null && !_notificationSkipped;
         if (mode != IslandMode.Expanded)
             (_menuOpen, _menuPage) = (false, null);
-        var menu = _menuOpen ? new IslandMenu(Array.Find(pages, e => e.Key == _menuPage), IslandMenu.Home(pages)) : null;
+        var pinned = Array.FindAll(all, e => Choices.Shows(PageMenu.Big, e.Key));
+        var menu = _menuOpen ? new IslandMenu(Array.Find(all, e => e.Key == _menuPage), IslandMenu.Home(pinned), pinned, [.. all.Except(pinned)]) : null;
         // Büyük menünün ana sayfasında sözler ve sesler zaten kartlardadır.
         var shown = mode != IslandMode.Expanded ? null
             : menu is not null ? menu.Page
@@ -444,7 +474,8 @@ public sealed class IslandStateMachine(
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
-            companion, sung, menu is null ? Lyrics.Place : LyricsPlace.Below, _under, _typing, menu);
+            companion, sung, menu is null ? Lyrics.Place : LyricsPlace.Below, _under, _typing, menu,
+            Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault());
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

@@ -235,8 +235,7 @@ public sealed class IslandWindow : Window
     /// <summary>Şarkı varken adanın her yeri kapağın rengini alır; hangi sayfada olduğu fark etmez.</summary>
     private void SetTheme(IslandSnapshot snapshot)
     {
-        var songs = snapshot.Contents.Where(e => e.Content.Layout == IslandLayout.Media).ToArray();
-        var color = _view.ColorOf((songs.FirstOrDefault(e => e.Content.Playing) ?? songs.FirstOrDefault())?.Content.Icon);
+        var color = _view.ColorOf(snapshot.Song?.Content.Icon);
         _view.SetTheme(color);
         foreach (var pill in new[] { _main, _mini, _side, _lyric })
             pill.SetTint(color);

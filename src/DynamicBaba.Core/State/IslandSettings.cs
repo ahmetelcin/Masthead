@@ -16,14 +16,16 @@ public sealed record IslandSettings(
     IReadOnlyList<string> DisabledModules,
     ClosedLayouts? Closed = null,
     LyricsSettings? Lyrics = null,
-    NoticeSettings? Notices = null)
+    NoticeSettings? Notices = null,
+    PageChoices? Pages = null)
 {
     public static IslandSettings Empty { get; } = new([], null, []);
 
     /// <summary>Dosya biçimi; alanlar eksik olabilir.</summary>
     private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null,
         string? LyricsMode = null, string? LyricsPlace = null,
-        App?[]? HiddenNoticeApps = null, bool HideNoticeText = false);
+        App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
+        Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null);
 
     private sealed record App(string? Id, string? Name);
 
@@ -53,7 +55,12 @@ public sealed record IslandSettings(
         Page is { } p ? new Key(p.ModuleId, p.ContentId) : null,
         [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music),
         Lyrics?.Mode.ToString(), Lyrics?.Place.ToString(),
-        Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false), Format);
+        Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false,
+        Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig)), Format);
+
+    private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
+
+    private static ContentKey[] Read(Key?[]? keys) => [.. (keys ?? []).Select(k => k?.Valid).OfType<ContentKey>().Distinct()];
 
     /// <returns>Dosya bozuksa <c>null</c>; geçersiz tek tek kayıtlar atlanır.</returns>
     public static IslandSettings? Parse(string json)
@@ -62,7 +69,7 @@ public sealed record IslandSettings(
         {
             return JsonSerializer.Deserialize<Saved>(json, Format) is { } saved
                 ? new IslandSettings(
-                    [.. (saved.Order ?? []).Select(k => k?.Valid).OfType<ContentKey>().Distinct()],
+                    Read(saved.Order),
                     saved.Page?.Valid,
                     [.. (saved.DisabledModules ?? []).OfType<string>().Distinct(StringComparer.Ordinal)],
                     saved.ClosedIdle is null && saved.ClosedMusic is null ? null : new ClosedLayouts(
@@ -71,7 +78,8 @@ public sealed record IslandSettings(
                     saved.LyricsMode is null && saved.LyricsPlace is null ? null : new LyricsSettings(
                         ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)),
                     new NoticeSettings([.. (saved.HiddenNoticeApps ?? []).Where(a => !string.IsNullOrEmpty(a?.Id))
-                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText))
+                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText),
+                    new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)))
                 : null;
         }
         catch (JsonException)

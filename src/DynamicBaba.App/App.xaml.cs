@@ -6,6 +6,7 @@ using DynamicBaba.App.Island;
 using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
+using DynamicBaba.App.Settings;
 using DynamicBaba.App.Tray;
 using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Audio;
@@ -22,22 +23,6 @@ namespace DynamicBaba.App;
 
 public partial class App : System.Windows.Application
 {
-    private static readonly ContentKey Clock = new(ClockModule.ModuleId, ClockModule.ContentId);
-
-    /// <summary>Kullanıcı hiç sıralamadıysa. Listede olmayan içerikler sona eklenir.</summary>
-    private static readonly ContentKey[] DefaultOrder =
-    [
-        new(MediaModule.ModuleId, MediaModule.ContentId),
-        Clock,
-        new(NotificationModule.ModuleId, NoticeContent.InboxId),
-        new(SonarModule.ModuleId, SonarContent.ContentId),
-        new(SonarModule.ModuleId, SonarContent.PresetsId),
-        new(VolumeModule.ModuleId, VolumeContent.ContentId),
-        new(BatteryModule.ModuleId, BatteryContent.ContentId),
-        new(GHelperModule.ModuleId, AsusContent.ContentId),
-        new(BluetoothModule.ModuleId, BluetoothContent.ContentId),
-    ];
-
     private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
@@ -54,6 +39,8 @@ public partial class App : System.Windows.Application
     private Mutex? _singleInstance;
     private IslandStateMachine? _state;
     private ModuleHost? _modules;
+    private Func<SettingsWindow>? _settings;
+    private SettingsWindow? _settingsWindow;
     private FullscreenWatcher? _fullscreen;
     private TrayIcon? _tray;
     private Action? _save;
@@ -88,8 +75,8 @@ public partial class App : System.Windows.Application
         string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
-        var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(DefaultOrder)), idle: Clock, page: settings.Page,
-            layouts: settings.Closed, lyrics: settings.Lyrics);
+        var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
+            layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
@@ -97,7 +84,7 @@ public partial class App : System.Windows.Application
         state.LayoutsChanged += SendSlots;
         SendSlots();
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
-            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu);
+            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
@@ -109,14 +96,16 @@ public partial class App : System.Windows.Application
             test is null ? choices : [.. choices.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings));
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices));
             notices.Changed += _save;
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
+            state.PagesChanged += _save;
             switches.Changed += _save;
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
+        _settings = () => new SettingsWindow(state, switches, notices) { ShowActivated = test is null };
         switches.StartEnabled();
         var testModule = new TestModule(test ?? []);
         _modules.Start(testModule);
@@ -129,6 +118,8 @@ public partial class App : System.Windows.Application
             {
                 if (msg == 0x8000 + 7)
                     window.FocusReply();
+                if (msg == 0x8000 + 8)
+                    OpenSettings();
                 return 0;
             });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
@@ -139,8 +130,22 @@ public partial class App : System.Windows.Application
             return;
         }
         _fullscreen = Watch(state);
-        _tray = new TrayIcon(state, switches, notices, testModule, Shutdown);
+        _tray = new TrayIcon(state, testModule, OpenSettings, Shutdown);
         FileLog.Write("app", "Başladı");
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = _settings!();
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+            return;
+        }
+        if (_settingsWindow.WindowState == WindowState.Minimized)
+            _settingsWindow.WindowState = WindowState.Normal;
+        _settingsWindow.Activate();
     }
 
     private static FullscreenWatcher Watch(IslandStateMachine state) =>
@@ -170,7 +175,7 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla.</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç.</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)

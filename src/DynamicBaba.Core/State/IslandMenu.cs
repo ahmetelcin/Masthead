@@ -12,7 +12,9 @@ public sealed record HomeCard(ContentEntry Entry, bool Lyrics = false, bool Wide
 /// <summary>Ev simgesiyle açılan büyük menü.</summary>
 /// <param name="Page">Seçili programın sayfası; ana sayfadaysa <c>null</c>.</param>
 /// <param name="Cards">Ana sayfanın kartları.</param>
-public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Cards)
+/// <param name="Pages">Üst çubuktaki programlar.</param>
+/// <param name="Hidden">Ok tuşunun arkasındakiler.</param>
+public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Cards, IReadOnlyList<ContentEntry> Pages, IReadOnlyList<ContentEntry> Hidden)
 {
     /// <summary>Müzik (yoksa saat), söz, ses ve pil. O an olmayanın yeri boş kalmaz.</summary>
     public static IReadOnlyList<HomeCard> Home(IReadOnlyList<ContentEntry> pages)
@@ -36,17 +38,4 @@ public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Card
             cards[0] = cards[0] with { Wide = true };
         return cards;
     }
-
-    /// <summary>Üst çubukta programı tanıtan ad ve simge; başlığı değişse de sabit kalır.</summary>
-    public static (string Name, string Glyph) Describe(ContentEntry entry) => entry.Content switch
-    {
-        { Layout: IslandLayout.Media } => ("Müzik", "\uE8D6"),
-        { Layout: IslandLayout.Summary } => ("Saat", "\uE823"),
-        _ when entry.Key.ContentId == VolumeContent.ContentId => ("Ses", "\uE767"),
-        _ when entry.Key.ContentId == BatteryContent.ContentId => ("Pil", "\uE83F"),
-        _ when entry.Key.ContentId == Asus.AsusContent.ContentId => ("G-Helper", entry.Content.Icon?.Glyph ?? Unknown),
-        var c => (c.Title, c.Icon?.Glyph ?? Unknown),
-    };
-
-    private const string Unknown = "\uE71D";
 }

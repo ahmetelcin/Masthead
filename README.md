@@ -4,7 +4,7 @@ Windows 11 için ekranın üstünde duran, fareyle açılan küçük bir ada. C#
 
 ## Modüller
 
-Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
+Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 
 | Modül | Ne gösterir |
 |---|---|
@@ -28,9 +28,15 @@ yukarı aşağı sürükle.
 Açık adanın köşesindeki ev simgesi adayı büyük menüye çevirir: üstte programların simgeleri, altta müzik, söz,
 ses ve pil kartları. Simgeye basınca o programın sayfası açılır. Fare çekilince menü kapanır.
 
+## Ayarlar
+
+Büyük menüdeki çark, tray simgesine sol tık ya da sağ tık menüsündeki **Ayarlar** açar. **Menüler** bölümünde her
+programın küçük adada ve büyük menüde görünüp görünmeyeceği tikle, sırası oklarla seçilir. Büyük menüde tiki
+kaldırılanlar ok tuşunun arkasında durur; gizlenen program çalışmaya ve uyarı vermeye devam eder.
+
 ## Kapalı ada
 
-Sol, orta ve sağ bölümde ne duracağı tray menüsündeki **Kapalı ada** altından seçilir; boştayken ve müzik
+Sol, orta ve sağ bölümde ne duracağı ayarlardaki **Kapalı ada** bölümünden seçilir; boştayken ve müzik
 çalarken ayrı ayrı. Bilgisi olmayan bölüm yer kaplamaz. Müzik çalarken bildirim gelirse ada ikiye bölünür.
 Müzik çubukları gerçek sesi ölçmez.
 
@@ -44,7 +50,7 @@ Windows'un listesinden de kalkar.
 Uygulama bildirimden yanıtlamayı destekliyorsa ikinci menüde yazı kutusu çıkar: Enter gönderir, Esc vazgeçer.
 Yazarken ada açık kalır. Metin gizliyken kutu gösterilmez, çünkü kime yazıldığı görünmez.
 
-Hangi uygulamaların görüneceği ve metnin gizlenmesi tray menüsündeki **Bildirimler** altındadır. Metinler
+Hangi uygulamaların görüneceği ve metnin gizlenmesi ayarlardaki **Bildirimler** bölümündedir. Metinler
 yalnızca bellekte durur; dosyaya, günlüğe veya internete gitmez. Windows'un kendi balonu ayrıca çıkar,
 istenmiyorsa Windows'ta **Rahatsız etmeyin** açılır.
 
@@ -54,7 +60,7 @@ Düğmeler ve yeni bildirimin hemen fark edilmesi, Windows'un belgelenmemiş bil
 ## Şarkı sözleri
 
 Spotify'da çalan şarkının zamanlı sözü, ada açıkken ikinci menüde, kapalıyken küçük bir hapta görünür; hap
-tıklamayı engellemez. Ne zaman ve nerede duracağı tray menüsündeki **Şarkı sözü** altından seçilir.
+tıklamayı engellemez. Ne zaman ve nerede duracağı ayarlardaki **Müzik** bölümünden seçilir.
 
 Sözler [LRCLIB](https://lrclib.net)'den alınır. Bunun için oraya yalnızca şarkı ve sanatçı adı gönderilir;
 **Kapalı** seçilirse hiçbir şey gönderilmez. Spotify dışındaki oynatıcılar için söz aranmaz.

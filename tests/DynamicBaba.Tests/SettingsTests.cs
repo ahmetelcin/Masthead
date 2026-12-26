@@ -33,6 +33,15 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Page_choices_round_trip()
+    {
+        var read = IslandSettings.Parse(new IslandSettings([], null, [], Pages: new([A], [B, A])).Serialize())!.Pages!;
+        Assert.Equal([A], read.HiddenInSmall);
+        Assert.Equal([B, A], read.HiddenInBig);
+        Assert.Empty(IslandSettings.Parse("{}")!.Pages!.HiddenInSmall);
+    }
+
+    [Fact]
     public void Notice_choices_round_trip()
     {
         var read = IslandSettings.Parse(new IslandSettings([], null, [], Notices: new([new("chat", "Discord")], HideText: true)).Serialize())!.Notices!;

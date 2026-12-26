@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using DynamicBaba.App.Modules;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.State;
 
@@ -13,14 +14,15 @@ namespace DynamicBaba.App.Island;
 /// </summary>
 public sealed class BigMenu
 {
-    private const string HomeId = "home";
     private static readonly Duration Fade = TimeSpan.FromMilliseconds(180);
 
     private readonly ContentView _view;
     private readonly IslandInput _input;
-    private readonly StackPanel _bar = new() { Orientation = Orientation.Horizontal, Height = 30 };
+    private readonly Tabs _bar, _hidden;
+    private readonly ActionButton _arrow;
     private readonly Border _body = new() { Margin = new Thickness(0, 8, 0, 0) };
-    private readonly List<(ContentKey? Key, ActionButton Button)> _tabs = [];
+    private bool _hiddenOpen;
+    private IslandMenu? _menu;
     private readonly HomePage _home;
     private Pages.Page? _page;
 
@@ -31,7 +33,20 @@ public sealed class BigMenu
         _input = input;
         _home = new HomePage(view, input, width);
         _view = view.Resized(theme with { PageWidth = width - 8, MaxTextWidth = 380 });
-        Root = ContentView.Root(new StackPanel { Children = { _bar, _body } }, new Thickness(theme.MenuPadding));
+        _bar = new Tabs(_view, input, named: false);
+        _hidden = new Tabs(_view, input, named: true) { Margin = new Thickness(0, 6, 0, -5) };
+        _arrow = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
+        {
+            _hiddenOpen = !_hiddenOpen;
+            UpdateBar(_menu!);
+            input.OpenMenu(_menu!.Page?.Key); // Menünün boyu yeniden ölçülsün.
+        }, 11);
+        var gear = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ => input.OpenSettings(), 15);
+        gear.Set(new IslandAction("settings", "Ayarlar", new IslandIcon("\uE713")));
+        DockPanel.SetDock(gear, Dock.Right);
+        DockPanel.SetDock(_bar, Dock.Left);
+        var top = new DockPanel { Height = 30, LastChildFill = false, Children = { gear, _bar, _arrow } };
+        Root = ContentView.Root(new StackPanel { Children = { top, _hidden, _body } }, new Thickness(theme.MenuPadding));
         Root.Width = theme.MenuWidth;
         Root.Background = Brushes.Transparent;
     }
@@ -40,8 +55,8 @@ public sealed class BigMenu
 
     public void Update(IslandSnapshot snapshot)
     {
-        var menu = snapshot.Menu!;
-        UpdateBar(snapshot.Contents, menu.Page?.Key);
+        var menu = _menu = snapshot.Menu!;
+        UpdateBar(menu);
         if (menu.Page is not { } page)
         {
             _page = null;
@@ -55,8 +70,12 @@ public sealed class BigMenu
         Show(_page.Root);
     }
 
-    /// <summary>Menü kapanınca söz saati boşuna çalışmasın.</summary>
-    public void Stop() => _home.Stop();
+    /// <summary>Menü kapandı: söz saati boşuna çalışmasın, gizliler yeniden toplansın.</summary>
+    public void Stop()
+    {
+        _home.Stop();
+        _hiddenOpen = false;
+    }
 
     private void Show(FrameworkElement view)
     {
@@ -66,24 +85,41 @@ public sealed class BigMenu
         _body.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Fade));
     }
 
-    private void UpdateBar(IReadOnlyList<ContentEntry> pages, ContentKey? selected)
+    private void UpdateBar(IslandMenu menu)
     {
-        ContentKey?[] keys = [null, .. pages.Select(p => (ContentKey?)p.Key)];
-        if (!keys.SequenceEqual(_tabs.Select(t => t.Key)))
+        _bar.Set([null, .. menu.Pages], menu.Page?.Key);
+        _hidden.Set(menu.Hidden, menu.Page?.Key);
+        _arrow.Visibility = menu.Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Açık sayfa gizlilerdense seçili simgesi görünsün.
+        bool open = menu.Hidden.Count > 0 && (_hiddenOpen || menu.Hidden.Any(e => e.Key == menu.Page?.Key));
+        _hidden.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        _arrow.Set(new IslandAction("hidden", open ? "Gizlileri kapat" : "Gizlileri göster", new IslandIcon(open ? "\uE70E" : "\uE70D")));
+    }
+
+    /// <summary>Program düğmeleri; boş olan ana sayfadır.</summary>
+    private sealed class Tabs(ContentView view, IslandInput input, bool named) : WrapPanel
+    {
+        private readonly List<(ContentKey? Key, ActionButton Button)> _tabs = [];
+
+        public void Set(IReadOnlyList<ContentEntry?> pages, ContentKey? selected)
         {
-            _bar.Children.Clear();
-            _tabs.Clear();
-            foreach (var key in keys)
+            if (!pages.Select(p => p?.Key).SequenceEqual(_tabs.Select(t => t.Key)))
             {
-                var button = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ => _input.OpenMenu(key), 15) { Margin = new Thickness(0, 0, 5, 0) };
-                _tabs.Add((key, button));
-                _bar.Children.Add(button);
+                Children.Clear();
+                _tabs.Clear();
+                foreach (var key in pages.Select(p => p?.Key))
+                {
+                    var button = new ActionButton(view, named ? "IslandButton" : "IslandRoundButton", named, _ => input.OpenMenu(key), named ? 12 : 15)
+                        { Margin = new Thickness(0, 0, 5, named ? 5 : 0) };
+                    _tabs.Add((key, button));
+                    Children.Add(button);
+                }
             }
-        }
-        for (int i = 0; i < _tabs.Count; i++)
-        {
-            var (name, glyph) = i == 0 ? ("Ana sayfa", "\uE80F") : IslandMenu.Describe(pages[i - 1]);
-            _tabs[i].Button.Set(new IslandAction(HomeId, name, new IslandIcon(glyph), _tabs[i].Key == selected));
+            for (int i = 0; i < _tabs.Count; i++)
+            {
+                var (name, glyph) = pages[i] is { } page && PageList.Describe(page) is var info ? (info.Name, info.Glyph) : ("Ana sayfa", "\uE80F");
+                _tabs[i].Button.Set(new IslandAction("page", name, new IslandIcon(glyph), _tabs[i].Key == selected));
+            }
         }
     }
 }

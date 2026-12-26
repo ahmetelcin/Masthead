@@ -52,6 +52,29 @@ public class PageTests
     }
 
     [Fact]
+    public void Each_menu_shows_only_its_ticked_pages()
+    {
+        int changes = 0;
+        _m.PagesChanged += () => changes++;
+        _m.SetChoices(_m.Choices.Set(PageMenu.Small, Song, false).Set(PageMenu.Big, Sonar, false).Set(PageMenu.Big, Sonar, false));
+        _m.SetHovered(true);
+        Assert.Equal([Clock, Sonar], _m.Current.Contents.Select(c => c.Key));
+        _m.OpenMenu(Sonar); // Gizli sayfa da ok tuşundan açılır.
+        var menu = _m.Current.Menu!;
+        Assert.Equal(Sonar, menu.Page!.Key);
+        Assert.Equal([Song, Clock], menu.Pages.Select(c => c.Key));
+        Assert.Equal([Sonar], menu.Hidden.Select(c => c.Key));
+
+        _m.SetChoices(new([Song, Clock, Sonar], []));
+        Assert.Equal([Clock], _m.Current.Contents.Select(c => c.Key));
+        ContentKey off = new("off", "kapalı");
+        _m.Move([Song, off, Clock, Sonar], Clock, 0);
+        Assert.Equal([Clock, Song, off, Sonar], _m.Order);
+        Assert.Equal(3, changes);
+        Assert.Equal(PageChoices.Default.HiddenInBig, _m.Choices.Set(PageMenu.Big, Sonar, false).Set(PageMenu.Big, Sonar, true).HiddenInBig);
+    }
+
+    [Fact]
     public void Home_cards_fill_their_rows()
     {
         static ContentEntry Entry(string id, IslandLayout layout = IslandLayout.Auto) => new(new("m", id), new(id, id, Layout: layout), 0);

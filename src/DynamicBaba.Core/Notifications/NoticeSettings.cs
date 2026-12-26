@@ -12,7 +12,7 @@ public sealed record NoticeSettings(IReadOnlyList<NoticeApp> Hidden, bool HideTe
         this with { Hidden = Shows(app.Id) ? [.. Hidden, app] : [.. Hidden.Where(a => a.Id != app.Id)] };
 }
 
-/// <summary>Tray menüsü ile bildirim modülünün ortak hâli. Her thread'den kullanılabilir.</summary>
+/// <summary>Ayarlar ile bildirim modülünün ortak hâli. Her thread'den kullanılabilir.</summary>
 public sealed class NoticeOptions(NoticeSettings settings)
 {
     private volatile NoticeSettings _settings = settings;
