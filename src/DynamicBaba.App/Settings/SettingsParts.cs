@@ -21,6 +21,47 @@ internal static class SettingsParts
 
     public static TextBlock Note(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 4) };
 
+    /// <summary>Tek satırlık kutu ve yanında düğmesi. Enter da düğmeye basar.</summary>
+    /// <param name="submit">Yazılanı alır; kabul etmezse nedenini döndürür.</param>
+    public static StackPanel Field(string name, string button, Func<string, string?> submit)
+    {
+        var box = new TextBox
+        {
+            Foreground = Brushes.White,
+            CaretBrush = Brushes.White,
+            Background = Brushes.Transparent,
+            BorderThickness = default,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(box, name);
+        var error = Note("");
+        error.Visibility = Visibility.Collapsed;
+        void Submit()
+        {
+            if (submit(box.Text) is not { } reason)
+                return;
+            error.Text = reason;
+            error.Visibility = Visibility.Visible;
+        }
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+                Submit();
+        };
+        var send = TextButton(button, Submit);
+        send.Margin = new Thickness(8, 0, 4, 0);
+        var frame = new Border
+        {
+            Child = box,
+            Height = 34,
+            CornerRadius = new CornerRadius(17),
+            Padding = new Thickness(12, 0, 12, 0),
+            Background = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)),
+        };
+        DockPanel.SetDock(send, Dock.Right);
+        return Stack(new DockPanel { Margin = new Thickness(4, 0, 0, 0), Children = { send, frame } }, error);
+    }
+
     public static Button TextButton(string text, Action click)
     {
         var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 6, 0, 4) };

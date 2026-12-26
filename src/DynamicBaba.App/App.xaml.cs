@@ -15,6 +15,7 @@ using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Clipboard;
+using DynamicBaba.Core.Calendar;
 using DynamicBaba.Core.Controls;
 using DynamicBaba.Core.Display;
 using DynamicBaba.Core.Indicators;
@@ -31,7 +32,7 @@ namespace DynamicBaba.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, CalendarLink calendar) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
@@ -45,6 +46,7 @@ public partial class App : System.Windows.Application
         new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
         new(ControlsContent.ModuleId, "Hızlı denetimler", () => new ControlsModule(microphones, closePanel)),
         new(ShelfContent.ModuleId, "Dosya rafı", () => new ShelfModule(drops)),
+        new(CalendarContent.ModuleId, "Takvim", () => new CalendarModule(calendar)),
         new(ClipContent.ModuleId, "Pano geçmişi", () => new ClipboardModule(), StartsOff: true),
     ];
 
@@ -52,7 +54,7 @@ public partial class App : System.Windows.Application
     private static PluginList Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops()).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), new CalendarLink(null)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
@@ -128,12 +130,13 @@ public partial class App : System.Windows.Application
         var drops = new FileDrops();
         drops.Attach(window, state, ShelfContent.Page);
 
+        var calendar = new CalendarLink(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "calendar.bin") : Option("calendarfile="));
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
-            () => Dispatcher.BeginInvoke(state.Close), drops);
+            () => Dispatcher.BeginInvoke(state.Close), drops, calendar);
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
@@ -148,7 +151,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         if (test is null || test.Contains("flyout"))

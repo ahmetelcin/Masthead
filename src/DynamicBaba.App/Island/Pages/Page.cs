@@ -56,6 +56,7 @@ public abstract class Page
             IslandLayout.Inbox when c.Rows is not null => new InboxPage(entry, view, input),
             IslandLayout.Detail => new DetailPage(entry, view, input),
             IslandLayout.Choices when c.Actions is not null => new ChoicesPage(entry, view, input),
+            IslandLayout.Calendar when c.Calendar is not null => new CalendarPage(entry, view, input),
             IslandLayout.Controls when c.Actions is not null => new ControlsPage(entry, view, input),
             _ when c.Sliders is not null => new LevelsPage(entry, view, input),
             _ when c.Rows is not null && view.Theme.Wide => new CardsPage(entry, view, input),

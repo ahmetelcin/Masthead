@@ -44,6 +44,9 @@ public sealed record IslandContent(
 
     /// <summary>Şu an kullanılan mikrofon ve kamera; ana hapta nokta olarak görünür.</summary>
     public SensorUse Sensors { get; init; }
+
+    /// <summary><see cref="IslandLayout.Calendar"/> düzeninin içeriği.</summary>
+    public IslandCalendar? Calendar { get; init; }
 }
 
 [Flags]
@@ -71,6 +74,8 @@ public enum IslandLayout
     Detail,
     /// <summary>Altında adı yazan simge düğmeleri ve bir kaydırıcı.</summary>
     Controls,
+    /// <summary>Günler ve seçili günün etkinlikleri.</summary>
+    Calendar,
 }
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>
@@ -111,3 +116,20 @@ public sealed record IslandRow(string Id, string Label, string Text, double? Val
     /// <summary>Satır başka bir pencereye sürüklenince bırakılacak dosyaların tam yolları.</summary>
     public IReadOnlyList<string>? Files { get; init; }
 }
+
+/// <param name="Month">Ayın adı ve yılı.</param>
+/// <param name="Days">Pazartesiden başlayan altı hafta.</param>
+/// <param name="DayTitle">Seçili gün.</param>
+/// <param name="Events">Seçili günün etkinlikleri; <see cref="IslandRow.Text"/> saatidir.</param>
+/// <param name="Empty">Etkinlik yoksa yazan.</param>
+public sealed record IslandCalendar(string Month, IReadOnlyList<IslandDay> Days, string DayTitle, IReadOnlyList<IslandRow> Events, string Empty)
+{
+    /// <summary>Bugün seçili ve bu ay görünüyor; "Bugün" düğmesine gerek yok.</summary>
+    public bool IsCurrent { get; init; }
+}
+
+/// <param name="Id">Tıklanınca eylem olarak gönderilir.</param>
+/// <param name="Name">Ekran okuyucunun okuduğu tam ad.</param>
+/// <param name="Outside">Önceki veya sonraki ayın günü.</param>
+/// <param name="Marked">O gün etkinlik var.</param>
+public sealed record IslandDay(string Id, string Label, string Name, bool Outside, bool Today, bool Selected, bool Marked);

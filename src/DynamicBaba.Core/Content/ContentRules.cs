@@ -17,7 +17,7 @@ public static class ContentRules
     public const int MaxInboxRows = 21;
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
-    public const int MaxFactText = 16;
+    public const int MaxFactText = 24;
     public const double MaxRate = 16;
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);
     public const int MaxPngBytes = 256 * 1024;
@@ -43,6 +43,7 @@ public static class ContentRules
             Rows = Normalize(content.Rows, content.Layout == IslandLayout.Inbox),
             Facts = Normalize(content.Facts),
             Sources = Normalize(content.Sources),
+            Calendar = content.Calendar is { Days.Count: Calendar.CalendarContent.GridDays } calendar ? calendar with { Events = Normalize(calendar.Events, inbox: true) ?? [] } : null,
             OfRow = IsValidId(content.OfRow) ? content.OfRow : null,
             Reply = content.Reply is { } reply && IsValidId(reply.Id) ? reply with { Placeholder = Clip(reply.Placeholder, MaxRowText) ?? "" } : null,
         };

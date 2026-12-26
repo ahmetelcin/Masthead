@@ -1,0 +1,70 @@
+using System.Globalization;
+using DynamicBaba.Core.Content;
+
+namespace DynamicBaba.Core.Calendar;
+
+/// <summary>Takvim sayfası, kapalı adadaki sıradaki etkinlik ve başlamadan önceki hap.</summary>
+public static class CalendarContent
+{
+    public const string ModuleId = "calendar", ContentId = "month";
+    public const string PreviousAction = "previous", NextAction = "next", TodayAction = "today";
+    /// <summary>Altı hafta: her ay sığar, sayfanın boyu değişmez.</summary>
+    public const int GridDays = 42;
+    private const string DayPrefix = "day:";
+    private const string DayFormat = "yyyy-MM-dd";
+
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+    private static readonly IslandIcon Icon = new("\uE787");
+
+    public static ContentKey Page { get; } = new(ModuleId, ContentId);
+
+    /// <summary>Ayın görünen ilk günü; hafta pazartesi başlar.</summary>
+    public static DateOnly GridStart(DateOnly month)
+    {
+        var first = new DateOnly(month.Year, month.Month, 1);
+        return first.AddDays(-(((int)first.DayOfWeek + 6) % 7));
+    }
+
+    /// <param name="shown">Görünen ayın içinden bir gün.</param>
+    /// <param name="empty">Seçili günde etkinlik yokken yazan.</param>
+    public static IslandContent Build(IReadOnlyCollection<CalendarEvent> events, DateOnly shown, DateOnly selected, DateTimeOffset now, string empty = "Etkinlik yok")
+    {
+        var today = DateOnly.FromDateTime(now.LocalDateTime);
+        var start = GridStart(shown);
+        var days = Enumerable.Range(0, GridDays).Select(i => start.AddDays(i)).Select(d => new IslandDay(DayPrefix + d.ToString(DayFormat, CultureInfo.InvariantCulture),
+            d.Day.ToString(CultureInfo.InvariantCulture), d.ToString("d MMMM dddd", Turkish), d.Month != shown.Month, d == today, d == selected, events.Any(e => e.IsOn(d))));
+        var rows = events.Where(e => e.IsOn(selected)).OrderByDescending(e => e.AllDay).ThenBy(e => e.Start).ThenBy(e => e.Title, StringComparer.Ordinal)
+            .Select((e, i) => new IslandRow($"{i}", e.Title, Hours(e, selected), Note: e.Place));
+        var next = events.Where(e => !e.AllDay && e.Start > now && DateOnly.FromDateTime(e.Start.LocalDateTime) == today).MinBy(e => e.Start);
+        return new IslandContent(ContentId, "Takvim", Icon: Icon, PanelOnly: true, Layout: IslandLayout.Calendar,
+            Facts: next is null ? null : [new(ClosedSlot.Event, $"{Time(next.Start)} {next.Title}", Icon)])
+        {
+            Calendar = new IslandCalendar(shown.ToString("MMMM yyyy", Turkish), [.. days], (selected == today ? "Bugün · " : "") + selected.ToString("d MMMM dddd", Turkish), [.. rows], empty)
+            {
+                IsCurrent = (shown.Year, shown.Month) == (today.Year, today.Month) && selected == today,
+            },
+        };
+    }
+
+    public static IslandContent Soon(CalendarEvent e, int number, DateTimeOffset now)
+    {
+        int minutes = Math.Max(1, (int)Math.Ceiling((e.Start - now).TotalMinutes));
+        return new IslandContent(string.Create(CultureInfo.InvariantCulture, $"soon{number}"), e.Title, $"{minutes} dakika sonra · {Time(e.Start)}" + (e.Place is null ? "" : $" · {e.Place}"), Icon);
+    }
+
+    /// <returns>Gün düğmesi değilse <c>null</c>.</returns>
+    public static DateOnly? Day(string action) => action.StartsWith(DayPrefix, StringComparison.Ordinal)
+        && DateOnly.TryParseExact(action.AsSpan(DayPrefix.Length), DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
+    /// <summary>Başka günden süren veya ertesi güne geçen etkinliğin o gündeki saatleri.</summary>
+    private static string Hours(CalendarEvent e, DateOnly day)
+    {
+        if (e.AllDay)
+            return "Tüm gün";
+        bool before = DateOnly.FromDateTime(e.Start.LocalDateTime) < day;
+        bool after = e.End.LocalDateTime > day.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return e.Start == e.End ? Time(e.Start) : before && after ? "Tüm gün" : $"{(before ? "…" : Time(e.Start))}–{(after ? "…" : Time(e.End))}";
+    }
+
+    private static string Time(DateTimeOffset at) => at.LocalDateTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+}

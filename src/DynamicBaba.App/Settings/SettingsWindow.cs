@@ -11,6 +11,7 @@ using DynamicBaba.App.Island;
 using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
+using DynamicBaba.Core.Calendar;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Notifications;
@@ -31,15 +32,16 @@ public sealed class SettingsWindow : Window
     private readonly ModuleSwitches _switches;
     private readonly NoticeOptions _notices;
     private readonly PluginList _plugins;
+    private readonly CalendarLink _calendar;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar)
     {
-        (_state, _switches, _notices, _plugins) = (state, switches, notices, plugins);
+        (_state, _switches, _notices, _plugins, _calendar) = (state, switches, notices, plugins, calendar);
         Title = "DynamicBaba ayarları";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -109,10 +111,12 @@ public sealed class SettingsWindow : Window
         };
         state.Changed += SetColor;
         switches.Faulted += OnFaulted;
+        calendar.StatusChanged += OnCalendar;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
             switches.Faulted -= OnFaulted;
+            calendar.StatusChanged -= OnCalendar;
         };
         SetColor(state.Current);
         Rebuild();
@@ -138,6 +142,12 @@ public sealed class SettingsWindow : Window
         if (_build == Programs)
             Rebuild();
     }
+
+    private void OnCalendar() => Dispatcher.BeginInvoke(() =>
+    {
+        if (_build == General && _calendar.Address is not null)
+            Rebuild();
+    });
 
     private void Rebuild() => _page.Content = _build();
 
@@ -216,11 +226,31 @@ public sealed class SettingsWindow : Window
         }
     }
 
-    private StackPanel General() => Stack(Tiles(2,
-    [
-        new SettingsTile("Adayı göster", "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
-        new SettingsTile("Windows ile başlat", "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
-    ]));
+    private StackPanel General() => Stack(
+        Tiles(2,
+        [
+            new SettingsTile("Adayı göster", "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
+            new SettingsTile("Windows ile başlat", "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
+        ]),
+        Heading("Google Takvim"),
+        _calendar.Address is null ? CalendarField() : Stack(
+            Note(_switches.IsOn(CalendarContent.ModuleId) ? _calendar.Status : "Takvim programı kapalı; Programlar bölümünden açabilirsin."),
+            TextButton("Bağlantıyı kaldır", () =>
+            {
+                _calendar.Remove();
+                Rebuild();
+            })));
+
+    private StackPanel CalendarField() => Stack(
+        Field("Takvimin gizli iCal adresi", "Bağla", text =>
+        {
+            if (_calendar.Set(text) is { } error)
+                return error;
+            Rebuild();
+            return null;
+        }),
+        Note("Google Takvim'i tarayıcıda aç: Ayarlar › takvimin adı › Takvimi entegre et › \"iCal biçimindeki gizli adres\". Kopyalayıp buraya yapıştır. "
+            + "Bu adresi bilen takvimini okuyabilir; ada onu şifreleyip yalnızca bu bilgisayarda saklar ve takvimini değiştiremez."));
 
     private static void SetAutoStart(bool enabled)
     {
