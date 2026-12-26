@@ -45,7 +45,9 @@ h1, h2 { font-family: var(--display); letter-spacing: -.02em; line-height: 1.1; 
 .hero { padding: 132px 0 84px; }
 .hero h1 { max-width: 13ch; margin: 0 0 20px; font-size: clamp(42px, 7.4vw, 82px); font-weight: 700; }
 .hero p { max-width: 50ch; margin: 0 0 28px; font-size: 19px; }
-.status { display: inline-block; padding: 9px 18px; border-radius: 22px; background: var(--island); color: #fff; font-weight: 600; }
+.download { display: inline-block; padding: 12px 24px; border-radius: 26px; background: var(--island); color: #fff; font-weight: 600; text-decoration: none; }
+.download:hover { background: #2a2d31; }
+.hero .note { margin: 18px 0 0; font-size: 15px; color: var(--soft); }
 
 .part { display: grid; grid-template-columns: 1fr 2fr; gap: 20px 48px; padding: 60px 0; border-top: 1px solid var(--line); }
 .part:first-child { border-top: 0; }

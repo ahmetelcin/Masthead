@@ -5,8 +5,9 @@ move away and it closes. Built with C#, .NET 10 and WPF.
 
 [Website](https://ahmetelcin.github.io/Masthead/) · [Privacy policy](https://ahmetelcin.github.io/Masthead/privacy.html) · [Terms of use](https://ahmetelcin.github.io/Masthead/terms.html)
 
-> The first release is in progress, so there's no download yet. The interface is in English and Turkish: it follows
-> Windows, and you can change it under **General** in the settings.
+**[Download for Windows 11](https://github.com/ahmetelcin/Masthead/releases/latest/download/Masthead-Setup.exe)** · [Release notes](https://github.com/ahmetelcin/Masthead/releases/latest)
+
+The interface is in English and Turkish: it follows Windows, and you can change it under **General** in the settings.
 
 ## What it shows
 
