@@ -1,5 +1,4 @@
 using Masthead.Core.Content;
-using Masthead.Core.Languages;
 
 namespace Masthead.Core.State;
 
@@ -13,15 +12,12 @@ public enum IslandOpacity { Solid, Light, Clear }
 public enum IslandCorners { Round, Medium, Sharp }
 
 /// <summary>Hazır renkler. Zemin hep çok koyudur: yazılar beyazdır.</summary>
-public sealed record ThemeColors(string Id, Func<string> GetName, IslandTint Colors)
+public sealed record ThemeColors(string Id, string Name, IslandTint Colors)
 {
     public const string DefaultId = "classic", WindowsId = "windows";
 
     /// <summary>Windows'un vurgu rengi; uygulama okur ve değişince yeniler.</summary>
     public static Rgb WindowsAccent { get; set; } = new(0x4C, 0xC2, 0xFF);
-
-    /// <summary>Liste dil seçilmeden önce kurulur; ad ancak gösterilirken okunur.</summary>
-    public string Name => GetName();
 
     public IslandTint Tint => Id == WindowsId ? Colors with { Accent = WindowsAccent } : Colors;
 
@@ -29,18 +25,18 @@ public sealed record ThemeColors(string Id, Func<string> GetName, IslandTint Col
 
     public static IReadOnlyList<ThemeColors> All { get; } =
     [
-        new(DefaultId, () => Texts.Get("theme.classic"), new(new(0x17, 0x17, 0x1A), White)),
-        new(WindowsId, () => "Windows", new(new(0x20, 0x20, 0x20), White)),
-        new("black", () => Texts.Get("theme.black"), new(new(0, 0, 0), White)),
-        From("ocean", () => Texts.Get("theme.ocean"), 208, 0.6),
-        From("forest", () => Texts.Get("theme.forest"), 145, 0.5),
-        From("sunset", () => Texts.Get("theme.sunset"), 22, 0.6),
-        From("rose", () => Texts.Get("theme.rose"), 340, 0.5),
-        From("violet", () => Texts.Get("theme.violet"), 265, 0.5),
+        new(DefaultId, "Grafito", new(new(0x17, 0x17, 0x1A), White)),
+        new(WindowsId, "Windows", new(new(0x20, 0x20, 0x20), White)),
+        new("black", "Notturno", new(new(0, 0, 0), White)),
+        From("ocean", "Abisso", 208, 0.6),
+        From("forest", "Verdano", 145, 0.5),
+        From("sunset", "Tramonto", 22, 0.6),
+        From("rose", "Rosetta", 340, 0.5),
+        From("violet", "Sfiero", 265, 0.5),
     ];
 
     /// <summary>Şarkı renkleriyle aynı koyuluk ve açıklıkta.</summary>
-    private static ThemeColors From(string id, Func<string> name, double hue, double saturation) => new(id, name, new CoverColor(hue, saturation).Tint);
+    private static ThemeColors From(string id, string name, double hue, double saturation) => new(id, name, new CoverColor(hue, saturation).Tint);
 }
 
 /// <summary>Görünüm seçimleri. Birbirinden bağımsızdır: saydamlık ve köşeler, renk temadan da şarkıdan da gelse geçerlidir.</summary>
