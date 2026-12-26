@@ -17,8 +17,8 @@ public static class ClipContent
     public static ContentKey Page { get; } = new(ModuleId, ListId);
 
     /// <param name="copied">Az önce adadan yeniden kopyalanan.</param>
-    /// <returns>Geçmiş boşsa <c>null</c>.</returns>
-    public static IslandContent? List(IReadOnlyList<Clip> clips, int? copied, DateTimeOffset now) => clips.Count == 0 ? null
+    public static IslandContent List(IReadOnlyList<Clip> clips, int? copied, DateTimeOffset now) => clips.Count == 0
+        ? new IslandContent(ListId, "Pano", "Kopyaladıkların burada görünür.", Board, PanelOnly: true)
         : new IslandContent(ListId, "Pano", clips.Count.ToString(CultureInfo.InvariantCulture), Board, PanelOnly: true, Layout: IslandLayout.Inbox,
             Actions: [new(ClearAction, "Temizle")],
             Rows: [.. clips.Select(c => new IslandRow($"{c.Id}", c.Text is null ? "Resim" : Start(c.Text),

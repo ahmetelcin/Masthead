@@ -84,7 +84,7 @@ public class ClipTests
         Assert.Equal("Kopyalandı", list.Rows[1].Text);
         Assert.Equal(20, ClipContent.Copied(list.Rows[0].Action!));
         Assert.Equal(20, ClipContent.Peeked(list.Rows[0].Peek!));
-        Assert.Null(ClipContent.List([], null, Now));
+        Assert.Null(ClipContent.List([], null, Now).Rows); // Boşken de sayfa durur, ne işe yaradığı yazar.
     }
 
     [Fact]

@@ -30,7 +30,7 @@ public static class PageList
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), "Pil", "\uE83F"),
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
         new(PrivacyContent.Page, "Mikrofon ve kamera", "\uE720", "Kullanılırken görünür"),
-        new(ClipContent.Page, "Pano geçmişi", "\uE77F", "Bir şey kopyalayınca görünür"),
+        new(ClipContent.Page, "Pano geçmişi", "\uE77F"),
     ];
 
     /// <summary>Açılışta bir kez, ayarlar okunmadan önce.</summary>

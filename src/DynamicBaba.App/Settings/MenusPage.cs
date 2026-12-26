@@ -80,9 +80,9 @@ internal sealed class MenusPage : StackPanel
         foreach (var key in keys)
         {
             if (!_tiles.TryGetValue(key, out var tile))
-                _tiles[key] = tile = new SettingsTile(known[key].Name, known[key].Glyph, Shown(key), on => Set(key, on));
-            tile.IsChecked = Shown(key);
-            tile.Note = !_switches.IsOn(key.ModuleId) ? "Program kapalı"
+                _tiles[key] = tile = new SettingsTile(known[key].Name, known[key].Glyph, Lit(key), on => Set(key, on));
+            tile.IsChecked = Lit(key);
+            tile.Note = !_switches.IsOn(key.ModuleId) ? "Program kapalı, basınca açılır"
                 : _state.Available.Any(e => e.Key == key) ? null
                 : _state.Available.FirstOrDefault(e => e.Content.Replaces == key) is { } page ? $"{PageList.Describe(page).Name} sayfasında" : known[key].Note;
         }
@@ -99,12 +99,18 @@ internal sealed class MenusPage : StackPanel
     private bool IsUnusedPlugin(ContentKey key) =>
         !_switches.IsOn(key.ModuleId) && _switches.Choices.Any(c => c.IsPlugin && c.Id == key.ModuleId);
 
+    /// <summary>Kapalı programın sayfası menüde görünmez; kutusu da açık durmaz.</summary>
+    private bool Lit(ContentKey key) => _switches.IsOn(key.ModuleId) && Shown(key);
+
     private bool Shown(ContentKey key) => _state.Choices.Shows(_menu, key);
 
     private void Set(ContentKey key, bool on)
     {
-        if (on != Shown(key))
-            _last = on ? key : null;
+        if (on == Lit(key)) // Kutuyu kullanıcı değil, yenileme değiştirdi.
+            return;
+        _last = on ? key : null;
+        if (on && !_switches.IsOn(key.ModuleId))
+            _switches.Set(key.ModuleId, true);
         _state.SetChoices(_state.Choices.Set(_menu, key, on));
     }
 

@@ -19,6 +19,7 @@ public sealed class ClipboardModule : IIslandModule
     {
         _context = context;
         _watch = new ClipboardWatch(text => Change(() => _history.Add(text, DateTimeOffset.Now)), image => Change(() => _history.Add(image, DateTimeOffset.Now)), m => context.Log(m));
+        Change(() => { });
         await Task.Delay(Timeout.Infinite, ct);
     }
 
@@ -33,10 +34,7 @@ public sealed class ClipboardModule : IIslandModule
 
     private void Show()
     {
-        if (ClipContent.List(_history.Items, _copied, DateTimeOffset.Now) is { } list)
-            _context!.Publish(list);
-        else
-            _context!.Remove(ClipContent.ListId);
+        _context!.Publish(ClipContent.List(_history.Items, _copied, DateTimeOffset.Now));
         if (_history.Find(_peeked) is { } clip)
             _context.Publish(ClipContent.Detail(clip, clip.Id == _copied));
         else
