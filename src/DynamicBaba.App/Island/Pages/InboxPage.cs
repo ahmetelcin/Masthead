@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Content;
 
 namespace DynamicBaba.App.Island.Pages;
@@ -25,6 +26,8 @@ public sealed class InboxPage : Page
     private bool _asked;
     private int _group;
     private Button? _hovered;
+    /// <summary>Dosyalı satırda farenin basıldığı yer; biraz oynayınca sürükleme başlar.</summary>
+    private Point? _pressed;
 
     public InboxPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
@@ -58,7 +61,7 @@ public sealed class InboxPage : Page
         if (_asked || _all.Count == 0)
             return;
         _asked = true;
-        if (_all[0].Peek is { } peek)
+        if (_all.FirstOrDefault(r => r.Peek is not null)?.Peek is { } peek)
             Input.Action(Key, peek);
     }
 
@@ -98,6 +101,20 @@ public sealed class InboxPage : Page
             _peek.Start();
         };
         root.MouseLeave += (_, _) => _peek.Stop();
+        root.PreviewMouseLeftButtonDown += (_, e) => _pressed = root.Tag is IslandRow { Files: not null } ? e.GetPosition(root) : null;
+        root.PreviewMouseLeftButtonUp += (_, _) => _pressed = null;
+        root.PreviewMouseMove += (_, e) =>
+        {
+            if (_pressed is not { } from || e.LeftButton != MouseButtonState.Pressed || root.Tag is not IslandRow { Files: { } files })
+                return;
+            var moved = e.GetPosition(root) - from;
+            if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+            _pressed = null;
+            _peek.Stop();
+            root.ReleaseMouseCapture();
+            FileDrops.DragOut(root, files);
+        };
         _rows.Add((root, icon, label, note, text));
         return root;
     }

@@ -79,6 +79,8 @@ public sealed class IslandStateMachine(
     private ContentKey? _opened;
     /// <summary>Fare adayı açarken hangi içeriğin üstündeydi?</summary>
     private ContentKey? _over;
+    /// <summary>Adanın üstünde tutulan dosyanın bırakılacağı sayfa.</summary>
+    private ContentKey? _dropTo;
     private readonly HeldValues _held = new(time ?? TimeProvider.System);
     private DragSession? _drag;
 
@@ -161,7 +163,7 @@ public sealed class IslandStateMachine(
         Update();
     }
 
-    private bool IsOpen => _hovered || _pinned || _typing || _drag is not null;
+    private bool IsOpen => _hovered || _pinned || _typing || _drag is not null || _dropTo is not null;
 
     public void Publish(ContentKey key, IslandContent content) =>
         Publish(new ContentEntry(key, content, _time.GetTimestamp()));
@@ -248,6 +250,21 @@ public sealed class IslandStateMachine(
                 _notificationSkipped = true;
         }
         SetOpen(hovered, _pinned);
+    }
+
+    /// <summary>Dosya sürüklenirken fare olayları gelmez; ada bırakılacak sayfayla açılır ve açık kalır.</summary>
+    /// <param name="target">Sürükleme bitince <c>null</c>.</param>
+    public void SetDropping(ContentKey? target)
+    {
+        if (target == _dropTo || target is not null && _hidden != HideReasons.None)
+            return;
+        bool wasOpen = IsOpen;
+        _dropTo = target;
+        if (target is not null)
+            _menuOpen = false;
+        if (wasOpen && !IsOpen)
+            _notification = null;
+        Update();
     }
 
     /// <summary>Fareden bağımsız olarak adayı açık tutar veya bırakır.</summary>
@@ -409,6 +426,7 @@ public sealed class IslandStateMachine(
         {
             _hovered = _pinned = _typing = false;
             _drag = null;
+            _dropTo = null;
         }
         Update();
     }
@@ -477,6 +495,13 @@ public sealed class IslandStateMachine(
             _opened = _over = null;
         else if (!_wasExpanded)
             _opened = (Array.Find(pages, e => e.Key == _over) ?? Array.Find(pages, e => e.Content is { Layout: IslandLayout.Media, Playing: true }))?.Key;
+        if (_dropTo is not null && Array.Find(all, e => e.Key == _dropTo) is { } shelf)
+        {
+            // Gizlenmiş sayfa da bırakırken görünür; bıraktıktan sonra o sayfada kalınır.
+            if (!pages.Contains(shelf))
+                pages = [.. pages, shelf];
+            _opened = _dropTo;
+        }
         int page = _opened is null ? -1 : Array.FindIndex(pages, e => e.Key == _opened);
         if (page < 0)
             page = Array.FindIndex(pages, e => e.Key == _page);
@@ -487,7 +512,7 @@ public sealed class IslandStateMachine(
         var song = main?.Content is { Layout: IslandLayout.Media } media ? media : null;
         var face = activities.Length > 0 && song is null ? null
             : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
-        bool showsNotification = _notification is not null && !_notificationSkipped;
+        bool showsNotification = _notification is not null && !_notificationSkipped && _dropTo is null;
         if (mode != IslandMode.Expanded)
             (_menuOpen, _menuPage) = (false, null);
         var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage) : null;

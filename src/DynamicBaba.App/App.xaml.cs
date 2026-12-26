@@ -23,6 +23,7 @@ using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
 using DynamicBaba.Core.Privacy;
+using DynamicBaba.Core.Shelf;
 using DynamicBaba.Core.State;
 using DynamicBaba.Core.Timers;
 
@@ -30,7 +31,7 @@ namespace DynamicBaba.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
@@ -43,6 +44,7 @@ public partial class App : System.Windows.Application
         new(PrivacyContent.ModuleId, "Mikrofon ve kamera", () => new PrivacyModule(microphones)),
         new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
         new(ControlsContent.ModuleId, "Hızlı denetimler", () => new ControlsModule(microphones, closePanel)),
+        new(ShelfContent.ModuleId, "Dosya rafı", () => new ShelfModule(drops)),
         new(ClipContent.ModuleId, "Pano geçmişi", () => new ClipboardModule(), StartsOff: true),
     ];
 
@@ -50,7 +52,7 @@ public partial class App : System.Windows.Application
     private static PluginList Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops()).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
@@ -123,12 +125,15 @@ public partial class App : System.Windows.Application
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
 
+        var drops = new FileDrops();
+        drops.Attach(window, state, ShelfContent.Page);
+
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
-            () => Dispatcher.BeginInvoke(state.Close));
+            () => Dispatcher.BeginInvoke(state.Close), drops);
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
@@ -173,6 +178,8 @@ public partial class App : System.Windows.Application
                     state.SetHovered(wParam != 0, window.ContentAt(new Point((short)lParam, (short)(lParam >> 16))));
                 if (msg == 0x8000 + 9)
                     _settingsWindow?.TestDrag((int)wParam, new Point((short)lParam, (short)(lParam >> 16)));
+                if (msg == 0x8000 + 11)
+                    FileLog.Write("test", $"Bırakma {wParam}: {TestDrop.Run(source.Handle, (int)wParam, (ushort)lParam | (lParam >> 16 << 32), Option("dropfiles=")?.Split('|') ?? [])}");
                 return 0;
             });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
@@ -255,7 +262,7 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum).</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu).</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)

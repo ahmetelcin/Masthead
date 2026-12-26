@@ -14,7 +14,7 @@ public static class ContentRules
     public const int MaxSources = 12;
     public const int MaxRows = 8;
     /// <summary>Satırları sırayla gelen listede.</summary>
-    public const int MaxInboxRows = 20;
+    public const int MaxInboxRows = 21;
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
     public const int MaxFactText = 16;

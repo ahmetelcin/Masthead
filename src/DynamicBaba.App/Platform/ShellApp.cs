@@ -28,11 +28,11 @@ internal struct ShellSize
     public int Width, Height;
 }
 
-/// <summary>Uygulama kimliğinden Başlat menüsündeki adı ve ikonu bulur.</summary>
+/// <summary>Uygulama kimliğinden Başlat menüsündeki adı ve ikonu, dosyadan küçük resmini bulur.</summary>
 internal static partial class ShellApp
 {
     private const int IconSide = 48;
-    private const uint IconOnly = 4;
+    private const uint IconOnly = 4, ThumbnailOnly = 8;
 
     /// <summary>Uygulamanın Başlat menüsünde kaydı var mı?</summary>
     public static bool Exists(string appId) =>
@@ -43,7 +43,7 @@ internal static partial class ShellApp
         try
         {
             if (SHCreateItemFromParsingName($@"shell:AppsFolder\{appId}", 0, typeof(IShellItem).GUID, out var item) == 0 && item is not null)
-                return (Name(item), Icon((IShellItemImageFactory)item));
+                return (Name(item), Image((IShellItemImageFactory)item, IconSide, IconOnly));
         }
         catch (Exception e) when (e is COMException or InvalidCastException)
         {
@@ -63,6 +63,21 @@ internal static partial class ShellApp
         }
     }
 
+    /// <summary>Dosyanın küçük resmi, yoksa türünün simgesi.</summary>
+    /// <param name="thumbnailOnly">Yalnızca önizlemesi olan dosyalar (resim, video, belge).</param>
+    public static byte[]? FileImage(string path, int side, bool thumbnailOnly = false)
+    {
+        try
+        {
+            return SHCreateItemFromParsingName(path, 0, typeof(IShellItem).GUID, out var item) == 0 && item is not null
+                ? Image((IShellItemImageFactory)item, side, thumbnailOnly ? ThumbnailOnly : 0) : null;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return null; // Önizlemesi yok veya dosya okunamıyor.
+        }
+    }
+
     private static string Name(IShellItem item)
     {
         item.GetDisplayName(0, out nint name);
@@ -76,9 +91,9 @@ internal static partial class ShellApp
         }
     }
 
-    private static byte[]? Icon(IShellItemImageFactory item)
+    private static byte[]? Image(IShellItemImageFactory item, int side, uint flags)
     {
-        item.GetImage(new ShellSize { Width = IconSide, Height = IconSide }, IconOnly, out nint bitmap);
+        item.GetImage(new ShellSize { Width = side, Height = side }, flags, out nint bitmap);
         try
         {
             var image = Imaging.CreateBitmapSourceFromHBitmap(bitmap, 0, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());

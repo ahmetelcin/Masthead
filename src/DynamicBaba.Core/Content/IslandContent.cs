@@ -106,4 +106,8 @@ public sealed record ContentEntry(ContentKey Key, IslandContent Content, long Re
 /// <param name="Action">Tıklanınca gönderilen eylem.</param>
 /// <param name="Peek">Fare üstünde durunca gönderilen eylem.</param>
 public sealed record IslandRow(string Id, string Label, string Text, double? Value = null, IslandIcon? Icon = null, string? Note = null,
-    string? Action = null, string? Peek = null);
+    string? Action = null, string? Peek = null)
+{
+    /// <summary>Satır başka bir pencereye sürüklenince bırakılacak dosyaların tam yolları.</summary>
+    public IReadOnlyList<string>? Files { get; init; }
+}
