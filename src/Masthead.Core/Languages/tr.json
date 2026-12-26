@@ -309,6 +309,7 @@
 
   "menus.menu": "Menü",
   "menus.small": "Küçük ada",
+  "menus.nothingNow": "Şu an gösterecek bir şeyi yok",
   "menus.note": "Basınca açılır veya kapanır, sürükleyince sırası değişir. Sıra iki menüde de aynıdır.",
   "menus.noteBig": "Kapalı olanlar büyük menüde ok tuşunun arkasında durur.",
   "menus.programOff": "Kapalı, basınca açılır",

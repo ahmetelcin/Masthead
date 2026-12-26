@@ -23,6 +23,8 @@ internal sealed class MenusPage : StackPanel
     private PageMenu _menu = PageMenu.Big;
     /// <summary>Küçük adanın önizlemesinde görünen, son açılan sayfa.</summary>
     private ContentKey? _last;
+    /// <summary>Farenin veya klavyenin üstünde durduğu kutu; önizlemede onun sayfası açılır.</summary>
+    private ContentKey? _pointed;
 
     public MenusPage(IslandStateMachine state, ModuleSwitches switches, ContentView view, Brush tint)
     {
@@ -37,6 +39,8 @@ internal sealed class MenusPage : StackPanel
         }));
         Children.Add(SettingsParts.Stage(new Viewbox { Child = _preview, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(12) }, 262));
         Children.Add(_grid);
+        // Kutudan değil ızgaradan çıkınca: kutular arasındaki boşlukta önizleme geri dönüp titremesin.
+        _grid.MouseLeave += (_, _) => Point(null);
         Children.Add(_note);
 
         Loaded += (_, _) =>
@@ -64,13 +68,37 @@ internal sealed class MenusPage : StackPanel
             _grid.Press(at);
         else if (step == 1)
             _grid.Drag(at);
-        else
+        else if (step == 2)
             _grid.Release();
+        else
+            Point(_grid.InputHitTest(at) is FrameworkElement hit ? _tiles.FirstOrDefault(t => t.Value.IsAncestorOf(hit)) is { Value: not null } found ? found.Key : null : null);
     }
 
     private void OnChanged(IslandSnapshot snapshot) => RefreshPreview();
 
-    private void RefreshPreview() => _preview.Update(_state, _menu, _last);
+    private void RefreshPreview() => _preview.Update(_state, _menu, _last, _pointed,
+        _pointed is { } key && !_switches.IsOn(key.ModuleId) ? Texts.Get("menus.programOff") : Texts.Get("menus.nothingNow"));
+
+    private void Point(ContentKey? key)
+    {
+        if (key == _pointed || _grid.IsDragging)
+            return;
+        _pointed = key;
+        RefreshPreview();
+    }
+
+    private SettingsTile NewTile(ContentKey key, PageInfo page)
+    {
+        var tile = new SettingsTile(page.Name, page.Glyph, Lit(key), on => Set(key, on));
+        tile.MouseEnter += (_, _) => Point(key);
+        tile.GotKeyboardFocus += (_, _) => Point(key);
+        tile.LostKeyboardFocus += (_, _) =>
+        {
+            if (!_grid.IsMouseOver)
+                Point(null);
+        };
+        return tile;
+    }
 
     private void RefreshTiles()
     {
@@ -81,7 +109,7 @@ internal sealed class MenusPage : StackPanel
         foreach (var key in keys)
         {
             if (!_tiles.TryGetValue(key, out var tile))
-                _tiles[key] = tile = new SettingsTile(known[key].Name, known[key].Glyph, Lit(key), on => Set(key, on));
+                _tiles[key] = tile = NewTile(key, known[key]);
             tile.IsChecked = Lit(key);
             tile.Note = !_switches.IsOn(key.ModuleId) ? Texts.Get("menus.programOff")
                 : _state.Available.Any(e => e.Key == key) ? null

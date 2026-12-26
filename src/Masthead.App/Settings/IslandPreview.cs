@@ -16,6 +16,7 @@ internal sealed class IslandPreview : Border
     private readonly IslandAnimator _animator;
     private readonly PanelView _small;
     private readonly BigMenu _big;
+    private readonly TextBlock _empty = new() { Foreground = Brushes.White, Opacity = 0.7, Margin = new Thickness(40, 24, 40, 24) };
 
     public IslandPreview(ContentView view, Brush background)
     {
@@ -32,16 +33,35 @@ internal sealed class IslandPreview : Border
     }
 
     /// <param name="page">Küçük adada görünecek sayfa; yoksa çalan şarkı veya ilk sayfa.</param>
-    public void Update(IslandStateMachine state, PageMenu menu, ContentKey? page)
+    /// <param name="pointed">Üstünde durulan sayfa; bu menüde gizli olsa da görünür.</param>
+    /// <param name="empty">Üstünde durulanın sayfası yoksa yazılacak olan.</param>
+    public void Update(IslandStateMachine state, PageMenu menu, ContentKey? page, ContentKey? pointed, string empty)
     {
+        var shown = pointed is { } key ? IslandMenu.Find(state.Available, key) : null;
+        if (pointed is not null && shown is null)
+        {
+            _big.Stop();
+            _empty.Text = empty;
+            Child = _empty;
+            Opacity = 1;
+            return;
+        }
+        // Küçük menüde gizli sayfa soluk durur; büyükte zaten okun arkasındaki satırda görünür.
+        Opacity = menu == PageMenu.Small && shown is not null && !state.Choices.Shows(menu, pointed!.Value) ? 0.5 : 1;
         var now = state.Current with { Mode = IslandMode.Expanded, Notification = null, ShowsNotificationPage = false, Drag = null };
         if (menu == PageMenu.Big)
         {
             Child = _big.Root;
-            _big.Update(now with { Menu = IslandMenu.Create(state.Available, state.Choices) });
+            _big.Update(now with { Menu = IslandMenu.Create(state.Available, state.Choices, shown?.Key) with { Extra = shown?.Content is { Lyrics: not null, Timeline: not null } ? shown : null } });
             return;
         }
         _big.Stop();
+        if (shown is not null)
+        {
+            page = shown.Key;
+            if (!now.Contents.Contains(shown))
+                now = now with { Contents = [.. state.Available.Where(e => e == shown || now.Contents.Contains(e))] };
+        }
         if (now.Contents.Count == 0)
             return;
         Child = _small.Root;

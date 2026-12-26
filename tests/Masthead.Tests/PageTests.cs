@@ -97,6 +97,10 @@ public class PageTests
         Assert.Equal([new(song, Wide: true), new(mixer), new(battery)], IslandMenu.Home([battery, clock, song, mixer]));
         Assert.Equal([new(clock), new(Entry("volume"))], IslandMenu.Home([clock, Entry("mixer"), Entry("volume")]), CardKeys);
         Assert.Empty(IslandMenu.Home([]));
+        // Yerine geçilen sayfa sorulunca onun yerini alan gelir; o an olmayan uydurulmaz.
+        Assert.Equal((clock, null), (IslandMenu.Find([song, clock], clock.Key), IslandMenu.Find([song], clock.Key)));
+        var stand = Entry("yerine") with { Content = Entry("yerine").Content with { Replaces = clock.Key } };
+        Assert.Equal(stand, IslandMenu.Find([song, stand], clock.Key));
     }
 
     private static readonly EqualityComparer<HomeCard> CardKeys = EqualityComparer<HomeCard>.Create(

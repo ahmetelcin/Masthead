@@ -23,6 +23,10 @@ public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Card
         return new IslandMenu(all.FirstOrDefault(e => e.Key == page), Home(pinned), pinned, [.. all.Except(pinned)]);
     }
 
+    /// <returns>Sayfa veya onun yerine geçen; o an yoksa <c>null</c>.</returns>
+    public static ContentEntry? Find(IReadOnlyList<ContentEntry> all, ContentKey page) =>
+        all.FirstOrDefault(e => e.Key == page) ?? all.FirstOrDefault(e => e.Content.Replaces == page);
+
     /// <summary>Müzik (yoksa saat), söz, ses ve pil. O an olmayanın yeri boş kalmaz.</summary>
     public static IReadOnlyList<HomeCard> Home(IReadOnlyList<ContentEntry> pages)
     {

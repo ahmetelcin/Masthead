@@ -316,6 +316,7 @@
 
   "menus.menu": "Menu",
   "menus.small": "Small island",
+  "menus.nothingNow": "Nothing to show right now",
   "menus.note": "Click to turn a page on or off, drag to change the order. The order is the same in both menus.",
   "menus.noteBig": "Pages that are off stay behind the arrow button in the big menu.",
   "menus.programOff": "Off, click to turn on",
