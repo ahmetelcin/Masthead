@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masthead: your day at the top of the screen</title>
+  <meta name="description" content="Masthead is a free Windows 11 app that shows the time, music, calendar, notifications and weather in a small pill at the top of the screen.">
+  <meta name="theme-color" content="#c9d6d3">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="screen">
+    <header class="wrap bar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30">Masthead</a>
+      <a href="https://github.com/ahmetelcin/Masthead">GitHub</a>
+    </header>
+    <div class="stage">
+      <button class="island" type="button" aria-expanded="false" aria-label="Example of the island: select to open or close it">
+        <span class="closed"><span>16:20</span><span class="dim">19:30 Match</span></span>
+        <span class="open" aria-hidden="true">
+          <span class="week"><span class="dim">Mo</span><span class="dim">Tu</span><span class="dim">We</span><span class="dim">Th</span><span class="dim">Fr</span><span class="dim">Sa</span><span class="dim">Su</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span class="today">26</span><span>27</span></span>
+          <span class="event"><span class="dim">19:30–20:30</span><b>Match</b></span>
+          <span class="event"><span class="dim">22:30–23:30</span><b>Game night</b></span>
+        </span>
+      </button>
+    </div>
+    <main class="wrap hero">
+      <h1>Your day at the top of the screen.</h1>
+      <p>Masthead is a small black pill for Windows 11. It shows the time, your music, your next event. Point at it and it opens; move away and it gets out of your way.</p>
+      <span class="status">Free. First release in progress.</span>
+    </main>
+  </div>
+
+  <div class="wrap">
+    <section class="part">
+      <h2>What it shows</h2>
+      <dl>
+        <dt>Music</dt><dd>The song, its cover and controls, with lyrics in time for Spotify.</dd>
+        <dt>Calendar</dt><dd>Your week or month, events from Google Calendar or Windows, and a reminder ten minutes before each one starts.</dd>
+        <dt>Notifications</dt><dd>New messages with their buttons, and a reply box when the app supports it.</dd>
+        <dt>Weather</dt><dd>Now, the next hours and five days, for a city you type in.</dd>
+        <dt>Sound and quick controls</dt><dd>Volume for each app, sound output, Wi-Fi, Bluetooth, brightness and microphone.</dd>
+        <dt>Small tools</dt><dd>A timer, a clipboard history, a shelf for files you're moving, battery levels, and a dot when an app uses your microphone or camera.</dd>
+      </dl>
+    </section>
+    <section class="part">
+      <h2>You choose what's on it</h2>
+      <div>
+        <p>Every part can be turned off and put in your own order. You decide what the closed pill shows, and it hides itself when a game or video is full screen.</p>
+        <p>The interface is in Turkish for now.</p>
+      </div>
+    </section>
+    <section class="part">
+      <h2>It stays on your PC</h2>
+      <div>
+        <p>Masthead has no server, no account of its own and no analytics. Notifications and copied text are kept only in memory. It goes online for lyrics, and for weather or your calendar once you set them up.</p>
+        <p>The <a href="privacy.html">privacy policy</a> lists every address it contacts and what it sends.</p>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="Footer">
+        <a href="privacy.html">Privacy policy</a>
+        <a href="https://github.com/ahmetelcin/Masthead">Source code</a>
+        <a href="https://github.com/ahmetelcin/Masthead/issues">Contact</a>
+      </nav>
+      <p>Masthead isn't affiliated with Google, Microsoft, Spotify, SteelSeries or ASUS. Their names are trademarks of their owners.</p>
+    </div>
+  </footer>
+  <script>
+    const island = document.querySelector(".island");
+    const set = open => island.setAttribute("aria-expanded", open);
+    // Dokunmada yalnızca tıklama açıp kapatır; farede üstüne gelmek yeter.
+    island.addEventListener("pointerenter", e => e.pointerType === "mouse" && set(true));
+    island.addEventListener("pointerleave", e => e.pointerType === "mouse" && set(false));
+    island.addEventListener("click", e => (e.detail === 0 || e.pointerType !== "mouse") && set(island.getAttribute("aria-expanded") !== "true"));
+  </script>
+</body>
+</html>
