@@ -11,10 +11,12 @@ using Masthead.App.Island;
 using Masthead.App.Logging;
 using Masthead.App.Modules;
 using Masthead.App.Platform;
+using Masthead.App.Updates;
 using Masthead.Core.Calendar;
 using Masthead.Core.Clipboard;
 using Masthead.Core.Content;
 using Masthead.Core.Display;
+using Masthead.Core.Updates;
 using Masthead.Core.Weather;
 using Masthead.Core.Languages;
 using Masthead.Core.Modules;
@@ -43,15 +45,19 @@ internal sealed class SettingsWindow : Window
     private readonly HotKey _hotKey;
     private readonly IslandScreens _screens;
     private readonly ClipOptions _clips;
+    private readonly Updater _updater;
+    private readonly CrashFile _crash;
+    private readonly Action<Uri> _openPage;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+    private readonly RadioButton _general;
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -87,6 +93,7 @@ internal sealed class SettingsWindow : Window
             };
             tabs.Children.Add(tab);
         }
+        _general = (RadioButton)tabs.Children[^1];
         var cross = new TextBlock { Text = "\uE8BB", FontSize = 11 };
         cross.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
         var close = new Button { Content = cross };
@@ -128,6 +135,8 @@ internal sealed class SettingsWindow : Window
         google.Changed += OnGeneral;
         city.StatusChanged += OnCity;
         screens.AvailableChanged += OnGeneral;
+        updater.Changed += OnGeneral;
+        crash.Changed += OnGeneral;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
@@ -137,6 +146,8 @@ internal sealed class SettingsWindow : Window
             google.Changed -= OnGeneral;
             city.StatusChanged -= OnCity;
             screens.AvailableChanged -= OnGeneral;
+            updater.Changed -= OnGeneral;
+            crash.Changed -= OnGeneral;
         };
         SetColor(state.Current);
         Rebuild();
@@ -153,6 +164,8 @@ internal sealed class SettingsWindow : Window
         _view.SetTheme(color);
         _tint.Set(color);
     }
+
+    public void ShowGeneral() => _general.IsChecked = true;
 
     internal void TestDrag(int step, Point at) => (_page.Content as MenusPage)?.TestDrag(step, at);
 
@@ -303,11 +316,14 @@ internal sealed class SettingsWindow : Window
     }
 
     private StackPanel General() => Stack(
+        CrashSection(),
         Tiles(2,
         [
             new SettingsTile(Texts.Get("general.show"), "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
             new SettingsTile(Texts.Get("general.autostart"), "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
         ]),
+        Heading(Texts.Get("general.updates")),
+        UpdateSection(),
         Heading(Texts.Get("general.language")),
         LanguageSection(),
         Heading(Texts.Get("general.screen")),
@@ -335,6 +351,48 @@ internal sealed class SettingsWindow : Window
                 _city.Remove();
                 Rebuild();
             })));
+
+    private StackPanel UpdateSection()
+    {
+        var section = Stack(Note(Texts.Format("general.version", ("version", _updater.Current))));
+        if (!_updater.IsAvailable)
+        {
+            section.Children.Add(Note(Texts.Get("update.unavailable")));
+            return section;
+        }
+        section.Children.Add(Chips(Texts.Get("general.updates"), [(UpdateMode.Ask, Texts.Get("update.ask")), (UpdateMode.Automatic, Texts.Get("update.automatic")), (UpdateMode.Off, Texts.Get("update.off"))],
+            _updater.Mode, _updater.SetMode));
+        section.Children.Add(Note(Texts.Get("update.note")));
+        if (_updater.Status.Length > 0)
+            section.Children.Add(Note(_updater.Status));
+        if (_updater.Busy)
+            return section;
+        if (_updater.Found is { } found)
+        {
+            section.Children.Add(TextButton(Texts.Format("update.install", ("version", found.Version)), () => _ = _updater.InstallAsync()));
+            section.Children.Add(TextButton(Texts.Get("update.notes"), () => _openPage(_updater.Notes!)));
+        }
+        else
+            section.Children.Add(TextButton(Texts.Get("update.check"), () => _ = _updater.CheckNowAsync()));
+        return section;
+    }
+
+    /// <summary>Gidecek yazının tamamı burada görünür; adresi açmak bile hiçbir şey göndermez, formu kullanıcı gönderir.</summary>
+    private StackPanel CrashSection() => _crash.Report is not { } report ? new StackPanel() : Stack(
+        Heading(Texts.Get("crash.heading")),
+        Note(Texts.Get("crash.note")),
+        new ScrollViewer
+        {
+            MaxHeight = 150,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new TextBlock { Text = report.Title + "\n\n" + report.Text.TrimEnd(), FontFamily = new FontFamily("Consolas"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) },
+        },
+        TextButton(Texts.Get("crash.send"), () =>
+        {
+            _openPage(report.Address);
+            _crash.Delete();
+        }),
+        TextButton(Texts.Get("crash.delete"), _crash.Delete));
 
     private StackPanel ScreenSection()
     {

@@ -254,7 +254,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                 Open(notice, all);
                 break;
             case NoticeContent.CopyAction:
-                if (Copy(NoticeContent.Copied(notice)))
+                if (Copy(NoticeContent.Copied(notice), NoticeContent.CopiesCode(notice)))
                     _copied = notice.Id;
                 Show();
                 break;
@@ -285,11 +285,14 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             _reader!.Remove(notice.Id);
     }
 
-    private bool Copy(string text) => Application.Current.Dispatcher.Invoke(() =>
+    private bool Copy(string text, bool secret) => Application.Current.Dispatcher.Invoke(() =>
     {
         try
         {
-            Clipboard.SetDataObject(text, copy: true);
+            var data = new DataObject(DataFormats.UnicodeText, text);
+            if (secret)
+                ClipboardWatch.MarkPrivate(data);
+            Clipboard.SetDataObject(data, copy: true);
             return true;
         }
         catch (COMException e)

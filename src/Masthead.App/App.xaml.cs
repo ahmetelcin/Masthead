@@ -14,12 +14,14 @@ using Masthead.App.Modules;
 using Masthead.App.Platform;
 using Masthead.App.Settings;
 using Masthead.App.Tray;
+using Masthead.App.Updates;
 using Masthead.Core.Audio;
 using Masthead.Core.Bluetooth;
 using Masthead.Core.Content;
 using Masthead.Core.Clipboard;
 using Masthead.Core.Calendar;
 using Masthead.Core.Controls;
+using Masthead.Core.Diagnostics;
 using Masthead.Core.Display;
 using Masthead.Core.Indicators;
 using Masthead.Core.Languages;
@@ -31,6 +33,7 @@ using Masthead.Core.Privacy;
 using Masthead.Core.Shelf;
 using Masthead.Core.State;
 using Masthead.Core.Timers;
+using Masthead.Core.Updates;
 using Masthead.Core.Weather;
 
 namespace Masthead.App;
@@ -78,6 +81,8 @@ public partial class App : System.Windows.Application
     private WindowsFlyout? _flyout;
     private TrayIcon? _tray;
     private Action? _save;
+    private Updater? _updater;
+    private string[] _args = [];
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -97,8 +102,14 @@ public partial class App : System.Windows.Application
         // yazılımsal çizim daha ucuz: ölçümde animasyon CPU'su ~%40, özel bellek ~%70 azaldı.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
+        // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
+        string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        _args = e.Args;
+        var crash = new CrashFile(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "crash.txt") : Option("crashfile="));
         AppDomain.CurrentDomain.UnhandledException += (_, a) =>
         {
+            if (a.ExceptionObject is Exception error)
+                crash.Write(error);
             WindowsBanner.Release();
             _flyout?.Release();
             WindowsTones.Release();
@@ -110,8 +121,6 @@ public partial class App : System.Windows.Application
             a.SetObserved();
         };
 
-        // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
-        string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
         string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
@@ -131,12 +140,15 @@ public partial class App : System.Windows.Application
         state.PanelChanged += _modules.SetPanelOpen;
         state.LayoutsChanged += SendSlots;
         SendSlots();
-        // Değişen eklentinin bildirimi bir modülün değildir; düğmesine adanın kendisi bakar.
-        Action<string, string>? answer = null;
+        // Bunlar bir modülün sorusu değildir; düğmelerine adanın kendisi bakar. (içerik, düğme)
+        var answers = new Dictionary<string, Action<string, string>>(StringComparer.Ordinal);
         var input = new IslandInput((key, action) =>
             {
-                if (key.ModuleId == PluginNotice.ModuleId)
-                    answer?.Invoke(key.ContentId, action);
+                if (answers.TryGetValue(key.ModuleId, out var answer))
+                {
+                    state.Remove(key);
+                    answer(key.ContentId, action);
+                }
                 else
                     _modules.InvokeAction(key, action);
             }, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
@@ -193,20 +205,47 @@ public partial class App : System.Windows.Application
             FileLog.Write("plugins", $"{id} didn't start: its files changed since it was approved");
             state.Notify(PluginNotice.Changed(id, plugins.Usable.First(p => p.Id == id).Name));
         });
-        answer = (id, action) =>
+        answers[PluginNotice.ModuleId] = (id, action) => switches.Set(id, action == PluginNotice.TrustAction);
+        answers[CrashNotice.ModuleId] = (_, action) =>
         {
-            state.Remove(new(PluginNotice.ModuleId, id));
-            switches.Set(id, action == PluginNotice.TrustAction);
+            if (action == CrashNotice.ShowAction)
+                OpenSettings(general: true);
+            else
+                crash.Delete();
+        };
+        // "updatehost=adres" ve "updatekey=anahtar" yalnızca Debug derlemesinde geçer.
+        var updater = _updater = new Updater(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "updates.json") : Option("updatefile="),
+            settings.Updates, Option("updatehost="), Option("updatekey="))
+        {
+            // Raftaki dosyalar yeniden açılınca kaybolur, susturulmuş mikrofon açılabilir.
+            IsQuiet = () => NativeMethods.IdleTime() > TimeSpan.FromMinutes(5) && state.Current.Sensors == SensorUse.None
+                && state.Current.Mode != IslandMode.Expanded && state.Current.Contents.All(c => c.Key != ShelfContent.Page),
+            Ask = version =>
+            {
+                if (state.Hidden != HideReasons.None)
+                    return false;
+                state.Notify(UpdateNotice.Build(version));
+                return true;
+            },
+            Close = Shutdown,
+        };
+        answers[UpdateNotice.ModuleId] = async (_, action) =>
+        {
+            if (action != UpdateNotice.InstallAction)
+                return;
+            OpenSettings(general: true); // İndirme ve olası sorun orada görünür.
+            await updater.InstallAsync();
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode });
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
             hotKey.Changed += _save;
             screens.Changed += _save;
             clips.Changed += _save;
+            updater.ModeChanged += _save;
             trust.Changed += () => Dispatcher.BeginInvoke(_save);
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
@@ -215,9 +254,12 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
+        _ = updater.RunAsync();
+        if (crash.Report is not null)
+            state.Notify(CrashNotice.Build());
         if (test is null || test.Contains("flyout"))
         {
             var flyout = _flyout = new WindowsFlyout();
@@ -243,6 +285,8 @@ public partial class App : System.Windows.Application
                     OpenSettings();
                 if (msg == 0x8000 + 10)
                     (wParam < 2 ? controller : screens.Last).SetHovered(wParam is 1 or 3, new Point((short)lParam, (short)(lParam >> 16)));
+                if (msg == 0x8000 + 15)
+                    Dispatcher.BeginInvoke(() => throw new InvalidOperationException("crash test: secret text"));
                 if (msg == 0x8000 + 13)
                     testMouse = ((short)lParam, (short)(lParam >> 16));
                 if (msg == 0x8000 + 14 && screens.Available.ElementAtOrDefault((int)wParam) is { } blocked)
@@ -260,7 +304,7 @@ public partial class App : System.Windows.Application
                 state.TogglePinned();
             return;
         }
-        _tray = new TrayIcon(state, testModule, OpenSettings, Shutdown);
+        _tray = new TrayIcon(state, testModule, () => OpenSettings(), Shutdown);
         FileLog.Write("app", "Started");
     }
 
@@ -284,7 +328,7 @@ public partial class App : System.Windows.Application
         }, DispatcherPriority.ApplicationIdle);
     }
 
-    private void OpenSettings()
+    private void OpenSettings(bool general = false)
     {
         if (_settingsWindow is null)
         {
@@ -295,6 +339,8 @@ public partial class App : System.Windows.Application
                 FileLog.Write("settings", $"Window opened in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             _settingsWindow.Show();
         }
+        if (general)
+            _settingsWindow.ShowGeneral();
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
         if (_settingsWindow.ShowActivated)
@@ -336,7 +382,7 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, son ekrandaki ada için 3/2; lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı, 3 adada değil ve fare düğmesi basılı), + 13: farenin ekrandaki yeri (lParam),
-    /// + 14: ekranda (wParam: sırası) tam ekran program açıldı veya kapandı (lParam 1/0).</summary>
+    /// + 14: ekranda (wParam: sırası) tam ekran program açıldı veya kapandı (lParam 1/0), + 15: çök.</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)
@@ -371,8 +417,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            string[] kept = [.. args.TakeWhile(a => a != RestartArgument), RestartArgument, Environment.ProcessId.ToString(CultureInfo.InvariantCulture)];
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, kept) { UseShellExecute = false })?.Dispose();
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, RestartArgs(args)) { UseShellExecute = false })?.Dispose();
             Shutdown();
         }
         catch (Win32Exception e)
@@ -380,6 +425,9 @@ public partial class App : System.Windows.Application
             FileLog.Write("app", "Couldn't restart", e);
         }
     }
+
+    private static string[] RestartArgs(string[] args) =>
+        [.. args.TakeWhile(a => a != RestartArgument), RestartArgument, Environment.ProcessId.ToString(CultureInfo.InvariantCulture)];
 
     private static void WaitForPrevious(string[] args)
     {
@@ -406,5 +454,6 @@ public partial class App : System.Windows.Application
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
         _singleInstance?.Dispose();
         base.OnExit(e);
+        _updater?.Finish(RestartArgs(_args));
     }
 }

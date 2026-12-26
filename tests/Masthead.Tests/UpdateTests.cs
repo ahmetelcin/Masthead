@@ -1,0 +1,110 @@
+using Masthead.App.Updates;
+using Masthead.Core.State;
+using Masthead.Core.Updates;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Crypto.Signers;
+using Org.BouncyCastle.Security;
+
+namespace Masthead.Tests;
+
+public sealed class UpdateTests : IDisposable
+{
+    private readonly string _exe = Path.GetTempFileName();
+    private readonly Ed25519PrivateKeyParameters _key = new(new SecureRandom());
+
+    public UpdateTests() => File.WriteAllText(_exe, "yeni sürüm");
+
+    public void Dispose() => File.Delete(_exe);
+
+    private static string PublicOf(Ed25519PrivateKeyParameters key) => Convert.ToBase64String(key.GeneratePublicKey().GetEncoded());
+
+    private static string Sign(Ed25519PrivateKeyParameters key, byte[] message)
+    {
+        var signer = new Ed25519Signer();
+        signer.Init(true, key);
+        signer.BlockUpdate(message, 0, message.Length);
+        return Convert.ToBase64String(signer.GenerateSignature());
+    }
+
+    [Fact]
+    public void Signed_file_is_accepted()
+    {
+        string hash = UpdateSignature.HashFile(_exe);
+        Assert.Equal(UpdateCheck.Valid, UpdateSignature.Verify(_exe, $"{hash}  Masthead.exe\n", Sign(_key, UpdateSignature.MessageFor(hash)) + "\n", PublicOf(_key)));
+    }
+
+    [Fact]
+    public void Changed_file_is_refused_even_with_a_matching_hash()
+    {
+        string signature = Sign(_key, UpdateSignature.MessageFor(UpdateSignature.HashFile(_exe)));
+        string oldHash = UpdateSignature.HashFile(_exe);
+        File.AppendAllText(_exe, "!");
+        Assert.Equal(UpdateCheck.WrongHash, UpdateSignature.Verify(_exe, oldHash, signature, PublicOf(_key)));
+        // Sunucuyu ele geçiren, özeti de değiştirir; imzayı üretemez.
+        Assert.Equal(UpdateCheck.BadSignature, UpdateSignature.Verify(_exe, UpdateSignature.HashFile(_exe), signature, PublicOf(_key)));
+    }
+
+    [Fact]
+    public void Other_key_other_purpose_and_broken_values_are_refused()
+    {
+        string hash = UpdateSignature.HashFile(_exe), good = Sign(_key, UpdateSignature.MessageFor(hash));
+        Assert.Equal(UpdateCheck.BadSignature, UpdateSignature.Verify(_exe, hash, Sign(new(new SecureRandom()), UpdateSignature.MessageFor(hash)), PublicOf(_key)));
+        Assert.Equal(UpdateCheck.BadSignature, UpdateSignature.Verify(_exe, hash, Sign(_key, System.Text.Encoding.UTF8.GetBytes("nimbus-update-v1\n" + hash)), PublicOf(_key)));
+        foreach (string signature in new[] { "", "??", "AAAA", good[..^8] })
+            Assert.Equal(UpdateCheck.BadSignature, UpdateSignature.Verify(_exe, hash, signature, PublicOf(_key)));
+        Assert.Equal(UpdateCheck.BadSignature, UpdateSignature.Verify(_exe, hash, good, ""));
+        Assert.Equal(UpdateCheck.WrongHash, UpdateSignature.Verify(_exe, "", good, PublicOf(_key)));
+    }
+
+    [Theory]
+    [InlineData("v1.2.3", "1.2.3")]
+    [InlineData("1.2", "1.2.0")]
+    [InlineData("v1.2.3/../../x", null)]
+    [InlineData("v1.2.3-beta", null)]
+    [InlineData("v1.2.3\n", null)]
+    [InlineData("v١.٢", null)]
+    [InlineData("99999999999.1", null)]
+    [InlineData("", null)]
+    public void Only_a_version_is_a_tag(string tag, string? version) => Assert.Equal(version, UpdateRules.ParseTag(tag)?.Version.ToString());
+
+    [Theory]
+    [InlineData("""{"tag_name":"v1.1.0"}""", "v1.1.0")]
+    [InlineData("""{"tag_name":5}""", null)]
+    [InlineData("""{"message":"Not Found"}""", null)]
+    [InlineData("[]", null)]
+    [InlineData("<html>", null)]
+    public void Reads_the_latest_release(string json, string? tag) => Assert.Equal(tag, UpdateRules.ParseLatest(json)?.Tag);
+
+    [Fact]
+    public void Older_or_relabelled_program_is_refused()
+    {
+        Version old = new(1, 0, 0), now = new(1, 1, 0), next = new(1, 2, 0);
+        Assert.True(UpdateRules.Fits(next, next, now));
+        Assert.False(UpdateRules.Fits(old, next, now));
+        Assert.False(UpdateRules.Fits(old, old, now));
+        Assert.False(UpdateRules.Fits(now, now, now));
+        Assert.Equal(next, UpdateRules.ParseProduct("1.2.0+13056c9"));
+        Assert.Equal(new Version(0, 0, 0), UpdateRules.ParseProduct(null));
+    }
+
+    [Fact]
+    public void Asks_once_a_day_and_at_once_for_a_newer_one()
+    {
+        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        Assert.False(new UpdateState().ShouldAsk(now));
+        var asked = UpdateState.Parse(new UpdateState(now, "v1.1.0", "v1.1.0", now).Serialize());
+        Assert.False(asked.ShouldAsk(now.AddHours(23)));
+        Assert.True(asked.ShouldAsk(now.AddHours(24)));
+        Assert.True((asked with { Tag = "v1.2.0" }).ShouldAsk(now.AddHours(1)));
+        Assert.True(UpdateRules.IsDue(now, UpdateRules.CheckEvery, now.AddDays(-3))); // Saat geri alınmış.
+        Assert.Equal(new UpdateState(), UpdateState.Parse("bozuk"));
+    }
+
+    [Fact]
+    public void Mode_is_kept_in_the_settings()
+    {
+        var saved = IslandSettings.Empty with { Updates = UpdateMode.Automatic };
+        Assert.Equal(UpdateMode.Automatic, IslandSettings.Parse(saved.Serialize())!.Updates);
+        Assert.Equal(UpdateMode.Ask, IslandSettings.Parse("{}")!.Updates);
+    }
+}

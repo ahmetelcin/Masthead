@@ -87,6 +87,16 @@ The sign-in token, the iCal address and events kept on the island are stored enc
 Time-synced lyrics for the song playing in Spotify, in the second menu or in a small pill that doesn't block clicks. They come
 from [LRCLIB](https://lrclib.net), which receives only the song and artist names. If you turn lyrics off, nothing is sent.
 
+## Updates
+
+Once a day Masthead asks GitHub for the newest version. Under **General** in the settings, choose whether it asks you first,
+installs on its own while you're away from the PC, or never checks. An update is installed only if its Ed25519 signature matches
+the key built into your copy, and it's newer than your version. Otherwise the file is deleted. Builds you make yourself don't
+update themselves.
+
+If Masthead crashes, it asks the next time it starts whether you want to report it. You see the whole text first, and it's sent
+only if you submit the form on GitHub yourself.
+
 ## Build from source
 
 You need Windows 11 and the .NET 10 SDK.
@@ -100,6 +110,15 @@ dotnet test tests/Masthead.Tests
 ```
 
 Settings are stored in `%LOCALAPPDATA%\Masthead\settings.json`.
+
+**Release build:** one `Masthead.exe` that also runs without .NET installed. The version is in `Masthead.App.csproj`.
+
+```powershell
+dotnet publish src/Masthead.App -c Release -r win-x64 -o artifacts/release
+```
+
+`tools/MastheadSign` creates the signing key (`keygen`) and signs the exe (`sign`). The key is encrypted with a passphrase and
+can't be saved inside a git repository. A fork that publishes its own updates needs its own key and address.
 
 **Google sign-in (optional):** create an OAuth client of type **Desktop app** in Google Cloud, then save its JSON as
 `src/Masthead.App/client_secret.json`. Git ignores this file. Without it, everything else works and the sign-in button isn't

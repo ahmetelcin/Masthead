@@ -22,8 +22,9 @@ internal sealed partial class ClipboardWatch : IDisposable
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(120);
 
     /// <summary>"Bunu kaydetme" işaretleri. İlk ikisinin varlığı yeter, öteki ikisi 0 ise geçerlidir.</summary>
-    private static readonly uint Excluded = RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"),
-        Ignored = RegisterClipboardFormatW("Clipboard Viewer Ignore");
+    private static readonly uint Excluded = RegisterClipboardFormatW(ExcludedFormat),
+        Ignored = RegisterClipboardFormatW(IgnoredFormat);
+    private const string ExcludedFormat = "ExcludeClipboardContentFromMonitorProcessing", IgnoredFormat = "Clipboard Viewer Ignore";
     private const string AllowFormat = "CanIncludeInClipboardHistory", CloudFormat = "CanUploadToCloudClipboard", PngFormat = "PNG";
 
     private readonly Action<string> _text;
@@ -46,6 +47,13 @@ internal sealed partial class ClipboardWatch : IDisposable
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         _dispatcher = ready.Task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>Windows'un pano geçmişi (Win+V), bulut panosu ve başka pano programları bunu kaydetmez.</summary>
+    public static void MarkPrivate(DataObject data)
+    {
+        foreach (string format in new[] { ExcludedFormat, IgnoredFormat, AllowFormat, CloudFormat })
+            data.SetData(format, new MemoryStream(new byte[sizeof(int)]));
     }
 
     private void Run(TaskCompletionSource<Dispatcher> ready)

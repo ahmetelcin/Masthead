@@ -6,5 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Türkçe sistemde "VID".ToLower() "vıd", 0.5 ise "0,5" olur: kültür her yerde açıkça belirtilsin. -->
     <WarningsAsErrors>$(WarningsAsErrors);CA1304;CA1305;CA1307;CA1309;CA1310;CA1311</WarningsAsErrors>
+    <!-- Çökme raporunda satır numarası olsun; ama bu bilgisayarın klasör yolu ve kullanıcı adı exe'de kalmasın. -->
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>
 </Project>

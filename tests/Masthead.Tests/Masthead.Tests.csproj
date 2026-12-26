@@ -5,9 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Testler kaynak dosyalarını derlemedeki yollarından bulur. -->
+    <PathMap></PathMap>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -31,6 +34,10 @@
   <ItemGroup>
     <Compile Include="..\..\src\Plugins\Masthead.GHelper\Texts.cs;..\..\src\Plugins\Masthead.GHelper\AsusContent.cs;..\..\src\Plugins\Masthead.GHelper\GHelperConfig.cs" LinkBase="GHelper" />
     <Compile Include="..\..\src\Plugins\Masthead.SteelSeries\Texts.cs;..\..\src\Plugins\Masthead.SteelSeries\Sonar*.cs;..\..\src\Plugins\Masthead.SteelSeries\EarbudContent.cs;..\..\src\Plugins\Masthead.SteelSeries\OutputChoice.cs;..\..\src\Plugins\Masthead.SteelSeries\GameBudsProtocol.cs" Exclude="..\..\src\Plugins\Masthead.SteelSeries\SonarModule.cs;..\..\src\Plugins\Masthead.SteelSeries\SonarClient.cs" LinkBase="SteelSeries" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Masthead.App\Updates\UpdateSignature.cs" LinkBase="Updates" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,6 +6,13 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <AssemblyName>Masthead</AssemblyName>
     <RootNamespace>Masthead.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Masthead</Product>
+    <AssemblyTitle>Masthead</AssemblyTitle>
+    <Company>Ahmet Elçin</Company>
+    <Copyright>Copyright (c) 2026 Ahmet Elçin</Copyright>
+    <ApplicationIcon>Assets\Masthead.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
     <UseWPF>true</UseWPF>
     <!-- Yalnızca tray simgesi için. -->
     <UseWindowsForms>true</UseWindowsForms>
@@ -17,6 +24,13 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
+  <!-- Yayınlanan tek exe: dotnet publish src/Masthead.App -c Release -r win-x64. .NET kurulu olması gerekmez. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
@@ -26,6 +40,11 @@
     <EmbeddedResource Include="Assets\Tones\*.wav" LogicalName="tones/%(Filename)%(Extension)" />
     <!-- Google girişi için; git'te yoktur. Yoksa derleme sürer, giriş düğmesi görünmez. -->
     <EmbeddedResource Include="client_secret.json" LogicalName="client_secret.json" Condition="Exists('client_secret.json')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Güncellemenin Ed25519 imzası için. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
   </ItemGroup>
 
   <ItemGroup>

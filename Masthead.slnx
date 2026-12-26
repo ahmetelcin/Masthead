@@ -8,6 +8,9 @@
     <Project Path="src/Plugins/Masthead.GHelper/Masthead.GHelper.csproj" />
     <Project Path="src/Plugins/Masthead.SteelSeries/Masthead.SteelSeries.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/MastheadSign/MastheadSign.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Masthead.TestPlugin/Masthead.TestPlugin.csproj" />
     <Project Path="tests/Masthead.Tests/Masthead.Tests.csproj" />

@@ -22,7 +22,7 @@
   </div>
 
   <main class="wrap"><div class="policy">
-    <p class="lead">Masthead runs on your PC. It has no server, and it sends no data to its developer.</p>
+    <p class="lead">Masthead runs on your PC. It has no server, and it sends no data to its developer on its own.</p>
 
     <h2>Google Calendar</h2>
     <p>Connecting Google Calendar is optional. If you sign in, Masthead asks for one permission, <code>calendar.events</code>, which allows viewing and editing events in your calendars. It uses that permission only with your main calendar, and only to:</p>
@@ -47,6 +47,8 @@
     <ul>
       <li><strong>Lyrics.</strong> While Spotify plays, the song title and artist are sent to <a href="https://lrclib.net">lrclib.net</a> to find lyrics. This is on by default; to stop it, set lyrics to <strong>Off</strong> in the music settings.</li>
       <li><strong>Weather.</strong> Off until you type a city. The city's name and its approximate coordinates are sent to <a href="https://open-meteo.com">Open-Meteo</a>. Masthead doesn't use your PC's location.</li>
+      <li><strong>Updates.</strong> Once a day Masthead asks <a href="https://github.com/ahmetelcin/Masthead">GitHub</a> for the newest version, and downloads it from there if you update. The request contains Masthead's version number and nothing else about you. To stop it, set <strong>Updates</strong> to <strong>Off</strong> in the general settings. Builds that can't update themselves don't ask.</li>
+      <li><strong>Crash reports.</strong> Never sent automatically. After a crash, Masthead asks whether you want to report it and shows the whole text: version numbers, the type of error and the names of code parts. Error messages, file names, notifications and clipboard content aren't included. Choosing to open it takes the text to a GitHub form in your browser, and it's posted, publicly and under your GitHub account, only if you submit the form.</li>
     </ul>
     <p>Like any web request, these show your IP address to the service that receives them. Masthead makes no other internet connections. The optional SteelSeries plugin talks to SteelSeries GG on your own PC.</p>
 
@@ -64,6 +66,7 @@
       <li>your settings, your weather city and a running timer</li>
       <li>events you added, your calendar address and your Google sign-in token, encrypted for your Windows account</li>
       <li>the Windows sound and microphone settings it changed, so it can restore them</li>
+      <li>the time of the last update check, and a crash report until you open or delete it</li>
       <li>a log of starts and errors, up to about 2 MB, which can include file paths and the names of full-screen programs</li>
     </ul>
 

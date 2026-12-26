@@ -77,6 +77,9 @@ public static class NoticeContent
     /// <summary>Panoya gidecek yazı: kod varsa yalnızca kod.</summary>
     public static string Copied(AppNotice notice) => Code(notice) ?? (notice.Text.Length > 0 ? notice.Text : notice.Title);
 
+    /// <summary>Doğrulama kodu kopyalanıyor; pano geçmişlerine girmemeli.</summary>
+    public static bool CopiesCode(AppNotice notice) => Code(notice) is not null;
+
     private static string? Code(AppNotice notice) => OneTimeCode.Find($"{notice.Title} {notice.Text}");
 
     private static IslandAction[] Actions(AppNotice notice, NoticeSettings settings, bool muted, bool copied = false)

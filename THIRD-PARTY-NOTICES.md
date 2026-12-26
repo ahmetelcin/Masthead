@@ -9,6 +9,7 @@ from NuGet or the .NET SDK when you build.
 |---|---|---|
 | [C#/WinRT](https://github.com/microsoft/CsWinRT) (`WinRT.Runtime.dll`) | MIT | Copyright (c) Microsoft Corporation |
 | [.NET and WPF](https://github.com/dotnet) | MIT | Copyright (c) .NET Foundation and Contributors |
+| [Bouncy Castle for C#](https://github.com/bcgit/bc-csharp) 2.6.2 (`BouncyCastle.Cryptography.dll`) | [Bouncy Castle License](https://www.bouncycastle.org/licence.html) (MIT) | Copyright (c) 2000-2025 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org) |
 | Windows SDK projection for .NET (`Microsoft.Windows.SDK.NET.dll`) | [Microsoft Windows SDK license](https://aka.ms/WinSDKLicenseURL) | © Microsoft Corporation |
 
 ## Used only in tests

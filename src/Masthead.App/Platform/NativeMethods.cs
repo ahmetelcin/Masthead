@@ -67,6 +67,17 @@ internal static partial class NativeMethods
     public static bool IsMouseDown() => GetAsyncKeyState(0x01) < 0 || GetAsyncKeyState(0x02) < 0;
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetLastInputInfo(ref (uint Size, uint Time) info);
+
+    /// <summary>Kullanıcının fareye ya da klavyeye son dokunuşundan bu yana geçen süre.</summary>
+    public static TimeSpan IdleTime()
+    {
+        (uint Size, uint Time) info = (8, 0);
+        return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds((uint)Environment.TickCount - info.Time) : TimeSpan.Zero;
+    }
+
+    [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
