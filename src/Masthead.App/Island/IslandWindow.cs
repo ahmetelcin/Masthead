@@ -30,6 +30,7 @@ public sealed class IslandWindow : Window
     private readonly PanelView _panel;
     private readonly BigMenu _menu;
     private readonly ShadowWindow _shadow;
+    private readonly GlassWindow _glass = new();
     private ScreenInfo? _screen;
     private Size _lineSize;
     private nint _previousWindow;
@@ -66,6 +67,7 @@ public sealed class IslandWindow : Window
         _shadow = new ShadowWindow(theme, _lyric);
         // Sahibi olduğu pencerenin hep altında kalır.
         new WindowInteropHelper(this).Owner = _shadow.Handle;
+        new WindowInteropHelper(_shadow).Owner = _glass.Handle;
         // Küçük hap ve ikinci menü altta: ana hapın içinden çıkıyor gibi görünürler.
         Content = new Grid { Children = { _side, _mini, _main } };
     }
@@ -136,7 +138,7 @@ public sealed class IslandWindow : Window
         nint style = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE,
             on ? style | NativeMethods.WS_EX_TRANSPARENT : style & ~NativeMethods.WS_EX_TRANSPARENT);
-        Opacity = _shadow.Opacity = on ? SeenThrough : 1;
+        Opacity = _shadow.Opacity = _glass.Opacity = on ? SeenThrough : 1;
     }
 
     /// <summary>Hapların ekranda kapladığı yer (fiziksel piksel).</summary>
@@ -339,6 +341,7 @@ public sealed class IslandWindow : Window
         _side.ApplyFrame();
         _lyric.ApplyFrame();
         _shadow.Follow(_main, _mini, _side, _lyric);
+        _glass.Follow(IsVisible && Looks.Current.Alpha < 1, _main, _mini, _side, _lyric);
     }
 
     private void OnSettled()
@@ -347,6 +350,7 @@ public sealed class IslandWindow : Window
         {
             Hide();
             _shadow.Hide();
+            _glass.Follow(false);
         }
     }
 
@@ -385,6 +389,7 @@ public sealed class IslandWindow : Window
         Hide();
         Close();
         _shadow.Close();
+        _glass.Dispose();
     }
 
     private void Place()
@@ -392,6 +397,7 @@ public sealed class IslandWindow : Window
         if (_screen is null)
             return;
         var target = IslandPlacement.TopCenter(_screen.Bounds, _screen.Scale, _theme.WindowWidth, _theme.WindowHeight);
+        _glass.Place(target, _screen.Scale);
         _shadow.Place(target);
         NativeMethods.SetWindowPos(new WindowInteropHelper(this).Handle, NativeMethods.HWND_TOPMOST,
             target.Left, target.Top, target.Width, target.Height, NativeMethods.SWP_NOACTIVATE);

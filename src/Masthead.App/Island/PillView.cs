@@ -13,7 +13,6 @@ namespace Masthead.App.Island;
 /// </summary>
 public sealed class PillView : Canvas
 {
-    private static readonly Color Top0 = Color.FromRgb(0x17, 0x17, 0x1A), Bottom0 = Color.FromRgb(0x09, 0x09, 0x0B);
     private static readonly Pen Edge = CreateEdge();
 
     private const double DotSize = 5, DotMargin = 4.5;
@@ -21,12 +20,12 @@ public sealed class PillView : Canvas
 
     private readonly IslandTheme _theme;
     private readonly RectangleGeometry _shape = new(), _edge = new();
-    private readonly GradientStop _topStop = new(Top0, 0), _bottomStop = new(Bottom0, 1);
+    private readonly GradientStop _topStop = new(TopShade(null), 0), _bottomStop = new(BottomShade(TopShade(null)), 1);
     private readonly LinearGradientBrush _fill;
     private readonly Spring _tint;
     private readonly Ellipse _camera = Dot(Ink(0x30, 0xD1, 0x58)), _microphone = Dot(MicrophoneInk);
     private bool _open;
-    private Color _from = Top0, _to = Top0;
+    private Color _from = TopShade(null), _to = TopShade(null);
 
     public PillView(IslandAnimator animator, IslandTheme theme, double centerX, double top)
     {
@@ -54,9 +53,11 @@ public sealed class PillView : Canvas
 
     public double Radius => _shape.RadiusX;
 
-    /// <param name="color">Kapağın rengi; yoksa nötr koyu zemin.</param>
+    /// <param name="color">Kapağın rengi; yoksa temanınki.</param>
     public void SetTint(CoverColor? color)
     {
+        // Yalnızca zemin saydamlaşır, yazılar değil.
+        _fill.Opacity = Looks.Current.Alpha;
         var next = TopShade(color);
         if (next == _to)
             return;
@@ -96,14 +97,14 @@ public sealed class PillView : Canvas
         }
     }
 
-    internal static Color TopShade(CoverColor? color) => color is { Surface: var s } ? Color.FromRgb(s.R, s.G, s.B) : Top0;
+    internal static Color TopShade(CoverColor? color) => Looks.Current.Tint(color).Surface.ToColor();
 
     internal static Color BottomShade(Color top) => Color.FromRgb((byte)(top.R * 0.4), (byte)(top.G * 0.4), (byte)(top.B * 0.4));
 
     public void ApplyFrame()
     {
         double width = Math.Max(0, PillWidth.Value), height = Math.Max(0, PillHeight.Value);
-        double radius = Math.Min(Math.Min(width, height) / 2, _theme.MaxRadius);
+        double radius = Math.Min(Math.Min(width, height) / 2, Looks.Current.Radius);
         var rect = new Rect(CenterX.Value - width / 2, Top.Value, width, height);
         _shape.RadiusX = _shape.RadiusY = radius;
         _shape.Rect = rect;

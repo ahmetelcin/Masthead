@@ -205,6 +205,9 @@ public partial class App : System.Windows.Application
         var (controller, window) = (screens.Main, screens.Main.Window);
         Motion.Set(settings.Motion);
         Passing.Set(settings.PassKey);
+        Looks.Set(settings.Look);
+        Looks.Changed += screens.Refresh;
+        Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));
         var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
             register: test is null || test.Contains("hotkey"), state.ToggleHidden);
 
@@ -316,12 +319,13 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, PluginOptionsOff = pluginOptions.Off });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, PluginOptionsOff = pluginOptions.Off });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
             Passing.Changed += _save;
+            Looks.Changed += _save;
             hotKey.Changed += _save;
             screens.Changed += _save;
             clips.Changed += _save;

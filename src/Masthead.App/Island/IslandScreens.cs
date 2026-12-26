@@ -78,6 +78,13 @@ internal sealed class IslandScreens
         Changed?.Invoke();
     }
 
+    /// <summary>Görünüm değişti; bütün adalar yeniden çizilir.</summary>
+    public void Refresh()
+    {
+        foreach (var island in _islands)
+            island.Refresh();
+    }
+
     public void Activate(IslandController island)
     {
         if (Active == island)

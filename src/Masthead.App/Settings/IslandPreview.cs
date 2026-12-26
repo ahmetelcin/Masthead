@@ -26,7 +26,7 @@ internal sealed class IslandPreview : Border
         Background = background;
         BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(view.Theme.MaxRadius);
+        CornerRadius = new CornerRadius(Looks.Current.Radius);
         IsHitTestVisible = false;
         Unloaded += (_, _) => _big.Stop();
         AutomationProperties.SetName(this, Texts.Get("name.preview"));

@@ -67,13 +67,13 @@ public sealed class ShadowWindow : Window
         private static readonly Brush Ink = CreateInk();
 
         private readonly RectangleGeometry[] _rings = [.. Enumerable.Range(0, Rings).Select(_ => new RectangleGeometry())];
-        private Rect _bounds;
+        private (Rect, double) _drawn;
 
         public void Set(Rect bounds, double radius)
         {
-            if (_bounds == bounds)
+            if (_drawn == (bounds, radius))
                 return;
-            _bounds = bounds;
+            _drawn = (bounds, radius);
             for (int i = 0; i < Rings; i++)
             {
                 double grow = i * Step;

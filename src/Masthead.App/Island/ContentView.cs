@@ -168,14 +168,14 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
     internal CoverColor? ColorOf(IslandIcon? icon) => icon?.Png is { } png ? _images.GetValue(png, Decode).Color : null;
 
     /// <summary>
-    /// Çubukların, noktaların ve seçili düğmelerin rengi: şarkı varken kapağın rengi, yoksa beyaz.
+    /// Çubukların, noktaların ve seçili düğmelerin rengi: şarkı varken kapağın rengi, yoksa temanınki.
     /// Fırça paylaşılır; rengi değişince onu kullanan her şey kendiliğinden yenilenir.
     /// </summary>
     internal SolidColorBrush Accent { get; } = parent?.Accent ?? new(Colors.White);
 
     internal void SetTheme(CoverColor? color)
     {
-        var next = color is { Accent: var a } ? Color.FromRgb(a.R, a.G, a.B) : Colors.White;
+        var next = Looks.Current.Tint(color).Accent.ToColor();
         if (next == _accent)
             return;
         _accent = next;

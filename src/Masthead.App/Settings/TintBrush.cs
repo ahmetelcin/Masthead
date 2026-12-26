@@ -6,7 +6,7 @@ using Masthead.Core.Content;
 
 namespace Masthead.App.Settings;
 
-/// <summary>Adanın zemini: çalan şarkının rengi, yoksa nötr koyu.</summary>
+/// <summary>Adanın zemini: çalan şarkının rengi, yoksa temanınki. Okunaklı kalsın diye saydam olmaz.</summary>
 internal sealed class TintBrush
 {
     private readonly GradientStop _top = new(PillView.TopShade(null), 0), _bottom = new(PillView.BottomShade(PillView.TopShade(null)), 1);

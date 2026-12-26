@@ -52,7 +52,8 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 
 - Scroll over the open island to change pages, or select the dots on the right. Drag a dot to reorder its page.
 - The home icon opens the large menu, with every program at the top and wider pages below.
-- While a song is playing, the island takes on the color of its cover.
+- While a song is playing, the island takes on the color of its cover. Under **Plugins › Themes** you can turn that off, choose a
+  color theme, and set the transparency and corners.
 - Settings let you choose the screen: the main one, the one with the mouse, a specific one or all of them. If a full-screen program hides the island, it can move to another screen.
 - Ctrl+Alt+J hides the island and brings it back, from any program. You can change or turn off the shortcut under **General**.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks and dragged files through until you move away.

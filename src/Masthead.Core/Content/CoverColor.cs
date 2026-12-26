@@ -15,6 +15,8 @@ public readonly record struct CoverColor(double Hue, double Saturation)
     /// <summary>Çubuk ve süre gibi küçük vurgular; koyu zeminde seçilecek kadar açıktır.</summary>
     public Rgb Accent => FromHsv(Hue, Math.Min(Saturation, 0.5), 1);
 
+    public State.IslandTint Tint => new(Surface, Accent);
+
     /// <param name="bgra">Pikseller, dörder bayt.</param>
     /// <returns>Kapakta belirgin renk yoksa <c>null</c>.</returns>
     public static CoverColor? From(ReadOnlySpan<byte> bgra)

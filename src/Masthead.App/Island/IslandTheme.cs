@@ -29,5 +29,4 @@ public sealed record IslandTheme
     public double LyricPillWidth { get; init; } = 330;
     public double LyricPillSideWidth { get; init; } = 190;
     public double MaxTextWidth { get; init; } = 215;
-    public double MaxRadius { get; init; } = 26;
 }

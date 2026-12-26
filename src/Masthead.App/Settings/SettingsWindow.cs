@@ -71,7 +71,7 @@ internal sealed partial class SettingsWindow : Window
     private bool _choosingPrograms;
     /// <summary>Pencereyi kapatıp yeniden açar.</summary>
     private readonly Action _reopen;
-    private CoverColor? _color;
+    private IslandTint? _color;
 
     public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
     {
@@ -99,7 +99,7 @@ internal sealed partial class SettingsWindow : Window
             new(Texts.Get("settings.music"), "\uE8D6", ("", Music)),
             new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("settings.notifications"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
             new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.clipboard"), ClipPage)),
-            new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false))),
+            new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false)), (Texts.Get("themes.title"), Themes)),
             general,
         ];
         _section = sections[0];
@@ -161,6 +161,7 @@ internal sealed partial class SettingsWindow : Window
                 Rebuild();
         };
         state.Changed += SetColor;
+        Looks.Changed += OnLook;
         switches.Faulted += OnFaulted;
         calendar.StatusChanged += OnCalendar;
         google.StatusChanged += OnGeneral;
@@ -173,6 +174,7 @@ internal sealed partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
+            Looks.Changed -= OnLook;
             switches.Faulted -= OnFaulted;
             calendar.StatusChanged -= OnCalendar;
             google.StatusChanged -= OnGeneral;
@@ -193,14 +195,17 @@ internal sealed partial class SettingsWindow : Window
     private void SetColor(IslandSnapshot snapshot)
     {
         var color = _view.ColorOf(snapshot.Song?.Content.Icon);
-        if (color == _color && Resources.Contains("Accent"))
+        var tint = Looks.Current.Tint(color);
+        if (tint == _color)
             return;
-        _color = color;
+        _color = tint;
         // Stillerin kullandığı fırçayı WPF dondurur; rengi değişemez, yenisi konur.
-        Resources["Accent"] = color is { Accent: var a } ? new SolidColorBrush(Color.FromRgb(a.R, a.G, a.B)) : Brushes.White;
+        Resources["Accent"] = new SolidColorBrush(tint.Accent.ToColor());
         _view.SetTheme(color);
         _tint.Set(color);
     }
+
+    private void OnLook() => SetColor(_state.Current);
 
     /// <summary>Güncellemeler ve çökme raporu.</summary>
     public Action ShowUpdates { get; }
@@ -394,6 +399,47 @@ internal sealed partial class SettingsWindow : Window
         Heading(Texts.Get("general.motion")),
         Chips(Texts.Get("general.motion"), [(MotionMode.Windows, Texts.Get("general.motionWindows")), (MotionMode.Full, Texts.Get("general.motionFull")), (MotionMode.Reduced, Texts.Get("general.motionReduced"))],
             Motion.Mode, Motion.Set));
+
+    /// <summary>Renk, saydamlık ve köşeler ayrı ayrı seçilir; hepsi açık adada hemen görünür.</summary>
+    private StackPanel Themes() => Stack(
+        Heading(Texts.Get("themes.color")),
+        ThemeChips(),
+        Tiles(1, [new SettingsTile(Texts.Get("themes.song"), "\uE8D6", Looks.Current.SongColor, on => Looks.Set(Looks.Current with { SongColor = on }))
+            { Note = Texts.Get("themes.songNote") }]),
+        Heading(Texts.Get("themes.opacity")),
+        Chips(Texts.Get("themes.opacity"), [(IslandOpacity.Solid, Texts.Get("themes.solid")), (IslandOpacity.Light, Texts.Get("themes.light")), (IslandOpacity.Clear, Texts.Get("themes.clear"))],
+            Looks.Current.Opacity, v => Looks.Set(Looks.Current with { Opacity = v })),
+        Heading(Texts.Get("themes.corners")),
+        Chips(Texts.Get("themes.corners"), [(IslandCorners.Round, Texts.Get("themes.round")), (IslandCorners.Medium, Texts.Get("themes.medium")), (IslandCorners.Sharp, Texts.Get("themes.sharp"))],
+            Looks.Current.Corners, v => Looks.Set(Looks.Current with { Corners = v })),
+        Note(Texts.Get("themes.note")));
+
+    private WrapPanel ThemeChips()
+    {
+        var chips = Chips(Texts.Get("themes.color"), ThemeColors.All.Select(t => (t.Id, t.Name)), Looks.Current.Theme, id =>
+        {
+            // Windows'un menüleri buzlu camdır; tema onlara uysun diye saydamlık da açılır, sonra değiştirilebilir.
+            bool glass = id == ThemeColors.WindowsId && Looks.Current.Opacity == IslandOpacity.Solid;
+            Looks.Set(Looks.Current with { Theme = id, Opacity = glass ? IslandOpacity.Clear : Looks.Current.Opacity });
+            if (glass)
+                Rebuild();
+        });
+        foreach (var (chip, theme) in chips.Children.OfType<RadioButton>().Zip(ThemeColors.All))
+        {
+            var sample = new Border
+            {
+                Width = 24,
+                Height = 14,
+                CornerRadius = new CornerRadius(7),
+                Background = new SolidColorBrush(theme.Tint.Surface.ToColor()),
+                BorderBrush = new SolidColorBrush(theme.Tint.Accent.ToColor()),
+                BorderThickness = new Thickness(1.5),
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            chip.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { sample, new TextBlock { Text = theme.Name } } };
+        }
+        return chips;
+    }
 
     private StackPanel Links() => Stack(
         Heading(Texts.Get("general.google")),
