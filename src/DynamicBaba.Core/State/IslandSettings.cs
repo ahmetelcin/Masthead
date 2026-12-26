@@ -10,7 +10,7 @@ namespace DynamicBaba.Core.State;
 /// <param name="Page">Panelde son açık kalan sayfa.</param>
 /// <param name="Closed">Kapalı adanın bölümleri; hiç kaydedilmediyse <c>null</c>.</param>
 /// <param name="DisabledModules">Kullanıcının kapattıkları. Kapalılar yazılır ki sonradan eklenen modüller açık gelsin.</param>
-/// <param name="EnabledPlugins">Kullanıcının açtığı eklentiler; yeni gelen eklenti kapalı başlar.</param>
+/// <param name="EnabledPlugins">Kullanıcının açtığı eklentiler ve kapalı başlayan modüller; yeni gelen kapalı başlar.</param>
 public sealed record IslandSettings(
     IReadOnlyList<ContentKey> Order,
     ContentKey? Page,

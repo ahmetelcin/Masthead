@@ -13,6 +13,8 @@ public static class ContentRules
     public const int MaxSliders = 8;
     public const int MaxSources = 12;
     public const int MaxRows = 8;
+    /// <summary>Satırları sırayla gelen listede.</summary>
+    public const int MaxInboxRows = 20;
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
     public const int MaxFactText = 16;
@@ -38,7 +40,7 @@ public static class ContentRules
             Actions = Normalize(content.Actions),
             Timeline = Normalize(content.Timeline),
             Sliders = Normalize(content.Sliders),
-            Rows = Normalize(content.Rows),
+            Rows = Normalize(content.Rows, content.Layout == IslandLayout.Inbox),
             Facts = Normalize(content.Facts),
             Sources = Normalize(content.Sources),
             OfRow = IsValidId(content.OfRow) ? content.OfRow : null,
@@ -70,15 +72,16 @@ public static class ContentRules
         return valid is { Length: > 0 } ? valid : null;
     }
 
-    private static IslandRow[]? Normalize(IReadOnlyList<IslandRow>? rows)
+    private static IslandRow[]? Normalize(IReadOnlyList<IslandRow>? rows, bool inbox)
     {
         var valid = rows?
             .Where(r => r is not null && IsValidId(r.Id))
             .DistinctBy(r => r.Id)
-            .Take(MaxRows)
+            .Take(inbox ? MaxInboxRows : MaxRows)
             .Select(r => r with
             {
-                Label = Clip(r.Label, MaxLabel) ?? r.Id,
+                // Notu olmayan liste satırında ad bütün satırı kullanır.
+                Label = Clip(r.Label, inbox && r.Note is null ? MaxTitle : MaxLabel) ?? r.Id,
                 Text = Clip(r.Text, MaxRowText) ?? "",
                 Icon = Normalize(r.Icon),
                 Note = Clip(r.Note, MaxRowText),

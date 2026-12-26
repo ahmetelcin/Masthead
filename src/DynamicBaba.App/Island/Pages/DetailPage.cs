@@ -5,10 +5,11 @@ using DynamicBaba.Core.Content;
 
 namespace DynamicBaba.App.Island.Pages;
 
-/// <summary>İkinci menü: başlık, uzun metin ve düğmeler. Boyu içeriğine göredir.</summary>
+/// <summary>İkinci menü: başlık, uzun metin veya resim ve düğmeler. Boyu içeriğine göredir.</summary>
 public sealed class DetailPage : Page
 {
     private readonly TextBlock? _title, _text;
+    private readonly Image? _image;
     private readonly ButtonBar? _buttons;
 
     public ReplyBox? Reply { get; }
@@ -36,6 +37,19 @@ public sealed class DetailPage : Page
             _text.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(_text);
         }
+        if (c.Icon?.Png is not null)
+        {
+            stack.Children.Add(_image = new Image
+            {
+                MaxWidth = view.Theme.PageWidth,
+                MaxHeight = view.Theme.Wide ? 130 : 84,
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 6, 0, 0),
+            });
+            RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality);
+        }
         if (c.Actions is not null)
         {
             _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id), maxRows: view.Theme.Wide ? int.MaxValue : 3) { Margin = new Thickness(0, stack.Children.Count > 0 ? 8 : 0, 0, 0) };
@@ -53,6 +67,8 @@ public sealed class DetailPage : Page
             ContentView.SetText(_title, c.Title);
         if (_text is not null)
             ContentView.SetText(_text, c.Text!);
+        if (_image is not null)
+            _image.Source = View.Image(c.Icon!.Png);
         _buttons?.Set(c.Actions!);
     }
 }

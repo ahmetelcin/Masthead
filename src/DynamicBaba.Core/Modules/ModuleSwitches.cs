@@ -4,7 +4,12 @@ namespace DynamicBaba.Core.Modules;
 
 /// <param name="Name">Kullanıcıya görünen ad.</param>
 /// <param name="IsPlugin">Eklenti; kullanıcı açana kadar kapalıdır.</param>
-public sealed record ModuleChoice(string Id, string Name, Func<IIslandModule> Create, bool IsPlugin = false);
+/// <param name="StartsOff">Yerleşik ama kullanıcı açana kadar kapalı.</param>
+public sealed record ModuleChoice(string Id, string Name, Func<IIslandModule> Create, bool IsPlugin = false, bool StartsOff = false)
+{
+    /// <summary>Kapalılar değil, açılanlar kaydedilir.</summary>
+    public bool OptIn => IsPlugin || StartsOff;
+}
 
 /// <summary>Kullanıcının tek tek açıp kapatabildiği modüller.</summary>
 public sealed class ModuleSwitches
@@ -14,7 +19,7 @@ public sealed class ModuleSwitches
     private readonly Dictionary<string, string> _faults = new(StringComparer.Ordinal);
 
     /// <param name="disabled">Kapatılan yerleşik modüller.</param>
-    /// <param name="plugins">Açılan eklentiler.</param>
+    /// <param name="plugins">Açılan eklentiler ve kapalı başlayan modüller.</param>
     public ModuleSwitches(ModuleHost host, IReadOnlyList<ModuleChoice> choices, IEnumerable<string> disabled, IEnumerable<string>? plugins = null)
     {
         (_host, Choices) = (host, choices);
@@ -47,7 +52,7 @@ public sealed class ModuleSwitches
 
     public void StartEnabled()
     {
-        foreach (var choice in Choices.Where(c => c.IsPlugin ? _plugins.Contains(c.Id) : !_disabled.Contains(c.Id)))
+        foreach (var choice in Choices.Where(c => c.OptIn ? _plugins.Contains(c.Id) : !_disabled.Contains(c.Id)))
             _host.Start(choice.Create());
     }
 
@@ -55,8 +60,8 @@ public sealed class ModuleSwitches
     {
         if (on == IsOn(id) || Choices.FirstOrDefault(c => c.Id == id) is not { } choice)
             return;
-        var saved = choice.IsPlugin ? _plugins : _disabled;
-        if (on == choice.IsPlugin)
+        var saved = choice.OptIn ? _plugins : _disabled;
+        if (on == choice.OptIn)
             saved.Add(id);
         else
             saved.Remove(id);

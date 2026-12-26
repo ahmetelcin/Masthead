@@ -79,7 +79,6 @@ public sealed class InboxPage : Page
         var text = view.Text(11, ContentView.Secondary, FontWeights.Normal);
         DockPanel.SetDock(text, Dock.Right);
         var label = view.Text(12.5, Brushes.White, FontWeights.SemiBold);
-        label.MaxWidth = view.Theme.Wide ? 130 : 110;
         var note = view.Text(12, ContentView.Secondary, FontWeights.Normal);
         note.Margin = new Thickness(7, 0, 8, 0);
         line.Children.Add(icon);
@@ -141,6 +140,7 @@ public sealed class InboxPage : Page
                 root.ClearValue(Control.BackgroundProperty);
             icon.Set(row.Icon, ContentView.Secondary);
             ContentView.SetText(label, row.Label);
+            label.MaxWidth = row.Note is null ? View.Theme.PageWidth : View.Theme.Wide ? 130 : 110;
             ContentView.SetText(note, row.Note ?? "");
             ContentView.SetText(text, row.Text);
             System.Windows.Automation.AutomationProperties.SetName(root, row.Label);
