@@ -129,6 +129,26 @@ public sealed class IslandWindow : Window
         _animator.Start();
     }
 
+    private const double SeenThrough = 0.15;
+
+    /// <summary>Tıklamalar alttaki pencereye geçer, ada soluklaşır.</summary>
+    public void SetClickThrough(bool on)
+    {
+        nint handle = new WindowInteropHelper(this).Handle;
+        nint style = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE);
+        NativeMethods.SetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE,
+            on ? style | NativeMethods.WS_EX_TRANSPARENT : style & ~NativeMethods.WS_EX_TRANSPARENT);
+        Opacity = _shadow.Opacity = on ? SeenThrough : 1;
+    }
+
+    /// <summary>Hapların ekranda kapladığı yer (fiziksel piksel).</summary>
+    public PixelRect ScreenArea()
+    {
+        var area = Rect.Union(Rect.Union(_main.Bounds, _mini.Bounds), _side.Bounds);
+        Point from = PointToScreen(area.TopLeft), to = PointToScreen(area.BottomRight);
+        return new((int)from.X, (int)from.Y, (int)to.X, (int)to.Y);
+    }
+
     /// <summary>Kapalı adada bu noktadaki hapın içeriği.</summary>
     public ContentKey? ContentAt(Point at) => _snapshot switch
     {

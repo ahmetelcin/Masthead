@@ -3,6 +3,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Masthead.App.Island;
 using Panel = System.Windows.Controls.Panel;
 
 namespace Masthead.App.Settings;
@@ -141,9 +142,10 @@ internal sealed class SortableTiles : UniformGrid
     {
         if (tile.RenderTransform is not TranslateTransform { IsFrozen: false } move)
             tile.RenderTransform = move = new TranslateTransform();
+        var time = Motion.Slide(TimeSpan.FromMilliseconds(160));
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(by.X, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
-        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(by.Y, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
+        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(by.X, time) { EasingFunction = ease });
+        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(by.Y, time) { EasingFunction = ease });
     }
 
     private void Reset()

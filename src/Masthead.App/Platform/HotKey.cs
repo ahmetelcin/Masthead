@@ -1,0 +1,78 @@
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
+using Masthead.App.Logging;
+using Masthead.Core.State;
+
+namespace Masthead.App.Platform;
+
+/// <summary>Adayı açıp kapatan klavye kısayolu; hangi program önde olursa olsun çalışır.</summary>
+internal sealed partial class HotKey
+{
+    private const int Pressed = 0x0312, Id = 1;
+    private const uint NoRepeat = 0x4000;
+
+    private readonly nint _window;
+    private readonly bool _register;
+    private bool _registered, _paused;
+
+    /// <param name="register">Denemede <c>false</c>: açık olan asıl adanın kısayoluyla çakışmasın.</param>
+    public HotKey(HwndSource window, Shortcut? shortcut, bool register, Action pressed)
+    {
+        (_window, _register, Shortcut) = (window.Handle, register, shortcut);
+        window.AddHook((nint _, int msg, nint wParam, nint _, ref bool handled) =>
+        {
+            if (msg == Pressed && wParam == Id)
+            {
+                handled = true;
+                pressed();
+            }
+            return 0;
+        });
+        Register();
+    }
+
+    /// <summary><c>null</c> ise kısayol kapalı.</summary>
+    public Shortcut? Shortcut { get; private set; }
+
+    /// <summary>Başka bir program aynı kısayolu kullanıyor.</summary>
+    public bool IsTaken { get; private set; }
+
+    public event Action? Changed;
+
+    public void Set(Shortcut? shortcut)
+    {
+        Shortcut = shortcut;
+        Register();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Yeni kısayol beklenirken eskisi çalışmasın, tuşlar ayarlara gelsin.</summary>
+    public void Pause(bool paused)
+    {
+        if (_paused == paused)
+            return;
+        _paused = paused;
+        Register();
+    }
+
+    private void Register()
+    {
+        if (_registered)
+            UnregisterHotKey(_window, Id);
+        _registered = IsTaken = false;
+        if (Shortcut is not { } shortcut || _paused || !_register)
+            return;
+        _registered = RegisterHotKey(_window, Id, (uint)shortcut.Modifiers | NoRepeat, (uint)shortcut.Key);
+        IsTaken = !_registered;
+        if (IsTaken)
+            FileLog.Write("shortcut", $"Another program uses {shortcut}");
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool UnregisterHotKey(nint window, int id);
+}

@@ -135,7 +135,10 @@ public partial class App : System.Windows.Application
             state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
-        _ = new IslandController(state, window);
+        var controller = new IslandController(state, window);
+        Motion.Set(settings.Motion);
+        var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
+            register: test is null || test.Contains("hotkey"), state.Toggle);
 
         var drops = new FileDrops();
         drops.Attach(window, state, ShelfContent.Page);
@@ -169,9 +172,11 @@ public partial class App : System.Windows.Application
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut });
             notices.Changed += _save;
             language.Changed += _save;
+            Motion.Changed += _save;
+            hotKey.Changed += _save;
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
@@ -179,7 +184,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         if (test is null || test.Contains("flyout"))
@@ -207,6 +212,8 @@ public partial class App : System.Windows.Application
                     OpenSettings();
                 if (msg == 0x8000 + 10)
                     state.SetHovered(wParam != 0, window.ContentAt(new Point((short)lParam, (short)(lParam >> 16))));
+                if (msg == 0x8000 + 12)
+                    controller.TestKey(wParam != 0, (short)lParam, (short)(lParam >> 16), wParam == 2);
                 if (msg == 0x8000 + 9)
                     _settingsWindow?.TestDrag((int)wParam, new Point((short)lParam, (short)(lParam >> 16)));
                 if (msg == 0x8000 + 11)
@@ -293,7 +300,7 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu).</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı).</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)

@@ -62,6 +62,18 @@ internal static partial class NativeMethods
     public static partial bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out (int X, int Y) at);
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int key);
+
+    public static (int X, int Y) CursorPosition() => GetCursorPos(out var at) ? at : default;
+
+    /// <summary>Ctrl tek başına basılı; AltGr, Ctrl ve Alt birlikte sayılır.</summary>
+    public static bool IsCtrlDown() => GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) >= 0;
+
+    [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]

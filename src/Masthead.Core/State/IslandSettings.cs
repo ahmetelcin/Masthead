@@ -24,6 +24,11 @@ public sealed record IslandSettings(
     /// <summary>Dilin kodu; <c>null</c> ise Windows'unki.</summary>
     public string? Language { get; init; }
 
+    public MotionMode Motion { get; init; }
+
+    /// <summary>Adayı açan kısayol; <c>null</c> ise kapalı.</summary>
+    public Shortcut? Shortcut { get; init; } = Shortcut.Default;
+
     public static IslandSettings Empty { get; } = new([], null, []);
 
     /// <summary>Dosya biçimi; alanlar eksik olabilir.</summary>
@@ -31,7 +36,7 @@ public sealed record IslandSettings(
         string? LyricsMode = null, string? LyricsPlace = null,
         App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
         Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null,
-        bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null);
+        bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null, string? Motion = null, string? Shortcut = null);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -67,7 +72,8 @@ public sealed record IslandSettings(
         Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false,
         Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []],
         ShowWindowsBanners: Notices is { HideBanners: false },
-        NoticeTone: Notices is null ? null : Notices.Tone ?? WindowsTone, NoticeVolume: Notices?.Volume.ToString(), Language: Language), Format);
+        NoticeTone: Notices is null ? null : Notices.Tone ?? WindowsTone, NoticeVolume: Notices?.Volume.ToString(), Language: Language,
+        Motion: Motion.ToString(), Shortcut: Shortcut?.ToString() ?? ""), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -94,7 +100,12 @@ public sealed record IslandSettings(
                         .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText, !saved.ShowWindowsBanners,
                         saved.NoticeTone == WindowsTone ? null : Notifications.NoticeTone.All.FirstOrDefault(t => t.Id == saved.NoticeTone)?.Id ?? NoticeSettings.DefaultTone,
                         ReadName(saved.NoticeVolume, NoticeSettings.Default.Volume)),
-                    new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins)) { Language = saved.Language }
+                    new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins)) 
+                    {
+                        Language = saved.Language,
+                        Motion = ReadName(saved.Motion, MotionMode.Windows),
+                        Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,
+                    }
                 : null;
         }
         catch (JsonException)

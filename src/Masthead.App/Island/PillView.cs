@@ -35,7 +35,7 @@ public sealed class PillView : Canvas
         Top = animator.Add(new Spring(top, 0.36, 0.84, 0.05));
         PillWidth = animator.Add(new Spring(0, 0.36, 0.78, 0.05));
         PillHeight = animator.Add(new Spring(0, 0.36, 0.80, 0.05));
-        _tint = animator.Add(new Spring(1, 0.40, 1, 0.01));
+        _tint = animator.Add(new Spring(1, 0.40, 1, 0.01), fades: true);
         _fill = new LinearGradientBrush([_topStop, _bottomStop], new Point(0, 0), new Point(0, 1));
         Content = new ContentSwitcher(animator) { Clip = _shape };
         Children.Add(Content);

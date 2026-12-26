@@ -14,18 +14,26 @@ public sealed class IslandAnimator(Action applyFrame, Action settled)
     private static readonly bool Trace = Environment.GetEnvironmentVariable("MASTHEAD_TRACE") == "1";
 
     private readonly List<Spring> _springs = [];
+    private readonly HashSet<Spring> _fades = [];
     private bool _running;
     private TimeSpan? _last;
     private int _frames;
     private TimeSpan _elapsed, _longest;
 
-    public Spring Add(Spring spring)
+    /// <param name="fades">Hareket değil solma; animasyonlar azaltılınca da kalır.</param>
+    public Spring Add(Spring spring, bool fades = false)
     {
         _springs.Add(spring);
+        if (fades)
+            _fades.Add(spring);
         return spring;
     }
 
-    public void Remove(Spring spring) => _springs.Remove(spring);
+    public void Remove(Spring spring)
+    {
+        _springs.Remove(spring);
+        _fades.Remove(spring);
+    }
 
     public void Start()
     {
@@ -51,8 +59,14 @@ public sealed class IslandAnimator(Action applyFrame, Action settled)
         if (step > _longest)
             _longest = step;
 
+        bool reduced = Motion.Reduced;
         foreach (var spring in _springs)
-            spring.Advance(step.TotalSeconds);
+        {
+            if (reduced && !_fades.Contains(spring))
+                spring.SnapTo(spring.Target);
+            else
+                spring.Advance(step.TotalSeconds);
+        }
         applyFrame();
 
         if (!_springs.TrueForAll(s => s.IsSettled))

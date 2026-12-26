@@ -26,7 +26,7 @@ namespace Masthead.App.Settings;
 /// <summary>
 /// Ada görünümünde ayarlar penceresi. Her değişiklik hemen uygulanır; kaydetmeyi değişen parça kendisi bildirir.
 /// </summary>
-public sealed class SettingsWindow : Window
+internal sealed class SettingsWindow : Window
 {
     private const double PageWidth = 604;
 
@@ -38,15 +38,16 @@ public sealed class SettingsWindow : Window
     private readonly GoogleAccount _google;
     private readonly WeatherCity _city;
     private readonly LanguageOption _language;
+    private readonly HotKey _hotKey;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language) = (state, switches, notices, plugins, calendar, google, city, language);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey) = (state, switches, notices, plugins, calendar, google, city, language, hotKey);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -104,7 +105,8 @@ public sealed class SettingsWindow : Window
 
         // Başlık çubuğu yok: boş yerinden tutulup taşınır.
         MouseLeftButtonDown += (_, _) => DragMove();
-        PreviewKeyDown += (_, e) =>
+        // Kısayol beklerken Esc yalnızca ondan vazgeçer.
+        KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
                 Close();
@@ -258,6 +260,11 @@ public sealed class SettingsWindow : Window
         ]),
         Heading(Texts.Get("general.language")),
         LanguageSection(),
+        Heading(Texts.Get("general.shortcut")),
+        new ShortcutField(_hotKey),
+        Heading(Texts.Get("general.motion")),
+        Chips(Texts.Get("general.motion"), [(MotionMode.Windows, Texts.Get("general.motionWindows")), (MotionMode.Full, Texts.Get("general.motionFull")), (MotionMode.Reduced, Texts.Get("general.motionReduced"))],
+            Motion.Mode, Motion.Set),
         Heading(Texts.Get("general.google")),
         GoogleSection(),
         Heading(Texts.Get("general.address")),

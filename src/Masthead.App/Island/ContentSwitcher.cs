@@ -46,7 +46,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
             var offset = new TranslateTransform();
             layer = new Layer(identity,
                 new Border { RenderTransform = new TransformGroup { Children = { scale, offset } }, Opacity = 0 },
-                animator.Add(new Spring(0, 0.20, 1, 0.004)), scale, offset, direction, fromTop);
+                animator.Add(new Spring(0, 0.20, 1, 0.004), fades: true), scale, offset, direction, fromTop);
             _layers.Add(layer);
             Children.Add(layer.Host);
         }
@@ -88,11 +88,11 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
 
             double opacity = Math.Clamp(layer.Opacity.Value, 0, 1);
             layer.Host.Opacity = opacity;
-            SetBlur(layer, newest ? (1 - opacity) * MaxBlur : 0);
+            SetBlur(layer, newest && !Motion.Reduced ? (1 - opacity) * MaxBlur : 0);
             double scale = Math.Clamp(Math.Min(width / layer.Host.Width, layer.FromTop ? 1 : height / layer.Host.Height), MinScale, 1);
             layer.Scale.ScaleX = layer.Scale.ScaleY = scale;
             layer.Offset.X = centerX - layer.Host.Width / 2 * scale;
-            layer.Offset.Y = centerY - (layer.FromTop ? height : layer.Host.Height * scale) / 2 + layer.Direction * SlideDistance * (1 - opacity) * (newest ? 1 : 0);
+            layer.Offset.Y = centerY - (layer.FromTop ? height : layer.Host.Height * scale) / 2 + layer.Direction * SlideDistance * (1 - opacity) * (newest && !Motion.Reduced ? 1 : 0);
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using System.Windows.Threading;
+using Masthead.App.Platform;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island;
@@ -13,10 +14,15 @@ public sealed class IslandController
 
     private static readonly TimeSpan HeldCheck = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>Ctrl yalnızca fare adanın üstündeyken sorulur; klavye dinlenmez.</summary>
+    private static readonly TimeSpan KeyCheck = TimeSpan.FromMilliseconds(30);
+
     private readonly IslandStateMachine _state;
     private readonly IslandWindow _window;
     private readonly DispatcherTimer _hoverTimer = new(DispatcherPriority.Input);
     private readonly DispatcherTimer _notificationTimer = new(), _underTimer = new();
+    private readonly DispatcherTimer _keyTimer = new(DispatcherPriority.Input) { Interval = KeyCheck };
+    private readonly ClickThrough _through = new();
     private readonly DispatcherTimer _heldTimer = new() { Interval = HeldCheck };
     private NotificationEntry? _timed, _timedUnder;
 
@@ -27,6 +33,8 @@ public sealed class IslandController
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer.Stop();
+            if (_through.Active)
+                return;
             _state.SetHovered(_window.IsMouseOver, _window.ContentAt(Mouse.GetPosition(_window)));
         };
         _notificationTimer.Tick += (_, _) =>
@@ -44,10 +52,38 @@ public sealed class IslandController
             _state.ReleaseHeld();
             _heldTimer.IsEnabled = _state.HasHeldValues;
         };
-        _window.MouseEnter += (_, _) => RestartHover(OpenDelay);
+        _keyTimer.Tick += (_, _) =>
+        {
+            var (x, y) = NativeMethods.CursorPosition();
+            CheckKey(_window.IsMouseOver, x, y, NativeMethods.IsCtrlDown());
+        };
+        _window.MouseEnter += (_, _) =>
+        {
+            RestartHover(OpenDelay);
+            _keyTimer.Start();
+        };
         _window.MouseLeave += (_, _) => RestartHover(CloseDelay);
         _state.Changed += OnChanged;
         _window.Apply(_state.Current);
+    }
+
+    /// <summary>Deneme kipi: imleç ve klavye yerine verilen değerler geçerli olur.</summary>
+    internal void TestKey(bool over, int x, int y, bool key)
+    {
+        CheckKey(over, x, y, key);
+        _keyTimer.Stop();
+    }
+
+    private void CheckKey(bool over, int x, int y, bool key)
+    {
+        bool was = _through.Active, active = _through.Update(over, _window.ScreenArea(), x, y, key, _state.IsBusy);
+        if (active != was)
+        {
+            _window.SetClickThrough(active);
+            if (active)
+                _state.Close();
+        }
+        _keyTimer.IsEnabled = active || over;
     }
 
     private void RestartHover(TimeSpan delay)

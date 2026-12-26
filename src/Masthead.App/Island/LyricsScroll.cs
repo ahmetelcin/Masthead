@@ -90,7 +90,7 @@ public sealed class LyricsScroll : Border
             _lines[index].Foreground = Brushes.White;
         _index = index;
         double to = Height / 2 - _centers[Math.Max(0, index)];
-        _offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(to, first ? TimeSpan.Zero : Slide)
+        _offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(to, first ? TimeSpan.Zero : Motion.Slide(Slide))
             { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 }

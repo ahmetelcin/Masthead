@@ -6,6 +6,7 @@ namespace Masthead.App.Island;
 
 /// <summary>
 /// Müzik çalarken oynayan çubuklar. Gerçek sesi ölçmez. Duraklatınca iner; inince zamanlayıcı durur.
+/// Animasyonlar azaltılmışsa çalarken de durur, yalnızca boyları farklıdır.
 /// </summary>
 public sealed class MusicBars : FrameworkElement
 {
@@ -14,6 +15,7 @@ public sealed class MusicBars : FrameworkElement
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(50);
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = Frame };
+    private static readonly double[] Still = [0.5, 0.9, 0.65, 0.35];
     private readonly double[] _levels = [Low, Low, Low, Low];
     private double _time;
     private bool _playing;
@@ -24,7 +26,13 @@ public sealed class MusicBars : FrameworkElement
         Width = Count * BarWidth + (Count - 1) * Gap;
         Height = 14;
         _timer.Tick += (_, _) => Advance();
-        IsVisibleChanged += (_, _) => Toggle();
+        IsVisibleChanged += (_, _) =>
+        {
+            Motion.Changed -= Toggle;
+            if (IsVisible)
+                Motion.Changed += Toggle;
+            Toggle();
+        };
     }
 
     public void Set(bool playing, Brush ink)
@@ -40,7 +48,17 @@ public sealed class MusicBars : FrameworkElement
         Toggle();
     }
 
-    private void Toggle() => _timer.IsEnabled = IsVisible && (_playing || Array.Exists(_levels, l => l != Low));
+    private void Toggle()
+    {
+        if (Motion.Reduced)
+        {
+            _timer.Stop();
+            (_playing ? Still : [Low, Low, Low, Low]).CopyTo(_levels, 0);
+            InvalidateVisual();
+            return;
+        }
+        _timer.IsEnabled = IsVisible && (_playing || Array.Exists(_levels, l => l != Low));
+    }
 
     private void Advance()
     {
