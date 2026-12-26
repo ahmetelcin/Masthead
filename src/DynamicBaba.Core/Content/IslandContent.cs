@@ -46,7 +46,14 @@ public sealed record IslandContent(
 }
 
 [Flags]
-public enum SensorUse { None = 0, Microphone = 1, Camera = 2 }
+public enum SensorUse
+{
+    None = 0,
+    Microphone = 1,
+    Camera = 2,
+    /// <summary>Mikrofon susturulmuş.</summary>
+    Muted = 4,
+}
 
 public enum IslandLayout
 {

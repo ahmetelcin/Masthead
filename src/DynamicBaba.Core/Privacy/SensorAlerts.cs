@@ -13,7 +13,7 @@ public sealed class SensorAlerts
 
     /// <summary>Her okumada çağrılır. İlk okumada zaten sürenler için haber verilmez.</summary>
     /// <returns>Yeni başlayan yoksa <c>null</c>.</returns>
-    public IslandContent? Check(IReadOnlyList<SensorApp> apps, DateTimeOffset now)
+    public IslandContent? Check(IReadOnlyList<SensorApp> apps, DateTimeOffset now, bool muted = false)
     {
         var fresh = new List<SensorApp>();
         foreach (var app in apps)
@@ -30,6 +30,6 @@ public sealed class SensorAlerts
         }
         bool first = !_started;
         _started = true;
-        return first || fresh.Count == 0 ? null : PrivacyContent.Started(fresh);
+        return first || fresh.Count == 0 ? null : PrivacyContent.Started(fresh, muted);
     }
 }

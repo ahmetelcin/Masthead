@@ -33,6 +33,43 @@ public class PrivacyTests
     }
 
     [Fact]
+    public void Muted_microphone_stays_visible_without_any_app()
+    {
+        var content = PrivacyContent.Build([], muted: true)!;
+        Assert.Equal(SensorUse.Muted, content.Sensors);
+        Assert.Contains(content.Actions!, a => a.Id == PrivacyContent.UnmuteAction);
+        Assert.DoesNotContain(PrivacyContent.Build([Zoom])!.Actions!, a => a.Id == PrivacyContent.MuteAction); // Kamera susturulamaz.
+        Assert.Contains(PrivacyContent.Build([Mic])!.Actions!, a => a.Id == PrivacyContent.MuteAction);
+    }
+
+    [Fact]
+    public void Unmute_opens_only_what_the_island_muted()
+    {
+        var mute = new MicMute([], []);
+        Assert.Equal(["a", "c"], mute.Set(true, [new("a", false, Default: true), new("b", true), new("c", false)]).Keys);
+        // "c" çıkarılmış: takılınca açılır.
+        Assert.Equal(new Dictionary<string, bool> { ["a"] = false }, mute.Set(false, [new("a", true, Default: true), new("b", true)]));
+        Assert.Equal(new Dictionary<string, bool> { ["c"] = false }, mute.Step([new("a", false, Default: true), new("b", true), new("c", true)]));
+        Assert.Empty(mute.Step([new("a", false, Default: true), new("b", true), new("c", false)]));
+    }
+
+    [Fact]
+    public void Plugged_in_microphone_is_muted_too()
+    {
+        var mute = new MicMute(["a"], []);
+        Assert.Equal(new Dictionary<string, bool> { ["yeni"] = true }, mute.Step([new("a", true, Default: true), new("yeni", false)]));
+        Assert.Empty(mute.Step([new("a", true, Default: true), new("yeni", true)]));
+    }
+
+    [Fact]
+    public void Unmuting_in_windows_opens_the_rest()
+    {
+        var mute = new MicMute(["a", "b"], []);
+        Assert.Equal(new Dictionary<string, bool> { ["b"] = false }, mute.Step([new("a", false, Default: true), new("b", true)]));
+        Assert.Empty(mute.Held);
+    }
+
+    [Fact]
     public void Nobody_using_means_no_page() => Assert.Null(PrivacyContent.Build(PrivacyContent.Merge([])));
 
     [Fact]

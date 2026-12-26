@@ -18,7 +18,7 @@ Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 | Pil | Laptop |
 | G-Helper (eklenti) | Güç modu, ısı, fanlar, sonraki mod |
 | Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
-| Mikrofon ve kamera | Bir program kullanırken adada turuncu (mikrofon) ve yeşil (kamera) nokta, başlarken kısa bir hap, sayfasında programın adı. Sonar sayılmaz |
+| Mikrofon ve kamera | Bir program kullanırken adada turuncu (mikrofon) ve yeşil (kamera) nokta, başlarken kısa bir hap, sayfasında programın adı. Bütün mikrofonları susturur (kırmızı nokta), Windows'un izin sayfasını açar. Sonar sayılmaz |
 | Küçük göstergeler | Caps Lock, Num Lock ve laptop ekranının parlaklığı değişince kısa bir hap. Ses ile bu program açıkken Windows'un kendi ses ve parlaklık göstergesi gizlenir |
 | Pano geçmişi | Son 20 kopyalama (yazı ve resim); tıklayınca yeniden kopyalar, sabitlenebilir. Kapalı başlar, yalnızca bellekte durur, şifre yöneticilerinin işaretledikleri alınmaz |
 

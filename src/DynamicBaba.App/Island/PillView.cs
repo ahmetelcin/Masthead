@@ -17,13 +17,14 @@ public sealed class PillView : Canvas
     private static readonly Pen Edge = CreateEdge();
 
     private const double DotSize = 5, DotMargin = 4.5;
+    private static readonly Brush MicrophoneInk = Ink(0xFF, 0x9F, 0x0A), MutedInk = Ink(0xFF, 0x45, 0x3A);
 
     private readonly IslandTheme _theme;
     private readonly RectangleGeometry _shape = new(), _edge = new();
     private readonly GradientStop _topStop = new(Top0, 0), _bottomStop = new(Bottom0, 1);
     private readonly LinearGradientBrush _fill;
     private readonly Spring _tint;
-    private readonly Ellipse _camera = Dot(Color.FromRgb(0x30, 0xD1, 0x58)), _microphone = Dot(Color.FromRgb(0xFF, 0x9F, 0x0A));
+    private readonly Ellipse _camera = Dot(Ink(0x30, 0xD1, 0x58)), _microphone = Dot(MicrophoneInk);
     private bool _open;
     private Color _from = Top0, _to = Top0;
 
@@ -65,20 +66,24 @@ public sealed class PillView : Canvas
         _tint.Target = 1;
     }
 
-    /// <summary>Kullanılan mikrofon ve kamera için küçük noktalar: kapalıyken sağ uçta, açıkken üstte ortada. Yer kaplamaz, tıklanmaz.</summary>
+    /// <summary>Kullanılan mikrofon ve kamera için küçük noktalar; susturulan mikrofonunki kırmızıdır. Kapalıyken sağ uçta, açıkken üstte ortada. Yer kaplamaz, tıklanmaz.</summary>
     public void SetDots(SensorUse uses, bool open)
     {
         _open = open;
         _camera.Visibility = uses.HasFlag(SensorUse.Camera) ? Visibility.Visible : Visibility.Collapsed;
-        _microphone.Visibility = uses.HasFlag(SensorUse.Microphone) ? Visibility.Visible : Visibility.Collapsed;
+        _microphone.Fill = uses.HasFlag(SensorUse.Muted) ? MutedInk : MicrophoneInk;
+        _microphone.Visibility = (uses & (SensorUse.Microphone | SensorUse.Muted)) != 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static Ellipse Dot(Color color)
+    private static SolidColorBrush Ink(byte r, byte g, byte b)
     {
-        var brush = new SolidColorBrush(color);
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
         brush.Freeze();
-        return new Ellipse { Width = DotSize, Height = DotSize, Fill = brush, IsHitTestVisible = false, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform() };
+        return brush;
     }
+
+    private static Ellipse Dot(Brush ink) =>
+        new() { Width = DotSize, Height = DotSize, Fill = ink, IsHitTestVisible = false, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform() };
 
     private void PlaceDots(Rect pill)
     {
