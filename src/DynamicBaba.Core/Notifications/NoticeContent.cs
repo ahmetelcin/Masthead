@@ -24,11 +24,14 @@ public static class NoticeContent
         if (count > 1)
             (title, text) = ($"{latest.App.Name} · {count} yeni", settings.HideText ? $"{count} yeni bildirim" : Join(latest));
         return new IslandContent(burst.ContentId, title, text.Length == 0 ? null : text, latest.Icon ?? Bell,
-            Actions: Actions(latest, settings, muted: false));
+            Actions: [.. Actions(latest, settings, muted: false), .. Fits(latest) ? AppButtons(latest) : []]);
     }
 
-    /// <summary>Uygulamanın kendi düğmeleri, açık bildirimin altındaki ikinci menüde.</summary>
-    public static IslandContent? Buttons(NoticeBurst burst, ContentKey notice) => AppButtons(burst.Latest) is { Length: > 0 } buttons
+    /// <summary>Uygulamanın düğmeleri kısaysa <b>Aç</b> ile aynı satıra sığar, ikinci menü gerekmez.</summary>
+    private static bool Fits(AppNotice notice) => Code(notice) is null && AppButtons(notice).Sum(b => b.Label.Length + 4) <= 26;
+
+    /// <summary>Uygulamanın sığmayan düğmeleri, açık bildirimin altındaki ikinci menüde.</summary>
+    public static IslandContent? Buttons(NoticeBurst burst, ContentKey notice) => !Fits(burst.Latest) && AppButtons(burst.Latest) is { Length: > 0 } buttons
         ? new IslandContent(ButtonsId(burst.ContentId), "", Actions: buttons, PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: notice) : null;
 
     /// <returns>Gösterilecek bildirim yoksa <c>null</c>.</returns>
@@ -40,10 +43,10 @@ public static class NoticeContent
                 Note: settings.HideText ? HiddenText : n.Text, Action: $"{OpenPrefix}{n.Id}", Peek: $"{PeekPrefix}{n.Id}"))]);
 
     /// <summary>Üstüne gelinen satırın tamamı.</summary>
-    public static IslandContent Detail(AppNotice notice, ContentKey inbox, NoticeSettings settings, bool muted) =>
+    public static IslandContent Detail(AppNotice notice, ContentKey inbox, NoticeSettings settings, bool muted, bool copied = false) =>
         new(DetailId, settings.HideText ? notice.App.Name : Title(notice), settings.HideText ? HiddenText : notice.Text.Length == 0 ? null : notice.Text,
             PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: inbox,
-            Actions: [.. Actions(notice, settings, muted), .. AppButtons(notice)]);
+            Actions: [.. Actions(notice, settings, muted, copied), .. AppButtons(notice)]);
 
     /// <summary>Bir bildirimin ikinci menüsünün kimliği.</summary>
     public static string ButtonsId(string notice) => ButtonsPrefix + notice;
@@ -61,13 +64,17 @@ public static class NoticeContent
 
     private static string? Code(AppNotice notice) => OneTimeCode.Find($"{notice.Title} {notice.Text}");
 
-    private static IslandAction[] Actions(AppNotice notice, NoticeSettings settings, bool muted)
+    private static IslandAction[] Actions(AppNotice notice, NoticeSettings settings, bool muted, bool copied = false)
     {
         var result = new List<IslandAction>(4);
         if (notice.CanOpen)
             result.Add(new(OpenAction, "Aç"));
         if (!settings.HideText)
-            result.Add(new(CopyAction, Code(notice) is { } code ? $"Kopyala: {code}" : "Kopyala"));
+        {
+            // Kod varsa asıl istenen odur, adıyla görünür; yoksa kopyalama küçük bir simgedir.
+            result.Add(Code(notice) is { } code ? new(CopyAction, copied ? "Kopyalandı" : $"Kopyala: {code}")
+                : new(CopyAction, copied ? "Kopyalandı" : "Kopyala", new(copied ? "\uE73E" : "\uE8C8"), IconOnly: true));
+        }
         result.Add(new(MuteAction, muted ? "Sesini aç" : "1 saat sustur", new("\uE7ED"), Selected: muted, IconOnly: true));
         result.Add(new(DismissAction, "Bildirimi sil", new("\uE711"), IconOnly: true));
         return [.. result];

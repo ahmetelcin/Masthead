@@ -76,6 +76,17 @@ public class NoticeTests
         Assert.Equal(expected, OneTimeCode.Find(text));
 
     [Fact]
+    public void Short_app_buttons_stay_on_the_page_long_ones_go_below()
+    {
+        var one = new NoticeBurst("n1", [Notice(1) with { Buttons = ["Eklentileri güncelle"] }]);
+        Assert.Contains(NoticeContent.Pill(one, NoticeSettings.Default).Actions!, a => a.Label == "Eklentileri güncelle");
+        Assert.Null(NoticeContent.Buttons(one, InboxKey));
+        var two = new NoticeBurst("n1", [Notice(1) with { Buttons = ["Okundu işaretle", "Sessize al"] }]);
+        Assert.DoesNotContain(NoticeContent.Pill(two, NoticeSettings.Default).Actions!, a => a.Label == "Sessize al");
+        Assert.Equal(2, NoticeContent.Buttons(two, InboxKey)!.Actions!.Count);
+    }
+
+    [Fact]
     public void Hidden_text_leaks_nowhere()
     {
         var settings = NoticeSettings.Default with { HideText = true };

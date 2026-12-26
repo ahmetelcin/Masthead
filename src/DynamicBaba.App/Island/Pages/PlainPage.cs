@@ -13,7 +13,7 @@ public sealed class PlainPage : Page
     private readonly TextBlock? _text;
     private readonly DragBar? _progress;
     private readonly TimelineBar? _timeline;
-    private readonly List<ActionButton> _actions = [];
+    private readonly ButtonBar? _buttons;
 
     public PlainPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
@@ -41,14 +41,8 @@ public sealed class PlainPage : Page
             stack.Children.Add(_progress = new DragBar("İlerleme") { Ink = view.Accent, Thickness = 4, Margin = new Thickness(0, 8, 0, 0) });
         if (c.Actions is not null)
         {
-            var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 0), MaxHeight = 28 };
-            foreach (var action in c.Actions)
-            {
-                var button = new ActionButton(view, "IslandButton", !action.IconOnly, id => input.Action(Key, id)) { Margin = new Thickness(0, 4, 8, 0) };
-                _actions.Add(button);
-                buttons.Children.Add(button);
-            }
-            stack.Children.Add(buttons);
+            _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id), singleRow: true) { Margin = new Thickness(0, 8, 0, 0) };
+            stack.Children.Add(_buttons);
         }
         Body.Children.Add(stack);
     }
@@ -63,7 +57,6 @@ public sealed class PlainPage : Page
         if (_progress is not null)
             _progress.Value = c.Progress!.Value;
         _timeline?.Set(entry);
-        for (int i = 0; i < _actions.Count; i++)
-            _actions[i].Set(c.Actions![i]);
+        _buttons?.Set(c.Actions!);
     }
 }

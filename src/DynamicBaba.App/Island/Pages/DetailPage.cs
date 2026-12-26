@@ -9,7 +9,7 @@ namespace DynamicBaba.App.Island.Pages;
 public sealed class DetailPage : Page
 {
     private readonly TextBlock? _title, _text;
-    private readonly List<ActionButton> _actions = [];
+    private readonly ButtonBar? _buttons;
 
     public DetailPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
@@ -31,14 +31,8 @@ public sealed class DetailPage : Page
         }
         if (c.Actions is not null)
         {
-            var buttons = new WrapPanel { Margin = new Thickness(0, stack.Children.Count > 0 ? 4 : -4, 0, 0), MaxHeight = 52 };
-            foreach (var action in c.Actions)
-            {
-                var button = new ActionButton(view, "IslandButton", !action.IconOnly, id => input.Action(Key, id)) { Margin = new Thickness(0, 4, 6, 0) };
-                _actions.Add(button);
-                buttons.Children.Add(button);
-            }
-            stack.Children.Add(buttons);
+            _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id)) { Margin = new Thickness(0, stack.Children.Count > 0 ? 8 : 0, 0, 0) };
+            stack.Children.Add(_buttons);
         }
         Body.Children.Add(stack);
     }
@@ -50,7 +44,6 @@ public sealed class DetailPage : Page
             ContentView.SetText(_title, c.Title);
         if (_text is not null)
             ContentView.SetText(_text, c.Text!);
-        for (int i = 0; i < _actions.Count; i++)
-            _actions[i].Set(c.Actions![i]);
+        _buttons?.Set(c.Actions!);
     }
 }

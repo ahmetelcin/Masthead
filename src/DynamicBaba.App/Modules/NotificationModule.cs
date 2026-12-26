@@ -22,7 +22,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
     private readonly NoticeInbox _inbox = new();
     private NotificationReader? _reader;
     private IIslandContext? _context;
-    private uint? _peeked;
+    private uint? _peeked, _copied;
     private string? _error;
 
     public string Id => ModuleId;
@@ -108,7 +108,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         else
             _context!.Remove(NoticeContent.InboxId);
         if (visible.FirstOrDefault(n => n.Id == _peeked) is { } notice)
-            _context.Publish(NoticeContent.Detail(notice, InboxKey, settings, _inbox.IsMuted(notice.App.Id, now)));
+            _context.Publish(NoticeContent.Detail(notice, InboxKey, settings, _inbox.IsMuted(notice.App.Id, now), notice.Id == _copied));
         else
             _context.Remove(NoticeContent.DetailId);
     }
@@ -140,7 +140,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             if (_reader is null || _inbox.All.Count == 0)
                 return;
             // Açılınca "5 dk" gibi süreler yenilenir, kapanınca ikinci menü unutulur.
-            _peeked = null;
+            _peeked = _copied = null;
             Show();
         }
         finally
@@ -159,6 +159,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                 if (NoticeContent.Peeked(actionId) is { } peeked)
                 {
                     _peeked = peeked;
+                    _copied = null;
                     Show();
                 }
                 else if (NoticeContent.Opened(actionId) is { } opened && Find(opened) is { } row)
@@ -199,7 +200,9 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                 Open(notice, all);
                 break;
             case NoticeContent.CopyAction:
-                Copy(NoticeContent.Copied(notice));
+                if (Copy(NoticeContent.Copied(notice)))
+                    _copied = notice.Id;
+                Show();
                 break;
             case NoticeContent.MuteAction:
                 _inbox.ToggleMute(notice.App.Id, DateTimeOffset.Now);
@@ -228,15 +231,17 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             _reader!.Remove(notice.Id);
     }
 
-    private void Copy(string text) => Application.Current.Dispatcher.Invoke(() =>
+    private bool Copy(string text) => Application.Current.Dispatcher.Invoke(() =>
     {
         try
         {
             Clipboard.SetDataObject(text, copy: true);
+            return true;
         }
         catch (COMException e)
         {
             _context?.Log($"Panoya kopyalanamadı: {e.Message}"); // Pano başka programda açık.
+            return false;
         }
     });
 
