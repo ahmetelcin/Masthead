@@ -28,6 +28,9 @@ public sealed record StoreEntry(string Id, string Name, string Description, stri
 public sealed record StoreCatalog(long Serial, IReadOnlyList<StoreEntry> Plugins)
 {
     public const string FileName = "catalog.json";
+    /// <summary>Uygulamanın indirdiği: ilk satırı imza, kalanı listenin kendisi. Tek dosya olunca biri yeni biri eski gelemez.</summary>
+    public const string SignedName = "catalog.signed";
+    public const int MaxSigned = 1024 * 1024;
     /// <summary>Paketin en büyük boyu.</summary>
     public const long MaxPackage = 20L * 1024 * 1024;
     private const int MaxPlugins = 500, MaxName = 60, MaxDescription = 300;

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy policy | Masthead</title>
-  <meta name="description" content="What Masthead reads, stores and sends: no server, nothing sent to the developer.">
+  <meta name="description" content="What Masthead reads, stores and sends, on your PC and in the plugin store.">
   <meta name="theme-color" content="#c9d6d3">
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="style.css">
@@ -22,7 +22,27 @@
   </div>
 
   <main class="wrap"><div class="policy">
-    <p class="lead">Masthead runs on your PC. It has no server, and it sends no data to its developer on its own.</p>
+    <p class="lead">Masthead runs on your PC, without ads or tracking. Only the plugin store has a server, and Masthead contacts it only when you use the store.</p>
+
+    <h2>Plugin store</h2>
+    <p>You can look around and install plugins as a guest. An account is needed only to rate, comment and report.</p>
+
+    <h3>As a guest</h3>
+    <ul>
+      <li>When you open the store, Masthead downloads the plugin list from GitHub Pages, and the ratings and download counts from the store's server. If you open a plugin there, it also asks for that plugin's comments.</li>
+      <li>When you install a plugin for the first time, Masthead tells the server the plugin's name, to add one to its download count. Nothing about you or your PC is stored with it.</li>
+    </ul>
+
+    <h3>With an account</h3>
+    <ul>
+      <li>You sign in with Discord or GitHub, on their own page. Masthead never sees your password.</li>
+      <li>Discord or GitHub gives the store's server your account ID, name, email address and the address of your profile picture. They're used only for your account. Other people don't see them.</li>
+      <li>The server also stores the name you choose for the store, your ratings and comments with their dates, and the comments you reported.</li>
+      <li>Everyone who opens the store can see the name you choose, your ratings, your comments and their dates.</li>
+      <li>The sign-in token is stored encrypted on your PC.</li>
+    </ul>
+    <p>The server is run for the developer by <a href="https://supabase.com/privacy">Supabase</a>, which stores the data and keeps technical logs, such as IP addresses, for a limited time. The developer can access the data, and uses it only to run the store and remove comments that break the rules. It isn't sold or used for ads.</p>
+    <p>Your data is kept until you delete it. <strong>Delete my account</strong>, at the bottom of the store, deletes your account, name, ratings, comments and reports from the store right away. The store's rules are in the <a href="terms.html">terms of use</a>.</p>
 
     <h2>Google Calendar</h2>
     <p>Connecting Google Calendar is optional. If you sign in, Masthead asks for one permission, <code>calendar.events</code>, which allows viewing and editing events in your calendars. It uses that permission only with your main calendar, and only to:</p>
@@ -50,7 +70,7 @@
       <li><strong>Updates.</strong> Once a day Masthead asks <a href="https://github.com/ahmetelcin/Masthead">GitHub</a> for the newest version, and downloads it from there if you update. The request contains Masthead's version number and nothing else about you. To stop it, set <strong>Updates</strong> to <strong>Off</strong> in the general settings. Builds that can't update themselves don't ask.</li>
       <li><strong>Crash reports.</strong> Never sent automatically. After a crash, Masthead asks whether you want to report it and shows the whole text: version numbers, the type of error and the names of code parts. Error messages, file names, notifications and clipboard content aren't included. Choosing to open it takes the text to a GitHub form in your browser, and it's posted, publicly and under your GitHub account, only if you submit the form.</li>
     </ul>
-    <p>Like any web request, these show your IP address to the service that receives them. Masthead makes no other internet connections. The optional SteelSeries plugin talks to SteelSeries GG on your own PC.</p>
+    <p>Like any web request, these show your IP address to the service that receives them. Masthead makes no other internet connections on its own. The optional SteelSeries plugin talks to SteelSeries GG on your own PC.</p>
 
     <h2>What Masthead reads on your PC</h2>
     <ul>
@@ -66,12 +86,14 @@
       <li>your settings, your weather city and a running timer</li>
       <li>events you added, your calendar address and your Google sign-in token, encrypted for your Windows account</li>
       <li>the Windows sound and microphone settings it changed, so it can restore them</li>
+      <li>your store sign-in token, encrypted for your Windows account, and which plugins you installed from the store</li>
       <li>the time of the last update check, and a crash report until you open or delete it</li>
       <li>a log of starts and errors, up to about 2 MB, which can include file paths and the names of full-screen programs</li>
     </ul>
 
     <h2>Removing access and deleting data</h2>
     <ul>
+      <li>To delete your store account and everything you wrote, select <strong>Delete my account</strong> at the bottom of the plugin store. Uninstalling Masthead doesn't delete it.</li>
       <li>To disconnect your Google account, select <strong>Sign out of Google</strong> in the general settings. This also asks Google to remove Masthead's permission. You can check or remove it yourself at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
       <li>To disconnect a calendar address, remove it in the same place. To make the old address stop working everywhere, reset it in Google Calendar's settings.</li>
       <li>To delete everything stored on your PC, choose <strong>Yes</strong> when the uninstaller asks about your settings and plugins. Or close Masthead and delete the <code>%LOCALAPPDATA%\Masthead</code> folder.</li>
@@ -89,10 +111,11 @@
     <div class="wrap">
       <nav aria-label="Footer">
         <a href="./">Home</a>
+        <a href="terms.html">Terms of use</a>
         <a href="https://github.com/ahmetelcin/Masthead">Source code</a>
         <a href="https://github.com/ahmetelcin/Masthead/issues">Contact</a>
       </nav>
-      <p>Masthead isn't affiliated with, or endorsed by, Spotify, SteelSeries, ASUS, Google, Apple or Microsoft. Their names are trademarks of their owners.</p>
+      <p>Masthead isn't affiliated with, or endorsed by, Spotify, SteelSeries, ASUS, Google, Apple, Microsoft, Discord, GitHub or Valve. Their names are trademarks of their owners.</p>
     </div>
   </footer>
 </body>

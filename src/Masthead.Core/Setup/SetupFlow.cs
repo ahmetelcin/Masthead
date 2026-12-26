@@ -2,7 +2,7 @@ using Masthead.Core.State;
 
 namespace Masthead.Core.Setup;
 
-public enum SetupPage { Welcome, Look, Programs, Alerts, Links, Privacy, Done }
+public enum SetupPage { Welcome, Look, Programs, Menus, Alerts, Links, Account, Privacy, Done }
 
 /// <summary>
 /// İlk açılış ekranının sırası. Seçimler ayarlardaki gibi hemen geçer; burada yalnızca nerede olunduğu ve

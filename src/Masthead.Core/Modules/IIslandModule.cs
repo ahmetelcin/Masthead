@@ -53,4 +53,7 @@ public interface IIslandContext
     void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false, bool dropWhenHidden = false);
 
     void Log(string message, Exception? error = null);
+
+    /// <summary>Eklentinin <c>plugin.json</c> dosyasında bildirdiği ayar açık mı? Kullanıcı her an değiştirebilir; gerektiği anda sorulur.</summary>
+    bool IsOn(string setting) => true;
 }

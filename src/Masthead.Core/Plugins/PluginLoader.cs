@@ -14,6 +14,13 @@ public sealed record PluginInfo(string Folder, PluginManifest? Manifest, string?
 /// <param name="Found">Ada açılırken bulunanlar; sonradan eklenenler yeniden açılınca görülür.</param>
 public sealed record PluginList(string Folder, IReadOnlyList<PluginInfo> Found)
 {
+    public IReadOnlyList<PluginInfo> Found { get; private set; } = Found;
+
+    /// <summary>Mağazadan kurulan, ada açıkken eklenir; güncellenen eskisinin yerine geçer.</summary>
+    public void Set(PluginInfo plugin) => Found = [.. Found.Where(p => p.Folder != plugin.Folder), plugin];
+
+    public void Remove(string folder) => Found = [.. Found.Where(p => p.Folder != folder)];
+
     public IEnumerable<PluginManifest> Usable => Found.Where(p => p.Error is null).Select(p => p.Manifest!);
 }
 
@@ -40,7 +47,7 @@ public static class PluginLoader
         }
     }
 
-    private static PluginInfo Read(string folder, IReadOnlyCollection<string> taken)
+    public static PluginInfo Read(string folder, IReadOnlyCollection<string> taken)
     {
         string name = Path.GetFileName(folder);
         try

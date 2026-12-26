@@ -39,6 +39,15 @@ internal static class UpdateSignature
         return IsSigned(MessageFor(hash), signature, publicKey) ? UpdateCheck.Valid : UpdateCheck.BadSignature;
     }
 
+    public static byte[] JoinPlugins(byte[] catalog, string signature) => [.. Encoding.ASCII.GetBytes(signature.Trim() + "\n"), .. catalog];
+
+    /// <returns>İmzası tutan liste; tutmazsa <c>null</c>.</returns>
+    public static byte[]? OpenPlugins(byte[] file, string publicKey)
+    {
+        int end = Array.IndexOf(file, (byte)'\n');
+        return end is > 0 and < 200 && file[(end + 1)..] is var catalog && VerifyPlugins(catalog, Encoding.ASCII.GetString(file, 0, end), publicKey) ? catalog : null;
+    }
+
     private static bool IsSigned(byte[] message, string signature, string publicKey)
     {
         try

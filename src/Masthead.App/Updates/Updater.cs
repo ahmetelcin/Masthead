@@ -47,12 +47,14 @@ internal sealed class Updater
             _startDelay = _tick = TimeSpan.FromSeconds(1);
         }
 #endif
-        Current = UpdateRules.ParseProduct(FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).ProductVersion);
+        Current = AppVersion;
         // Kaldırma programı yalnızca kurulan kopyanın yanındadır; elle derlenen kopya kendini güncellemez.
         IsAvailable = _key.Length > 0 && File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe")) && (testing || file is not null);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"Masthead/{Current}"); // GitHub bunu şart koşar.
         _state = UpdateState.Parse(Read(file));
     }
+
+    public static Version AppVersion { get; } = UpdateRules.ParseProduct(FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).ProductVersion);
 
     public Version Current { get; }
 

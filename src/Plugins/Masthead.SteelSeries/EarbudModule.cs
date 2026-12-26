@@ -19,7 +19,7 @@ internal sealed class EarbudModule
         while (true)
         {
             var now = GameBuds.FindReceiver() is { } receiver ? await GameBuds.ReadAsync(receiver, ct) : null;
-            if (now?.Lowest is { } lowest && _low.Check(lowest))
+            if (now?.Lowest is { } lowest && _low.Check(lowest) && context.IsOn("low-battery"))
                 context.Notify(EarbudContent.Low(now), TimeSpan.FromSeconds(6));
             if (now != shown)
             {

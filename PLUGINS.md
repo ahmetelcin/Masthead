@@ -46,11 +46,32 @@ name and `names` holds the others:
 
 The island picks the language; a text missing in it falls back to English.
 
+## Settings
+
+A plugin can declare switches in `plugin.json`. They appear when you select the plugin in the settings, and start on:
+
+```json
+"settings": [{ "id": "mode-notice", "name": "Show mode changes", "names": { "tr": "Mod değişince göster" },
+  "note": "A short notice when the power mode changes." }]
+```
+
+The plugin asks `context.IsOn("mode-notice")` whenever it matters; the answer can change at any time. The page also has switches for
+showing the plugin's pages in the small island and the large menu.
+
 ## Packages
 
 `installer/plugins.ps1` builds the plugins, packs each one as a zip and writes `catalog.json`, the list of plugins with the
 SHA-256 hash of every package. The list is signed with the same key as updates. A changed plugin needs a higher `version` in
-its `plugin.json`; the script stops otherwise. The store page that uses the list isn't in the app yet.
+its `plugin.json`; the script stops otherwise.
+
+The app downloads `catalog.signed`, which holds the signature and the list in one file, checks it, and refuses a list older than
+the last one it saw. A package must match its hash in the list. An update of a running plugin is applied when the island restarts.
+
+## Ratings and comments
+
+They're on a Supabase project. `supabase/store.sql` creates everything it needs: the tables aren't reachable from outside, and the
+app can only call the functions in that file. The server can't check that someone really installed a plugin; the app only asks for
+a rating after installing.
 
 ## Ideas
 

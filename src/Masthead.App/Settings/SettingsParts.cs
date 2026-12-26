@@ -23,10 +23,11 @@ internal static class SettingsParts
 
     /// <summary>Tek satırlık kutu ve yanında düğmesi. Enter da düğmeye basar.</summary>
     /// <param name="submit">Yazılanı alır; kabul etmezse nedenini döndürür.</param>
-    public static StackPanel Field(string name, string button, Func<string, string?> submit)
+    public static StackPanel Field(string name, string button, Func<string, string?> submit, string text = "")
     {
         var box = new TextBox
         {
+            Text = text,
             Foreground = Brushes.White,
             CaretBrush = Brushes.White,
             Background = Brushes.Transparent,

@@ -7,5 +7,9 @@
   "author": "Ahmet Elçin",
   "description": "Power mode, temperatures and fans of ASUS laptops. Needs G-Helper.",
   "descriptions": { "tr": "ASUS laptoplarda güç modu, sıcaklıklar ve fanlar. G-Helper gerekir." },
-  "pages": [{ "id": "power", "name": "G-Helper", "glyph": "\uE945" }]
+  "pages": [{ "id": "power", "name": "G-Helper", "glyph": "\uE945" }],
+  "settings": [
+    { "id": "mode-notice", "name": "Show mode changes", "names": { "tr": "Mod değişince göster" },
+      "note": "A short notice when the power mode changes.", "notes": { "tr": "Güç modu değişince kısa bir bildirim çıkar." } }
+  ]
 }

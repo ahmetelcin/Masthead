@@ -26,13 +26,16 @@ rule. It can also be cleared when the screen locks (off by default).
 **Plugins.** A new plugin stays off until you turn it on. If its files change, it doesn't start until you approve it again. Content
 from a plugin is limited in size, number and speed; broken content is dropped, and a plugin that sends too much is turned off.
 
+**Plugin store.** The list of plugins is signed like updates, with the same offline key, and an older list is refused. A package is
+installed only if it matches its hash in that list. The ratings server has no part in this: it can't offer or change a plugin.
+
 **Updates.** An update is installed only if its SHA-256 hash and Ed25519 signature match the public key built into the app, and the
 version inside the signed file is the one offered and newer than yours. The file is checked again right before it runs. So someone who takes over the download page can't install
 their own program, or bring back an old version. The private key is kept offline, encrypted, and not on GitHub.
 
 **Crash reports** leave out error messages, because those can contain file names or text. Nothing is sent without you.
 
-**Accounts.** The Google sign-in token and the calendar address are encrypted for your Windows account.
+**Accounts.** The Google and store sign-in tokens and the calendar address are encrypted for your Windows account.
 
 ## What Masthead doesn't protect
 

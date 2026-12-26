@@ -60,6 +60,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly CrashFile _crash;
     private readonly Action<Uri> _openPage;
     private readonly SetupFlow _setup;
+    private readonly StoreLinks _store;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
@@ -72,9 +73,9 @@ internal sealed partial class SettingsWindow : Window
     private readonly Action _reopen;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage, setup, reopen);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen, _store) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage, setup, reopen, store);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -97,7 +98,8 @@ internal sealed partial class SettingsWindow : Window
             new(Texts.Get("settings.closed"), "\uE7C4", ("", () => new ClosedPage(state, _view, _tint.Brush))),
             new(Texts.Get("settings.music"), "\uE8D6", ("", Music)),
             new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("settings.notifications"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
-            new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.clipboard"), ClipPage), (Texts.Get("programs.plugins"), Plugins)),
+            new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.clipboard"), ClipPage)),
+            new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false))),
             general,
         ];
         _section = sections[0];
@@ -155,7 +157,7 @@ internal sealed partial class SettingsWindow : Window
         // Açıkken başka yerden değişmiş olabilir: ör. yeni uygulama bildirim gönderdi.
         Activated += (_, _) =>
         {
-            if (_page.Content is not (MenusPage or ClosedPage))
+            if (_page.Content is not (MenusPage or ClosedPage or StorePage))
                 Rebuild();
         };
         state.Changed += SetColor;
@@ -167,6 +169,7 @@ internal sealed partial class SettingsWindow : Window
         screens.AvailableChanged += OnGeneral;
         updater.Changed += OnUpdates;
         crash.Changed += OnUpdates;
+        store.Account.Changed += OnAccount;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
@@ -178,6 +181,7 @@ internal sealed partial class SettingsWindow : Window
             screens.AvailableChanged -= OnGeneral;
             updater.Changed -= OnUpdates;
             crash.Changed -= OnUpdates;
+            store.Account.Changed -= OnAccount;
         };
         SetColor(state.Current);
         if (setup.Pending)
@@ -218,7 +222,7 @@ internal sealed partial class SettingsWindow : Window
     /// <summary>Kendiliğinden kapanan programın kutusu açık görünmesin.</summary>
     private void OnFaulted()
     {
-        if (IsShown(Programs) || IsShown(Plugins) || IsShown(SetupPrograms) || IsShown(SetupAlerts))
+        if (IsShown(Programs) || IsShown(SetupPrograms) || IsShown(SetupAlerts))
             Rebuild();
     }
 
@@ -239,6 +243,12 @@ internal sealed partial class SettingsWindow : Window
         if (IsShown(Updates))
             Rebuild();
     });
+
+    private void OnAccount()
+    {
+        if (IsShown(SetupAccount))
+            Rebuild();
+    }
 
     private void OnCity() => Dispatcher.BeginInvoke(() =>
     {
@@ -291,13 +301,6 @@ internal sealed partial class SettingsWindow : Window
     private StackPanel Programs() => Stack(
         Tiles(3, _switches.Choices.Where(c => !c.IsPlugin).Select(ProgramTile)),
         Note(Texts.Get("programs.note")));
-
-    private StackPanel Plugins() => Stack(
-        Tiles(3, _switches.Choices.Where(c => c.IsPlugin).Select(ProgramTile)),
-        BrokenPlugins(),
-        Note((_plugins.Found.Count == 0 ? Texts.Get("programs.noPlugins") : Texts.Get("programs.newPlugin")) + " "
-            + Texts.Get("programs.pluginNote")),
-        TextButton(Texts.Get("programs.openFolder"), OpenPluginFolder));
 
     private SettingsTile ProgramTile(ModuleChoice choice) =>
         new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on =>
@@ -360,33 +363,6 @@ internal sealed partial class SettingsWindow : Window
             Heading(Texts.Get("clip.programs")),
             Tiles(3, ClipSource.DefaultPrograms.Union(listed).Select(p => Tile(p, listed.Contains(p)))),
             open.Length == 0 ? new StackPanel() : Stack(Note(Texts.Get("clip.programsOpen")), Tiles(3, open.Select(p => Tile(p, false)))));
-    }
-
-    private StackPanel BrokenPlugins()
-    {
-        var stack = new StackPanel();
-        // Kutuya sığmayan neden burada tam okunur.
-        foreach (var plugin in _switches.Choices.Where(c => c.IsPlugin))
-        {
-            if (_switches.FaultOf(plugin.Id) is { } fault)
-                stack.Children.Add(Note(Texts.Format("programs.broken", ("name", plugin.Name), ("reason", fault))));
-        }
-        foreach (var plugin in _plugins.Found.Where(p => p.Error is not null))
-            stack.Children.Add(Note(Texts.Format("programs.broken", ("name", plugin.Manifest?.Name ?? plugin.Folder), ("reason", plugin.Error))));
-        return stack;
-    }
-
-    private void OpenPluginFolder()
-    {
-        try
-        {
-            Directory.CreateDirectory(_plugins.Folder);
-            Process.Start(new ProcessStartInfo(_plugins.Folder) { UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
-        {
-            FileLog.Write("settings", "Couldn't open the plugin folder", e);
-        }
     }
 
     private StackPanel General() => Stack(

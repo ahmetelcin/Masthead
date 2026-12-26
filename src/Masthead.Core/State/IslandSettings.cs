@@ -34,6 +34,9 @@ public sealed record IslandSettings(
     /// <summary>Onaylanan eklentilerin dosya özetleri; hiç kaydedilmemişse <c>null</c>.</summary>
     public IReadOnlyDictionary<string, string>? PluginHashes { get; init; }
 
+    /// <summary>Eklentilerin kapatılan ayarları.</summary>
+    public IReadOnlyList<string> PluginOptionsOff { get; init; } = [];
+
     public MotionMode Motion { get; init; }
 
     public UpdateMode Updates { get; init; }
@@ -54,7 +57,8 @@ public sealed record IslandSettings(
         bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null, string? Motion = null, string? Shortcut = null,
         string? ScreenMode = null, string? ScreenId = null, bool ScreenFallback = false,
         bool KeepClipSecrets = false, string? ClipKeep = null, Dictionary<string, string?>? PluginHashes = null,
-        bool ShowClipSuspects = false, bool ClearClipsOnLock = false, string?[]? ClipPrograms = null, string? Updates = null, bool SetupPending = false);
+        bool ShowClipSuspects = false, bool ClearClipsOnLock = false, string?[]? ClipPrograms = null, string? Updates = null, bool SetupPending = false,
+        string?[]? PluginOptionsOff = null);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -95,7 +99,7 @@ public sealed record IslandSettings(
         ScreenMode: Screen.Mode.ToString(), ScreenId: Screen.Id, ScreenFallback: Screen.Fallback,
         KeepClipSecrets: !Clips.SkipSecrets, ClipKeep: Clips.Keep.ToString(), PluginHashes: PluginHashes?.ToDictionary(p => p.Key, p => (string?)p.Value),
         ShowClipSuspects: !Clips.MaskSuspects, ClearClipsOnLock: Clips.ClearOnLock,
-        ClipPrograms: Clips.Programs == ClipSource.DefaultPrograms ? null : [.. Clips.Programs], Updates: Updates.ToString(), SetupPending: SetupPending), Format);
+        ClipPrograms: Clips.Programs == ClipSource.DefaultPrograms ? null : [.. Clips.Programs], Updates: Updates.ToString(), SetupPending: SetupPending, PluginOptionsOff: [.. PluginOptionsOff]), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -137,6 +141,7 @@ public sealed record IslandSettings(
                         },
                         PluginHashes = saved.PluginHashes?.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!),
                         SetupPending = saved.SetupPending,
+                        PluginOptionsOff = Ids(saved.PluginOptionsOff),
                         Updates = ReadName(saved.Updates, UpdateMode.Ask),
                         Motion = ReadName(saved.Motion, MotionMode.Windows),
                         Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,

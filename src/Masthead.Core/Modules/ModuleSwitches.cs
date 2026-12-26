@@ -36,7 +36,25 @@ public sealed class ModuleSwitches
         };
     }
 
-    public IReadOnlyList<ModuleChoice> Choices { get; }
+    public IReadOnlyList<ModuleChoice> Choices { get; private set; }
+
+    /// <summary>Sonradan kurulan eklenti; aynı kimlikli eskisinin yerine geçer. Kullanıcı açana kadar kapalıdır.</summary>
+    public void Add(ModuleChoice choice)
+    {
+        Choices = Choices.Any(c => c.Id == choice.Id) ? [.. Choices.Select(c => c.Id == choice.Id ? choice : c)] : [.. Choices, choice];
+        _faults.Remove(choice.Id);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Kaldırılan eklenti kapanır; yeniden kurulursa kapalı gelir.</summary>
+    public void Remove(string id)
+    {
+        Set(id, false);
+        Choices = [.. Choices.Where(c => c.Id != id)];
+        _plugins.Remove(id);
+        _faults.Remove(id);
+        Changed?.Invoke();
+    }
 
     /// <summary>Tanınmayan kimlikler de korunur: eski sürüme dönülünce tercih kaybolmasın.</summary>
     public IReadOnlyList<string> Disabled => [.. _disabled.Order(StringComparer.Ordinal)];

@@ -37,6 +37,9 @@ public sealed class ModuleHost(
 
     private IReadOnlyCollection<ClosedSlot> _slots = [];
 
+    /// <summary>(modül, ayar) açık mı?</summary>
+    public Func<string, string, bool> Settings { get; init; } = (_, _) => true;
+
     public void Start(IIslandModule module)
     {
         string id;
@@ -255,6 +258,8 @@ public sealed class ModuleHost(
             var entry = new NotificationEntry(new ContentKey(id, valid.Id), valid, time, TimeProvider.System.GetTimestamp());
             Send(() => host._state.Notify(entry, transient, dropWhenHidden));
         }
+
+        public bool IsOn(string setting) => host.Settings(id, setting);
 
         public void Log(string message, Exception? error = null)
         {

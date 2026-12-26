@@ -45,7 +45,7 @@ public sealed class GHelperModule : IIslandModule
                 // Yarım okunduysa eski mod kalır; yazma bitince yeni haber gelir.
                 if (GHelperFile.Read()?.ModeName is { } mode && mode != _mode)
                 {
-                    if (_mode is not null)
+                    if (_mode is not null && context.IsOn("mode-notice"))
                         context.Notify(AsusContent.ModeNotice(mode), TimeSpan.FromSeconds(2), transient: true);
                     _mode = mode;
                 }

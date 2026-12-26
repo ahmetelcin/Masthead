@@ -137,7 +137,7 @@ static int SignPlugins(string plugins, string output, string keyPath, bool skipK
 
     var path = Path.Combine(output, StoreCatalog.FileName);
     File.WriteAllBytes(path, catalog);
-    File.WriteAllText(path + ".sig", signature + "\n");
+    File.WriteAllBytes(Path.Combine(output, StoreCatalog.SignedName), UpdateSignature.JoinPlugins(catalog, signature));
     var read = StoreCatalog.Parse(System.Text.Encoding.UTF8.GetString(catalog))!;
     Console.WriteLine($"Signed: {path}, catalog {read.Serial}");
     foreach (var plugin in read.Plugins)

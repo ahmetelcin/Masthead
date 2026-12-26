@@ -13,6 +13,9 @@ public sealed class ContentOrder(IEnumerable<ContentKey> initial)
     /// <summary>Bilinen sıra; o an yayında olmayan içerikleri de içerir.</summary>
     public IReadOnlyList<ContentKey> Known => _order;
 
+    /// <summary>Yeri bilinmeyenler sona eklenir.</summary>
+    public void Add(IEnumerable<ContentKey> keys) => _order.AddRange(keys.Except(_order).ToArray());
+
     /// <param name="rank">Sırası bilinmeyenler arasında küçük olan önce gelir.</param>
     public ContentKey[] Sort(IEnumerable<ContentKey> keys, Func<ContentKey, int>? rank = null) =>
         keys.OrderBy(k => _order.IndexOf(k) is >= 0 and var i ? i : int.MaxValue)

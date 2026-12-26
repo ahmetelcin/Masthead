@@ -42,9 +42,9 @@ public static class PageList
         new(ClipContent.Page, Texts.Get("page.clipboard"), "\uE77F"),
     ];
 
-    /// <summary>Açılışta bir kez, ayarlar okunmadan önce.</summary>
+    /// <summary>Açılışta ayarlar okunmadan önce, sonra her yeni eklentide.</summary>
     public static void Add(IEnumerable<PluginPage> pages) =>
-        Known = [.. Known, .. pages.Select(p => new PageInfo(p.Key, p.Name, p.Glyph ?? DefaultGlyph))];
+        Known = [.. Known.ExceptBy(pages.Select(p => p.Key), k => k.Key), .. pages.Select(p => new PageInfo(p.Key, p.Name, p.Glyph ?? DefaultGlyph))];
 
     /// <summary>Başlığı değişen sayfalar da (ör. şarkı adı) hep aynı adla tanınır.</summary>
     public static PageInfo Describe(ContentEntry entry) => Known.FirstOrDefault(p => p.Key == entry.Key)

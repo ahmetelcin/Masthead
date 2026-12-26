@@ -13,6 +13,7 @@ using Masthead.App.Logging;
 using Masthead.App.Modules;
 using Masthead.App.Platform;
 using Masthead.App.Settings;
+using Masthead.App.Store;
 using Masthead.App.Tray;
 using Masthead.App.Updates;
 using Masthead.Core.Audio;
@@ -33,6 +34,7 @@ using Masthead.Core.Privacy;
 using Masthead.Core.Setup;
 using Masthead.Core.Shelf;
 using Masthead.Core.State;
+using Masthead.Core.Store;
 using Masthead.Core.Timers;
 using Masthead.Core.Updates;
 using Masthead.Core.Weather;
@@ -61,7 +63,7 @@ public partial class App : System.Windows.Application
     ];
 
     /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>
-    private static PluginList Plugins(string root)
+    private static (PluginList Plugins, HashSet<string> Taken) Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
         var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
@@ -70,7 +72,7 @@ public partial class App : System.Windows.Application
             FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
         var plugins = new PluginList(root, found);
         PageList.Add(plugins.Usable.SelectMany(p => p.Pages));
-        return plugins;
+        return (plugins, taken);
     }
 
     /// <summary>Süreç bitene kadar tutulur: kurulum programı buna bakarak bekler.</summary>
@@ -144,10 +146,37 @@ public partial class App : System.Windows.Application
         WindowsTones.Start(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "windows-tones.json") : Option("tonefile="));
         // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
         string? pluginFolder = test is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Masthead", "plugins") : Option("plugins=");
-        var plugins = pluginFolder is null ? new PluginList("", []) : Plugins(pluginFolder);
+        pluginFolder ??= Path.Combine(Path.GetTempPath(), "Masthead.Test", "plugins"); // Hiç oluşmaz.
+        // Bekleyen güncelleme ve kaldırmalar, eklentiler okunmadan uygulanır.
+        PluginTrust? trusted = null;
+        Action<string> addPlugin = _ => { }, removePlugin = _ => { };
+        StoreAccount? account = null;
+        // "storehost=adres" ve "storekey=anahtar": denemede mağaza ve hesap sahte sunucudadır.
+        string? storeHost = Option("storehost=");
+        var store = new PluginStore(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "store.json") : Option("storefile="),
+            new PluginFolder(pluginFolder, pluginFolder + "-waiting"), Updater.AppVersion, test is null ? null : storeHost ?? "http://127.0.0.1:9", Option("storekey=") ?? "")
+        {
+            Approve = (id, hash) => trusted!.Approve(id, hash),
+            Added = id => addPlugin(id),
+            Removing = id => removePlugin(id),
+            Counted = async id =>
+            {
+                try
+                {
+                    await account!.CallAsync("store_count", new { plugin_id = id });
+                }
+                catch (StoreException)
+                {
+                    // Sayı eksik kalır, kurulum etkilenmez.
+                }
+            },
+        };
+        var updatedPlugins = store.Start();
+        var (plugins, taken) = Plugins(pluginFolder);
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
             layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
-        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
+        var pluginOptions = new PluginOptions(settings.PluginOptionsOff);
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn };
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;
@@ -210,9 +239,32 @@ public partial class App : System.Windows.Application
                 FileLog.Write("test", $"Would open page: {page.AbsoluteUri}");
         }
         var trust = new PluginTrust(settings.PluginHashes, settings.EnabledPlugins ?? []);
+        trusted = trust;
+        foreach (var (id, hash) in updatedPlugins)
+            trust.Approve(id, hash);
+        ModuleChoice PluginChoice(PluginManifest p) => new(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p, trust), IsPlugin: true) { Opening = () => trust.Approve(p.Id) };
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
-                .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p, trust), IsPlugin: true) { Opening = () => trust.Approve(p.Id) })], settings.DisabledModules, settings.EnabledPlugins);
+                .. plugins.Usable.Select(PluginChoice)], settings.DisabledModules, settings.EnabledPlugins);
+        addPlugin = id =>
+        {
+            var plugin = PluginLoader.Read(Path.Combine(plugins.Folder, id), taken);
+            plugins.Set(plugin);
+            if (plugin is not { Error: null, Manifest: { } manifest })
+                return;
+            PageList.Add(manifest.Pages);
+            switches.Add(PluginChoice(manifest));
+            state.AddPages(manifest.Pages.Select(p => p.Key));
+        };
+        removePlugin = id =>
+        {
+            switches.Remove(id);
+            trust.Forget(id);
+            pluginOptions.Forget(id);
+            plugins.Remove(id);
+        };
+        account = new StoreAccount(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "account.bin") : Option("accountfile="),
+            page => { if (test is null || storeHost is null) OpenPage(page); else _ = new HttpClient().GetAsync(page); }, test is null ? null : storeHost ?? "http://127.0.0.1:9");
         trust.Refused += id => Dispatcher.BeginInvoke(() =>
         {
             FileLog.Write("plugins", $"{id} didn't start: its files changed since it was approved");
@@ -251,7 +303,8 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, SetupPending = setup.Pending });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, SetupPending = setup.Pending, PluginOptionsOff = pluginOptions.Off });
+            pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
@@ -265,10 +318,13 @@ public partial class App : System.Windows.Application
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
             switches.Changed += _save;
+            if (updatedPlugins.Count > 0)
+                _save(); // Yeni özetler, eklentiler başlamadan yazılsın.
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage, setup, ReopenSettings) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage, setup, ReopenSettings,
+            new StoreLinks(store, account, plugins, switches, pluginOptions, state, OpenPage, language.Restart)) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         _ = updater.RunAsync();

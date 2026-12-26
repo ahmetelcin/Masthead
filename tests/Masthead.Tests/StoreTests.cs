@@ -180,6 +180,11 @@ public sealed class StoreTests : IDisposable
         Assert.True(UpdateSignature.VerifyPlugins(catalog, good + "\n", open));
         Assert.False(UpdateSignature.VerifyPlugins([.. catalog, 32], good, open));
         Assert.False(UpdateSignature.VerifyPlugins(catalog, "bozuk", open));
+        byte[] file = UpdateSignature.JoinPlugins(catalog, good + "\n");
+        Assert.Equal(catalog, UpdateSignature.OpenPlugins(file, open));
+        Assert.Null(UpdateSignature.OpenPlugins([.. file, 32], open));
+        Assert.Null(UpdateSignature.OpenPlugins(catalog, open));
+        Assert.Null(UpdateSignature.OpenPlugins([], open));
         // Aynı anahtarın güncelleme imzası liste yerine geçmez.
         Assert.False(UpdateSignature.VerifyPlugins(catalog, Sign(UpdateSignature.MessageFor(Convert.ToHexStringLower(SHA256.HashData(catalog)))), open));
     }
@@ -211,5 +216,73 @@ public sealed class StoreTests : IDisposable
         File.WriteAllText(Path.Combine(one, "plugin.json"), Manifest(version: "1.1"));
         Pack(2);
         Assert.Equal(["ornek-1.1.zip"], Directory.GetFiles(output, "*.zip").Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Store_remembers_the_newest_list_and_what_waits()
+    {
+        var state = StoreState.Empty with { Serial = 4 };
+        state = state.Wait("a", "x").Wait("b", "y").Wait("a", null).Count("b").Count("b");
+        var read = StoreState.Parse(state.Serialize());
+        Assert.Equal((4, "y"), (read.Serial, Assert.Single(read.Waiting).Value));
+        Assert.Equal(["b"], read.Counted);
+        Assert.Equal(StoreState.Empty, StoreState.Parse("bozuk"));
+        Assert.Equal(0, StoreState.Parse("""{"serial":-3,"waiting":{"../a":"x"},"counted":["../a",null]}""") is var odd ? odd.Serial + odd.Waiting.Count + odd.Counted.Count : -1);
+    }
+
+    [Fact]
+    public void Server_answers_are_cleaned()
+    {
+        var stats = StoreReviews.ReadStats("""[{"id":"a","downloads":3,"rating":4.5,"ratings":2},{"id":"b","downloads":-1,"rating":null,"ratings":0},null]""");
+        Assert.Equal((3, 4.5, null, 0), (stats["a"].Downloads, stats["a"].Rating, stats["b"].Rating, stats["b"].Downloads));
+        string id = Guid.NewGuid().ToString();
+        var review = Assert.Single(StoreReviews.ReadReviews($$"""[{"id":"{{id}}","name":"A\nB\u202e","stars":9,"body":"x\u0007\ny{{new string('z', 2000)}}","at":"2026-12-26T10:00:00+00:00","mine":true},{"id":"kötü"}]"""));
+        Assert.Equal(("A B", 5, true, false, 1000), (review.Name, review.Stars, review.Mine, review.Owner, review.Text.Length));
+        Assert.StartsWith("x\ny", review.Text, StringComparison.Ordinal);
+        Assert.Equal(new StoreProfile(null, "ada", false), StoreReviews.ReadProfile("""[{"name":null,"suggested":"ada","owner":false}]"""));
+        Assert.Throws<System.Text.Json.JsonException>(() => StoreReviews.ReadProfile("[]"));
+        Assert.Equal("name_taken", StoreReviews.ReadError("""{"code":"P0001","message":"name_taken"}"""));
+        Assert.Null(StoreReviews.ReadError("<html>"));
+    }
+
+    [Fact]
+    public async Task Installed_plugin_joins_the_running_island_and_leaves_it()
+    {
+        await using var host = new Masthead.Core.Modules.ModuleHost(new Masthead.Core.State.IslandStateMachine(new([])), a => a(), (_, _, _) => { });
+        var switches = new Masthead.Core.Modules.ModuleSwitches(host, [], [], ["ornek"]);
+        switches.Add(new("ornek", "Eski", () => throw new InvalidOperationException(), IsPlugin: true));
+        switches.Add(new("ornek", "Yeni", () => throw new InvalidOperationException(), IsPlugin: true));
+        Assert.Equal("Yeni", Assert.Single(switches.Choices).Name);
+        Assert.False(switches.IsOn("ornek"));
+        switches.Remove("ornek");
+        Assert.Empty(switches.Choices);
+        Assert.Empty(switches.EnabledPlugins); // Yeniden kurulursa kapalı gelir.
+        var order = new Masthead.Core.State.ContentOrder([new("a", "1")]);
+        order.Add([new("b", "1"), new("a", "1")]);
+        Assert.Equal([new("a", "1"), new("b", "1")], order.Known);
+    }
+
+    [Fact]
+    public void Plugin_settings_start_on_and_only_those_turned_off_are_saved()
+    {
+        var manifest = Masthead.Core.Plugins.PluginManifest.Parse("""
+            {"id":"a","name":"A","api":1,"file":"a.dll","author":"Biri","description":"Ne yapar",
+             "settings":[{"id":"sesli","name":"Sesli","note":"Not"},{"id":"sesli"},{"id":"../x"},null]}
+            """, "a");
+        Assert.Equal(("Biri", "Ne yapar"), (manifest.Author, manifest.Description));
+        Assert.Equal(new("sesli", "Sesli", "Not"), Assert.Single(manifest.Settings));
+        var options = new Masthead.Core.Plugins.PluginOptions();
+        int changed = 0;
+        options.Changed += () => changed++;
+        Assert.True(options.IsOn("a", "sesli"));
+        options.Set("a", "sesli", true);
+        options.Set("a", "sesli", false);
+        options.Set("ab", "sesli", false);
+        var read = Masthead.Core.State.IslandSettings.Parse((Masthead.Core.State.IslandSettings.Empty with { PluginOptionsOff = options.Off }).Serialize())!;
+        options = new(read.PluginOptionsOff);
+        Assert.False(options.IsOn("a", "sesli"));
+        options.Forget("a");
+        Assert.Equal(["ab/sesli"], options.Off);
+        Assert.Equal(2, changed);
     }
 }

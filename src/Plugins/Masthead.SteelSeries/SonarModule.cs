@@ -177,7 +177,7 @@ internal sealed class SonarModule
                 // Sonar çalışıyorsa bağlantı yalnızca bir an kopmuştur veya Sonar henüz kapanıyordur.
                 if (!SonarClient.IsFake && OutputSwitch.IsRunning("SteelSeriesSonar"))
                     continue;
-                if (OutputSwitch.LeaveVirtual(_realOutput) is { } name)
+                if (_context!.IsOn("leave-virtual") && OutputSwitch.LeaveVirtual(_realOutput) is { } name)
                     _context!.Log($"Switched the sound output: {name}");
             }
         }

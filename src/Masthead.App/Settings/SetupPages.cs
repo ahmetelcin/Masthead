@@ -114,8 +114,10 @@ internal sealed partial class SettingsWindow
         SetupPage.Welcome => SetupWelcome,
         SetupPage.Look => SetupLook,
         SetupPage.Programs => SetupPrograms,
+        SetupPage.Menus => SetupMenus,
         SetupPage.Alerts => SetupAlerts,
         SetupPage.Links => SetupLinks,
+        SetupPage.Account => SetupAccount,
         SetupPage.Privacy => SetupPrivacy,
         _ => SetupDone,
     };
@@ -176,6 +178,10 @@ internal sealed partial class SettingsWindow
         page.Children.Add(ClipRules());
         return page;
     }
+
+    private StackPanel SetupMenus() => Stack(Header(Texts.Get("setup.menus"), Texts.Get("setup.menusText")), new MenusPage(_state, _switches, _view, _tint.Brush));
+
+    private StackPanel SetupAccount() => Stack(Header(Texts.Get("setup.account"), Texts.Get("setup.accountText")), StorePage.Account(_store));
 
     private StackPanel SetupAlerts()
     {

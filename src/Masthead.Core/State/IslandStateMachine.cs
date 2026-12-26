@@ -108,6 +108,13 @@ public sealed class IslandStateMachine(
     /// <summary>Kaydedilecek sıra; yayında olmayan içerikler de içindedir.</summary>
     public IReadOnlyList<ContentKey> Order => order.Known;
 
+    /// <summary>Ada açıkken kurulan eklentinin sayfaları.</summary>
+    public void AddPages(IEnumerable<ContentKey> pages)
+    {
+        order.Add(pages);
+        PagesChanged?.Invoke();
+    }
+
     public ContentKey? LastPage => _page;
 
     /// <summary>Kapalı adanın bölümleri.</summary>

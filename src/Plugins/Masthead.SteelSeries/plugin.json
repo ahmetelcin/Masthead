@@ -10,5 +10,11 @@
   "pages": [
     { "id": "mixer", "name": "Sonar", "glyph": "\uE9E9" },
     { "id": "eq", "name": "Sonar EQ", "glyph": "\uE9D9" }
+  ],
+  "settings": [
+    { "id": "low-battery", "name": "Low earbud battery", "names": { "tr": "Kulaklık pili azalınca uyar" },
+      "note": "A notice when Arctis GameBuds run low.", "notes": { "tr": "Arctis GameBuds'ın pili azalınca bildirim çıkar." } },
+    { "id": "leave-virtual", "name": "Fix the sound output when GG closes", "names": { "tr": "GG kapanınca ses çıkışını düzelt" },
+      "note": "Switches Windows to your real device if it's left on one of Sonar's.", "notes": { "tr": "Windows, Sonar'ın sanal aygıtında kalırsa gerçek aygıtına geçer." } }
   ]
 }
