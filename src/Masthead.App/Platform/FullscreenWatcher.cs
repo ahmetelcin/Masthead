@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Threading;
 using Masthead.App.Logging;
 using Masthead.Core.Display;
@@ -86,7 +85,7 @@ public sealed class FullscreenWatcher : IDisposable
         if (wasHidden == (hiding != 0))
             return;
         if (hiding != 0)
-            FileLog.Write("fullscreen", $"Hiding: program {ProcessName(hiding)}, class {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
+            FileLog.Write("fullscreen", $"Hiding: program {NativeMethods.ProcessName(hiding)}, class {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
         _changed(hiding != 0);
     }
 
@@ -130,20 +129,6 @@ public sealed class FullscreenWatcher : IDisposable
             (style & NativeMethods.WS_CAPTION) == NativeMethods.WS_CAPTION,
             (style & NativeMethods.WS_THICKFRAME) != 0,
             (NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_TRANSPARENT) != 0);
-    }
-
-    private static string ProcessName(nint hwnd)
-    {
-        NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
-        try
-        {
-            using var process = Process.GetProcessById((int)pid);
-            return process.ProcessName;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) // Bu arada kapanmış.
-        {
-            return $"pid {pid}";
-        }
     }
 
     private void Watch(ref WindowWatch? watch, nint hwnd, bool withLifetime)

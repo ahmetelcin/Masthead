@@ -24,6 +24,30 @@ public class ClipTests
         return new(png, [fill], 640, 480);
     }
 
+    [Theory]
+    [InlineData("chrome-extension://nngceckbapebfimnlniiiahkandclblb/popup/index.html\0", true)]
+    [InlineData("moz-extension://1234/popup.html", true)]
+    [InlineData("https://chrome-extension.example/a", false)]
+    [InlineData("https://example.com/?u=chrome-extension://a", false)]
+    [InlineData("", false)]
+    public void Copies_from_browser_extensions_are_recognised(string url, bool extension) =>
+        Assert.Equal(extension, ClipSource.IsExtension(System.Text.Encoding.UTF8.GetBytes(url)));
+
+    [Theory]
+    [InlineData("Bitwarden", true)]
+    [InlineData("KeePassXC", true)]
+    [InlineData("Proton Pass", true)]
+    [InlineData("zen", false)]
+    [InlineData("?", false)]
+    public void Password_managers_are_recognised(string program, bool manager) => Assert.Equal(manager, ClipSource.IsPasswordManager(program));
+
+    [Fact]
+    public void Tooltips_are_not_extension_panels()
+    {
+        Assert.True(ClipSource.IsExtensionPanel(482, 602));
+        Assert.False(ClipSource.IsExtensionPanel(300, 40));
+    }
+
     [Fact]
     public void Keeps_the_last_twenty()
     {

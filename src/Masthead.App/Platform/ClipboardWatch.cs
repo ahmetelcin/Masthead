@@ -15,7 +15,7 @@ namespace Masthead.App.Platform;
 /// </summary>
 internal sealed partial class ClipboardWatch : IDisposable
 {
-    private const int ClipboardUpdate = 0x031D, MessageOnly = -3;
+    private const int ClipboardUpdate = 0x031D, MessageOnly = -3, Owner = 4;
     private const int MaxPixels = 9_000_000, ThumbSide = 280;
 
     /// <summary>Programlar bir kopyalamada panoyu art arda birkaç kez yazabilir.</summary>
@@ -31,6 +31,7 @@ internal sealed partial class ClipboardWatch : IDisposable
     private readonly Action<string> _log;
     private readonly Dispatcher _dispatcher;
     private uint _own;
+    private bool _private;
 
     /// <param name="log">Yalnızca hatanın türü yazılır, kopyalanan şey asla.</param>
     public ClipboardWatch(Action<string> text, Action<ClipImage> image, Action<string> log)
@@ -54,6 +55,7 @@ internal sealed partial class ClipboardWatch : IDisposable
             {
                 if (msg == ClipboardUpdate)
                 {
+                    _private |= PrivateWindow(); // Okunana kadar kapanmış olabilir.
                     settle.Stop();
                     settle.Start();
                 }
@@ -100,12 +102,19 @@ internal sealed partial class ClipboardWatch : IDisposable
 
     private void Read()
     {
+        bool hidden = _private || PrivateWindow();
+        _private = false;
         if (GetClipboardSequenceNumber() == _own || IsClipboardFormatAvailable(Excluded) || IsClipboardFormatAvailable(Ignored))
             return;
         try
         {
             if (System.Windows.Clipboard.GetDataObject() is not { } data || Forbidden(data))
                 return;
+            if (hidden || data.GetDataPresent(ClipSource.UrlFormat) && data.GetData(ClipSource.UrlFormat) is MemoryStream url && ClipSource.IsExtension(url.ToArray()))
+            {
+                _log("Skipped a copy from a password manager or browser extension");
+                return;
+            }
             if (data.GetDataPresent(DataFormats.UnicodeText))
             {
                 if (data.GetData(DataFormats.UnicodeText) is string text)
@@ -128,6 +137,24 @@ internal sealed partial class ClipboardWatch : IDisposable
         if (!data.GetDataPresent(AllowFormat))
             return false;
         return data.GetData(AllowFormat) is not MemoryStream { Length: >= sizeof(int) } stream || BitConverter.ToInt32(stream.ToArray()) == 0;
+    }
+
+    /// <summary>
+    /// Önde şifre yöneticisi var. Firefox da kopyanın kaynağını yazmaz; öndeki penceresinde eklentininki açıksa oradan
+    /// gelmiş sayılır.
+    /// </summary>
+    private static bool PrivateWindow()
+    {
+        nint front = NativeMethods.GetForegroundWindow();
+        if (ClipSource.IsPasswordManager(NativeMethods.ProcessName(front)))
+            return true;
+        for (nint panel = 0; (panel = FindWindowExW(0, panel, ClipSource.PanelClass, null)) != 0;)
+        {
+            if (NativeMethods.IsWindowVisible(panel) && GetWindow(panel, Owner) == front
+                && NativeMethods.GetWindowRect(panel, out var rect) && ClipSource.IsExtensionPanel(rect.Width, rect.Height))
+                return true;
+        }
+        return false;
     }
 
     private static ClipImage? ReadImage(IDataObject data)
@@ -185,6 +212,12 @@ internal sealed partial class ClipboardWatch : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial uint GetClipboardSequenceNumber();
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowExW(nint parent, nint after, string className, string? title);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, int which);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

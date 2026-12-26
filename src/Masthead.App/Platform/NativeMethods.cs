@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Masthead.Core.Display;
@@ -129,6 +130,20 @@ internal static partial class NativeMethods
     {
         char* buffer = stackalloc char[256];
         return new string(buffer, 0, GetClassNameW(hwnd, buffer, 256));
+    }
+
+    public static string ProcessName(nint hwnd)
+    {
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            return process.ProcessName;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) // Bu arada kapanmış.
+        {
+            return $"pid {pid}";
+        }
     }
 
     /// <summary>Görünen (küçültülmüş de olabilir) penceresi olan süreçler.</summary>
