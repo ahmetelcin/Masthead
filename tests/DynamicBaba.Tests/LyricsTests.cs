@@ -132,6 +132,37 @@ public class LyricsTests
     }
 
     [Fact]
+    public void Panel_opens_on_the_pill_under_the_mouse()
+    {
+        ContentKey clock = new("clock", "now"), steam = new("downloads", "progress"), mail = new("mail", "1");
+        var m = new IslandStateMachine(new ContentOrder([steam, Song, clock]), idle: clock, page: Volume);
+        ContentKey Hover(ContentKey? over)
+        {
+            m.SetHovered(false);
+            m.SetHovered(true, over);
+            var page = m.Current.Page!.Key;
+            m.SetHovered(false);
+            return page;
+        }
+        m.Publish(clock, new("now", "12:00"));
+        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false, VolumeSource.Windows)));
+        Assert.Equal(Volume, Hover(clock)); // Saatin üstünde hatırlanan sayfa açılır.
+        m.Publish(steam, new("progress", "Oyun", Progress: 0.4));
+        m.Publish(Song, Playing(true));
+        Assert.Equal((steam, Song), (m.Current.Main!.Key, m.Current.Mini!.Key));
+        Assert.Equal((steam, Song, Song), (Hover(steam), Hover(Song), Hover(null)));
+        Assert.Equal(Volume, m.LastPage);
+
+        // Bildirimin yanındaki küçük hap kendi sayfasını, bildirimin kendisi bildirimi açar.
+        void Notify() => m.Notify(new(mail, new("1", "Mesaj"), TimeSpan.FromSeconds(5)));
+        Notify();
+        Assert.Equal(steam, Hover(steam));
+        Notify();
+        m.SetHovered(true);
+        Assert.True(m.Current.ShowsNotificationPage);
+    }
+
+    [Fact]
     public void Sources_that_do_not_fit_are_grouped()
     {
         Assert.Equal((1, ..4), (SourceGroups.Count(4), SourceGroups.Shown(0, 4)));

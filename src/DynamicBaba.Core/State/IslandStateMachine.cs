@@ -73,8 +73,10 @@ public sealed class IslandStateMachine(
     private ContentKey? _menuPage;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
     private ContentKey? _page = page;
-    /// <summary>Çalan şarkının açtığı sayfa; kullanıcı gezinince veya panel kapanınca unutulur, hatırlanan sayfayı bozmaz.</summary>
+    /// <summary>Üstüne gelinen hapın veya çalan şarkının açtığı sayfa; kullanıcı gezinince veya panel kapanınca unutulur, hatırlanan sayfayı bozmaz.</summary>
     private ContentKey? _opened;
+    /// <summary>Fare adayı açarken hangi içeriğin üstündeydi?</summary>
+    private ContentKey? _over;
     private readonly HeldValues _held = new(time ?? TimeProvider.System);
     private DragSession? _drag;
 
@@ -230,7 +232,19 @@ public sealed class IslandStateMachine(
         Update();
     }
 
-    public void SetHovered(bool hovered) => SetOpen(hovered, _pinned);
+    /// <param name="over">Farenin üstünde durduğu hapın içeriği; ada onun sayfasıyla açılır.</param>
+    public void SetHovered(bool hovered, ContentKey? over = null)
+    {
+        if (hovered && !IsOpen)
+        {
+            // Saat her zaman durur; onun üstüne gelmek bir seçim sayılmaz, hatırlanan sayfa açılır.
+            _over = over == idle ? null : over;
+            // Bildirimin yanındaki küçük hapa gelen, bildirimi değil o hapı istiyordur.
+            if (_over is not null && Current is { Mode: IslandMode.Notification, Mini: { } mini } && mini.Key == _over)
+                _notificationSkipped = true;
+        }
+        SetOpen(hovered, _pinned);
+    }
 
     /// <summary>Fareden bağımsız olarak adayı açık tutar veya bırakır.</summary>
     public void TogglePinned() => SetOpen(_hovered, !_pinned);
@@ -439,7 +453,7 @@ public sealed class IslandStateMachine(
             : activities.Length > 1 ? IslandMode.Split
             : IslandMode.Closed;
 
-        // Şarkı çalarken panel onun sayfasıyla açılır. Yoksa hatırlanan sayfa, o da yoksa ana hapta görünen gelir.
+        // Panel, üstüne gelinen hapın sayfasıyla açılır; belli değilse çalan şarkınınkiyle. Yoksa hatırlanan sayfa, o da yoksa ana hapta görünen gelir.
         var all = Pages(sorted);
         Available = all;
         var pages = Array.FindAll(all, e => Choices.Shows(PageMenu.Small, e.Key));
@@ -447,9 +461,9 @@ public sealed class IslandStateMachine(
         if (pages.Length == 0)
             pages = [.. all.OrderByDescending(e => e.Key == idle).Take(1)];
         if (mode != IslandMode.Expanded)
-            _opened = null;
+            _opened = _over = null;
         else if (!_wasExpanded)
-            _opened = Array.Find(pages, e => e.Content is { Layout: IslandLayout.Media, Playing: true })?.Key;
+            _opened = (Array.Find(pages, e => e.Key == _over) ?? Array.Find(pages, e => e.Content is { Layout: IslandLayout.Media, Playing: true }))?.Key;
         int page = _opened is null ? -1 : Array.FindIndex(pages, e => e.Key == _opened);
         if (page < 0)
             page = Array.FindIndex(pages, e => e.Key == _page);

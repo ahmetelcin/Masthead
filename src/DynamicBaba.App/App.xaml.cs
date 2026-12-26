@@ -142,6 +142,8 @@ public partial class App : System.Windows.Application
                     window.FocusReply();
                 if (msg == 0x8000 + 8)
                     OpenSettings();
+                if (msg == 0x8000 + 10)
+                    state.SetHovered(wParam != 0, window.ContentAt(new Point((short)lParam, (short)(lParam >> 16))));
                 if (msg == 0x8000 + 9)
                     _settingsWindow?.TestDrag((int)wParam, new Point((short)lParam, (short)(lParam >> 16)));
                 return 0;
@@ -226,7 +228,7 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum).</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum).</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)

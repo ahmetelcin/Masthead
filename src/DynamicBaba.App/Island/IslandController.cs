@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Windows.Threading;
 using DynamicBaba.Core.State;
 
@@ -26,7 +27,7 @@ public sealed class IslandController
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer.Stop();
-            _state.SetHovered(_window.IsMouseOver);
+            _state.SetHovered(_window.IsMouseOver, _window.ContentAt(Mouse.GetPosition(_window)));
         };
         _notificationTimer.Tick += (_, _) =>
         {

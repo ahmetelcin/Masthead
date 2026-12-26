@@ -128,6 +128,15 @@ public sealed class IslandWindow : Window
         _animator.Start();
     }
 
+    /// <summary>Kapalı adada bu noktadaki hapın içeriği.</summary>
+    public ContentKey? ContentAt(Point at) => _snapshot switch
+    {
+        { Mode: IslandMode.Split or IslandMode.Notification, Mini: { } mini } when _mini.Bounds.Contains(at) => mini.Key,
+        { ClosedLyrics: { } song } when _lyric.Bounds.Contains(at) => song.Key,
+        { Mode: IslandMode.Closed or IslandMode.Split } s => s.Main?.Key,
+        _ => null,
+    };
+
     /// <summary>İkinci menü (açıkken) ve söz hapı (kapalıyken). Sözün satırını saat yazar.</summary>
     private void ShowSide(IslandSnapshot snapshot)
     {
