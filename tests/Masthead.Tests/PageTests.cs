@@ -118,16 +118,46 @@ public class PageTests
     }
 
     [Fact]
-    public void Scrolling_moves_one_page_and_stops_at_the_ends()
+    public void Scrolling_past_an_end_goes_to_the_other_end()
     {
+        var turns = new List<int>();
+        _m.Changed += s => turns.Add(s.Turn);
         _m.SetHovered(true);
-        Assert.Equal(Song, Page);
-        _m.ScrollPage(-1);
         Assert.Equal(Song, Page);
         _m.ScrollPage(1);
         Assert.Equal((Clock, 1), (Page, _m.Current.PageIndex));
-        _m.ScrollPage(5);
+        _m.ScrollPage(5); // Hızlı çevirince uçta durur.
         Assert.Equal((Sonar, 2), (Page, _m.Current.PageIndex));
+        turns.Clear();
+        _m.ScrollPage(1);
+        Assert.Equal((Song, 0), (Page, _m.Current.PageIndex));
+        _m.ScrollPage(-1);
+        Assert.Equal((Sonar, 2), (Page, _m.Current.PageIndex));
+        _m.ScrollPage(-1);
+        Assert.Equal(Clock, Page);
+        Assert.Equal([1, -1, 0], turns);
+    }
+
+    [Fact]
+    public void Scrolling_wraps_through_the_notification_page()
+    {
+        _m.Notify(new(new("n", "1"), new("1", "Bildirim"), TimeSpan.FromSeconds(3)));
+        _m.SetHovered(true);
+        _m.ScrollPage(-1);
+        Assert.Equal((Sonar, 3), (Page, _m.Current.PageIndex));
+        _m.ScrollPage(1);
+        Assert.True(_m.Current.ShowsNotificationPage);
+    }
+
+    [Fact]
+    public void A_single_page_does_not_scroll()
+    {
+        var m = new IslandStateMachine(new ContentOrder([Clock]), idle: Clock);
+        m.Publish(Clock, new("now", "12:00"));
+        m.SetHovered(true);
+        m.ScrollPage(1);
+        m.ScrollPage(-1);
+        Assert.Equal((Clock, 0), (m.Current.Page!.Key, m.Current.PageIndex));
     }
 
     [Fact]

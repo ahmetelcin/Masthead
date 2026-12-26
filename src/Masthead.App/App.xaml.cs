@@ -36,6 +36,7 @@ using Masthead.Core.Shelf;
 using Masthead.Core.State;
 using Masthead.Core.Store;
 using Masthead.Core.Timers;
+using Masthead.Core.Todos;
 using Masthead.Core.Updates;
 using Masthead.Core.Weather;
 
@@ -43,12 +44,13 @@ namespace Masthead.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, string? todoFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips) =>
     [
         new(ClockModule.ModuleId, Texts.Get("page.clock"), () => new ClockModule()),
         new(MediaModule.ModuleId, Texts.Get("page.music"), () => new MediaModule(wantsLyrics)),
         new(NotificationModule.ModuleId, Texts.Get("page.notifications"), () => new NotificationModule(notices, noticeApp)),
         new(TimerContent.ModuleId, Texts.Get("page.timer"), () => new TimerModule(timerFile)),
+        new(TodoContent.ModuleId, Texts.Get("page.todo"), () => new TodoModule(todoFile)),
         new(BatteryModule.ModuleId, Texts.Get("page.battery"), () => new BatteryModule()),
         new(VolumeModule.ModuleId, Texts.Get("page.volume"), () => new VolumeModule()),
         new(AppVolumeModule.ModuleId, Texts.Get("page.appVolume"), () => new AppVolumeModule()),
@@ -66,7 +68,7 @@ public partial class App : System.Windows.Application
     private static (PluginList Plugins, HashSet<string> Taken) Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
@@ -225,6 +227,7 @@ public partial class App : System.Windows.Application
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
+            test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "todo.bin") : Option("todofile="),
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
             () => Dispatcher.BeginInvoke(state.Close), drops,
             () => new CalendarModule(calendar, google, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),

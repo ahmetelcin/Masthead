@@ -19,6 +19,7 @@ You can turn each part on or off in the settings, under **Programs**.
 | Music | Spotify, browsers and other players: song, cover, seeking and controls. Switch between players with their icons |
 | Notifications | Windows notifications in a pill as they arrive, and the last eight on a page. Open, copy, mute for an hour, delete, or use the app's own buttons |
 | Timer | Countdown (presets, or type `20`, `1:30`, `45 sec`, `2 h`) and stopwatch. One at a time; it continues after a restart |
+| To-do list | Type an item, click it when it's done. Up to 21 items, stored encrypted on your PC |
 | Volume | Windows volume, with the volume of each app in the second menu |
 | Battery | Laptop battery |
 | Bluetooth | Connected devices and their batteries |

@@ -53,6 +53,9 @@ public sealed record IslandSnapshot(
 
     /// <summary>Okunmamış bildirim, içeriklerin önünde ayrı bir sayfadır.</summary>
     public int PageCount => Contents.Count + (Notification is null ? 0 : 1);
+    /// <summary>Uçtan öteki uca geçilirken çevrilen yön (aşağı 1, yukarı -1); yoksa 0.</summary>
+    public int Turn { get; init; }
+
     public int PageIndex => Notification is null ? ContentPage : ShowsNotificationPage ? 0 : ContentPage + 1;
 }
 
@@ -74,6 +77,7 @@ public sealed class IslandStateMachine(
     private NotificationEntry? _notification, _under;
     private HideReasons _hidden;
     private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing, _menuOpen;
+    private int _turn;
     /// <summary>Büyük menüde seçili program; ana sayfada <c>null</c>.</summary>
     private ContentKey? _menuPage;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
@@ -309,12 +313,15 @@ public sealed class IslandStateMachine(
         Update();
     }
 
-    /// <summary>Açık panelde sayfa değiştirir; uçlarda durur.</summary>
+    /// <summary>Açık panelde sayfa değiştirir. Hızlı çevirince uçta durur; uçtayken bir adım daha öteki uca geçirir.</summary>
     public void ScrollPage(int steps)
     {
         if (Current.Mode != IslandMode.Expanded || _menuOpen || _typing || _drag is not null || Current.Contents.Count == 0)
             return;
-        int index = Math.Clamp(Current.PageIndex + steps, 0, Current.PageCount - 1);
+        int last = Current.PageCount - 1, index = Math.Clamp(Current.PageIndex + steps, 0, last);
+        bool wraps = index == Current.PageIndex && steps != 0;
+        if (wraps)
+            index = steps > 0 ? 0 : last;
         if (index == Current.PageIndex)
             return;
         int first = Current.Notification is null ? 0 : 1;
@@ -324,7 +331,9 @@ public sealed class IslandStateMachine(
             _page = Current.Contents[index - first].Key;
             _opened = null;
         }
+        _turn = wraps ? Math.Sign(steps) : 0;
         Update();
+        _turn = 0;
     }
 
     /// <summary>Görünen sayfayı sırada taşır; uçlarda durur. Bildirim sayfası taşınamaz.</summary>
@@ -552,7 +561,7 @@ public sealed class IslandStateMachine(
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
             companion, mode is IslandMode.Hidden or IslandMode.Expanded ? null : sung, Lyrics.Place, _under, _typing, menu,
             Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault(),
-            _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors));
+            _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors)) { Turn = _turn };
         if (mode == IslandMode.Expanded)
         {
             var second = activities.ElementAtOrDefault(1);

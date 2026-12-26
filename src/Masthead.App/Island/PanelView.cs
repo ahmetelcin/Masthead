@@ -64,7 +64,7 @@ public sealed class PanelView
         if (!same || !_page!.TryUpdate(page))
             _page = Pages.Page.Create(page, _view, _input);
         // Sıra değişince aynı sayfa kalır; yön yalnızca başka sayfaya geçerken anlamlıdır.
-        int direction = same || _shown.Key is null ? 0 : Math.Sign(snapshot.PageIndex - _index);
+        int direction = same || _shown.Key is null ? 0 : snapshot.Turn != 0 ? snapshot.Turn : Math.Sign(snapshot.PageIndex - _index);
         _shown = shown;
         _index = snapshot.PageIndex;
         _pages.Show(shown, _page.Root, direction: direction);

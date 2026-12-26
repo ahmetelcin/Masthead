@@ -11,6 +11,7 @@ using Masthead.Core.Power;
 using Masthead.Core.Privacy;
 using Masthead.Core.Shelf;
 using Masthead.Core.Timers;
+using Masthead.Core.Todos;
 using Masthead.Core.Weather;
 
 namespace Masthead.App.Modules;
@@ -31,6 +32,7 @@ public static class PageList
         new(Clock, Texts.Get("page.clock"), "\uE823"),
         new(new(NotificationModule.ModuleId, NoticeContent.InboxId), Texts.Get("page.notifications"), "\uEA8F"),
         new(TimerContent.Page, Texts.Get("page.timer"), "\uE916"),
+        new(TodoContent.Page, Texts.Get("page.todo"), "\uE9D5"),
         new(new(VolumeModule.ModuleId, VolumeContent.ContentId), Texts.Get("page.volume"), "\uE767"),
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), Texts.Get("page.battery"), "\uE83F"),
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", Texts.Get("page.batteryNote")),

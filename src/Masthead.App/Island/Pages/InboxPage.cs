@@ -157,6 +157,8 @@ public sealed class InboxPage : Page
                 root.ClearValue(Control.BackgroundProperty);
             icon.Set(row.Icon, ContentView.Secondary);
             ContentView.SetText(label, row.Label);
+            label.Foreground = row.Done ? ContentView.Secondary : Brushes.White;
+            label.TextDecorations = row.Done ? TextDecorations.Strikethrough : null;
             label.MaxWidth = row.Note is null ? View.Theme.PageWidth : View.Theme.Wide ? 130 : 110;
             ContentView.SetText(note, row.Note ?? "");
             ContentView.SetText(text, row.Text);
