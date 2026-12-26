@@ -95,6 +95,7 @@ public sealed class IslandWindow : Window
                 _shadow.Show();
                 Show();
             }
+            SetTheme(snapshot);
             var size = ShowMain(snapshot);
             var mini = snapshot.Mode is IslandMode.Split or IslandMode.Notification ? snapshot.Mini : null;
             double miniWidth = mini is null ? 0 : ShowMini(snapshot, mini).Width, center = _theme.WindowWidth / 2;
@@ -104,7 +105,6 @@ public sealed class IslandWindow : Window
             _main.PillWidth.Target = size.Width;
             _main.PillHeight.Target = size.Height;
             _main.CenterX.Target = mainCenter;
-            _main.SetTint(_view.ColorOf(Tinted(snapshot)?.Icon));
 
             // Küçük hap, büyüğün sağ ucunun içinden çıkar ve oraya döner.
             _mini.PillWidth.Target = miniWidth;
@@ -133,7 +133,6 @@ public sealed class IslandWindow : Window
                 // Sütunlar üstteki sayfayla aynı hizada dursun.
                 _sidePage.Root.Margin = new Thickness(_theme.PagePadding, 12, _theme.PanelWidth - _theme.PagePadding - _theme.PageWidth, 12);
             }
-            _side.SetTint(null);
             Attach(_side, _side.Content.Show(companion.Key, _sidePage.Root), LyricsPlace.Below);
         }
         else if (companion is null)
@@ -147,13 +146,12 @@ public sealed class IslandWindow : Window
 
     private void ShowLine(int index)
     {
-        if (_snapshot is not { } snapshot || (snapshot.ClosedLyrics ?? snapshot.Companion) is not { Content.Lyrics: { } lyrics } entry)
+        if (_snapshot is not { } snapshot || (snapshot.ClosedLyrics ?? snapshot.Companion) is not { Content.Lyrics: { } lyrics })
             return;
         var place = snapshot.LyricsPlace;
         bool below = place == LyricsPlace.Below;
         var pill = snapshot.ClosedLyrics is null ? _side : _lyric;
         var identity = (lyrics, index, below);
-        pill.SetTint(_view.ColorOf(entry.Content.Icon));
         Size size;
         if (pill == _side)
         {
@@ -194,16 +192,14 @@ public sealed class IslandWindow : Window
         pill.Top.Target = _theme.TopMargin + _theme.ClosedHeight / 2;
     }
 
-    /// <summary>Ana hapın rengini veren müzik; başka bir şey gösteriliyorsa <c>null</c>.</summary>
-    private static IslandContent? Tinted(IslandSnapshot snapshot)
+    /// <summary>Şarkı varken adanın her yeri kapağın rengini alır; hangi sayfada olduğu fark etmez.</summary>
+    private void SetTheme(IslandSnapshot snapshot)
     {
-        var shown = snapshot.Mode switch
-        {
-            IslandMode.Expanded => snapshot.Page?.Content,
-            IslandMode.Notification => null,
-            _ => snapshot.Main?.Content,
-        };
-        return shown is { Layout: IslandLayout.Media } ? shown : null;
+        var songs = snapshot.Contents.Where(e => e.Content.Layout == IslandLayout.Media).ToArray();
+        var color = _view.ColorOf((songs.FirstOrDefault(e => e.Content.Playing) ?? songs.FirstOrDefault())?.Content.Icon);
+        _view.SetTheme(color);
+        foreach (var pill in new[] { _main, _mini, _side, _lyric })
+            pill.SetTint(color);
     }
 
     private Size ShowMain(IslandSnapshot snapshot)
@@ -229,7 +225,6 @@ public sealed class IslandWindow : Window
 
     private Size ShowMini(IslandSnapshot snapshot, ContentEntry mini)
     {
-        _mini.SetTint(mini.Content.Layout == IslandLayout.Media ? _view.ColorOf(mini.Content.Icon) : null);
         return snapshot.MiniFace is { } face
             ? Show(_mini, mini.Key, ref _miniClosed, face)
             : Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));

@@ -9,13 +9,15 @@ Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
 | Modül | Ne gösterir |
 |---|---|
 | Saat | Saat ve tarih |
-| Müzik | Spotify, tarayıcı ve öteki oynatıcılar: şarkı, kapak, sarma, düğmeler; birden çoksa aralarında geçiş |
+| Müzik | Spotify, tarayıcı ve öteki oynatıcılar: şarkı, kapak, sarma, düğmeler; birden çoksa ikonlarıyla aralarında geçiş |
 | SteelSeries Sonar | Ana ses ve kullanılan kanallar, klavyeden değişen kanalın bildirimi, sustur, ChatMix, medya EQ favorileri (klasik mod) |
 | Ses | Ses tuşlarının değiştirdiği ses; Sonar açıkken ana ses Sonar sayfasındadır |
 | Uygulama sesleri | Ses çıkaran veya penceresi açık programların ayrı ayrı sesi, ses sayfasının altındaki ikinci menüde |
 | Pil | Laptop ve Arctis GameBuds |
 | G-Helper | Güç modu, ısı, fanlar, sonraki mod |
 | Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
+
+Şarkı varken adanın tamamı kapağın rengini alır, çalarken panel müzik sayfasıyla açılır.
 
 Panelde tekerlek sayfa değiştirir; sağdaki noktalara da tıklanabilir. Sayfayı sıralamak için noktasını
 yukarı aşağı sürükle.

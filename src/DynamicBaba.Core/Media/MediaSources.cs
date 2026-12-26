@@ -10,9 +10,9 @@ public sealed class MediaSources
 {
     private IReadOnlyList<MediaSource> _all = [];
 
-    public string? Current { get; private set; }
+    public IReadOnlyList<MediaSource> All => _all;
 
-    public bool CanSwitch => _all.Count > 1;
+    public string? Current { get; private set; }
 
     /// <returns>Gösterilecek kaynak değiştiyse <c>true</c>.</returns>
     public bool Update(IReadOnlyList<MediaSource> sources)
@@ -28,14 +28,8 @@ public sealed class MediaSources
         return !current.Playing && started is not null && Set(started.Id);
     }
 
-    /// <summary>Sıradaki kaynağa geçer.</summary>
-    public bool Next()
-    {
-        if (!CanSwitch)
-            return false;
-        int index = _all.ToList().FindIndex(s => s.Id == Current);
-        return Set(_all[(index + 1) % _all.Count].Id);
-    }
+    /// <summary>Kullanıcının seçtiği kaynağa geçer.</summary>
+    public bool Select(string id) => _all.Any(s => s.Id == id) && Set(id);
 
     private bool Set(string? id)
     {

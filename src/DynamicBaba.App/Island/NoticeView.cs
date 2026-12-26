@@ -35,7 +35,7 @@ public sealed class NoticeView
                 _text.MaxWidth = 130;
                 head.Children.Add(_text);
             }
-            _bar = new DragBar("Düzey") { Smooth = true, Thickness = 4, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
+            _bar = new DragBar("Düzey") { Ink = view.Accent, Smooth = true, Thickness = 4, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
             lines = new StackPanel { Width = 180, Children = { head, _bar } };
         }
         else

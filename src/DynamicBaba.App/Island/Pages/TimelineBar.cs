@@ -23,7 +23,7 @@ public sealed class TimelineBar : DockPanel
     {
         _view = view;
         _current = entry.Content.Timeline!;
-        _bar = new DragBar("Süre", _current.CanSeek ? input : null, new ControlRef(entry.Key)) { Thickness = 4, Margin = new Thickness(8, 0, 8, 0) };
+        _bar = new DragBar("Süre", _current.CanSeek ? input : null, new ControlRef(entry.Key)) { Ink = view.Accent, Thickness = 4, Margin = new Thickness(8, 0, 8, 0) };
         _label = view.Text(FontSize, ContentView.Secondary, FontWeights.Normal);
         Children.Add(_label);
         if (!_current.Countdown)
@@ -36,8 +36,6 @@ public sealed class TimelineBar : DockPanel
         _live = new LiveTimeline(this, _current, entry.ReceivedAt, Show);
         _bar.Dragged += value => ContentView.SetText(_label, _current.Label(_current.Duration * value));
     }
-
-    public Brush Ink { set => _bar.Ink = value; }
 
     public void Set(ContentEntry entry) => _live.Set(entry.Content.Timeline!, entry.ReceivedAt);
 

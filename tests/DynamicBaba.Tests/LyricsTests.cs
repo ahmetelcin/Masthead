@@ -94,19 +94,50 @@ public class LyricsTests
         static MediaSource[] All(bool s, bool b) => [new(browser, b), new(spotify, s)];
         var sources = new MediaSources();
         sources.Update(All(false, false));
-        Assert.Equal((spotify, true), (sources.Current, sources.CanSwitch));
+        Assert.Equal((spotify, true), (sources.Current, sources.All.Count == 2));
         sources.Update(All(true, false));
         Assert.False(sources.Update(All(true, true)));
-        Assert.True(sources.Next());
+        Assert.True(sources.Select(browser));
         Assert.Equal(browser, sources.Current);
         Assert.False(sources.Update(All(true, false)));
         Assert.False(sources.Update(All(false, false)));
         Assert.True(sources.Update(All(true, false)));
         Assert.Equal(spotify, sources.Current);
         Assert.True(sources.Update([new(browser, false)]));
-        Assert.False(sources.Next());
+        Assert.False(sources.Select(spotify));
         Assert.True(sources.Update([]));
         Assert.Null(sources.Current);
+    }
+
+    [Fact]
+    public void Panel_opens_on_the_playing_song_without_forgetting_the_last_page()
+    {
+        var m = new IslandStateMachine(new ContentOrder([]), page: Volume);
+        ContentKey Shown() => m.Current.Contents[m.Current.PageIndex].Key;
+        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false, VolumeSource.Windows)));
+        m.Publish(Song, Playing(true));
+        m.TogglePinned();
+        Assert.Equal((Song, Volume), (Shown(), m.LastPage));
+        m.Publish(Song, Playing(false)); // Açıkken duraklatınca sayfa değişmez.
+        Assert.Equal(Song, Shown());
+        m.TogglePinned();
+        m.TogglePinned();
+        Assert.Equal(Volume, Shown());
+        m.TogglePinned();
+        m.Publish(Song, Playing(true));
+        m.TogglePinned();
+        m.ScrollPage(m.Current.PageIndex == 0 ? 1 : -1);
+        m.Publish(Song, Playing(true));
+        Assert.Equal(Volume, Shown());
+    }
+
+    [Fact]
+    public void Sources_that_do_not_fit_are_grouped()
+    {
+        Assert.Equal((1, ..4), (SourceGroups.Count(4), SourceGroups.Shown(0, 4)));
+        Assert.Equal((2, ..3, 2..5), (SourceGroups.Count(5), SourceGroups.Shown(0, 5), SourceGroups.Shown(1, 5)));
+        Assert.Equal((0, 1, 2), (SourceGroups.Of(2, 7), SourceGroups.Of(3, 7), SourceGroups.Of(6, 7)));
+        Assert.Equal((3, 0), (SourceGroups.Count(7), SourceGroups.Of(-1, 7)));
     }
 
     [Fact]

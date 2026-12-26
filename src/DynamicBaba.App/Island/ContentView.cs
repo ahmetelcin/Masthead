@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using DynamicBaba.App.Logging;
@@ -14,10 +15,12 @@ namespace DynamicBaba.App.Island;
 /// <summary>Hapların görünümü ve içerik görünümlerinin ortak parçaları.</summary>
 public sealed class ContentView(IslandTheme theme)
 {
-    private sealed record Decoded(BitmapSource? Image, CoverColor? Color, Brush Accent);
+    private sealed record Decoded(BitmapSource? Image, CoverColor? Color);
 
     /// <summary>Aynı resim hem haplarda hem sayfada görünür; bayt dizisi bırakılınca kaydı da gider.</summary>
     private readonly ConditionalWeakTable<byte[], Decoded> _images = [];
+
+    private Color _accent = Colors.White;
 
     private static readonly FontFamily TextFont = new("Segoe UI Variable Text, Segoe UI");
     internal static readonly FontFamily DisplayFont = new("Segoe UI Variable Display, Segoe UI");
@@ -78,14 +81,14 @@ public sealed class ContentView(IslandTheme theme)
         if (content.Timeline is { } timeline)
         {
             var ring = new Decorator();
-            _ = new LiveTimeline(ring, timeline, receivedAt, (t, position) => ring.Child = Ring(t.FractionAt(position), Brushes.White));
+            _ = new LiveTimeline(ring, timeline, receivedAt, (t, position) => ring.Child = Ring(t.FractionAt(position), Accent));
             grid.Children.Add(Ring(1, Track));
             grid.Children.Add(ring);
         }
         else if (content.Progress is { } progress)
         {
             grid.Children.Add(Ring(1, Track));
-            grid.Children.Add(Ring(progress, Brushes.White));
+            grid.Children.Add(Ring(progress, Accent));
         }
         return Root(grid, default);
     }
@@ -146,20 +149,26 @@ public sealed class ContentView(IslandTheme theme)
         {
             FileLog.Write("view", "İkon çözülemedi", e);
         }
-        Brush accent = Brushes.White;
-        if (color is { Accent: var a })
-        {
-            accent = new SolidColorBrush(Color.FromRgb(a.R, a.G, a.B));
-            accent.Freeze();
-        }
-        return new Decoded(decoded, color, accent);
+        return new Decoded(decoded, color);
     }
 
     /// <returns>Resmin baskın rengi; simgelerde ve renksiz kapaklarda <c>null</c>.</returns>
     internal CoverColor? ColorOf(IslandIcon? icon) => icon?.Png is { } png ? _images.GetValue(png, Decode).Color : null;
 
-    /// <summary>Kapağın renginde vurgu; renk yoksa beyaz.</summary>
-    internal Brush Accent(IslandIcon? icon) => icon?.Png is { } png ? _images.GetValue(png, Decode).Accent : Brushes.White;
+    /// <summary>
+    /// Çubukların, noktaların ve seçili düğmelerin rengi: şarkı varken kapağın rengi, yoksa beyaz.
+    /// Fırça paylaşılır; rengi değişince onu kullanan her şey kendiliğinden yenilenir.
+    /// </summary>
+    internal SolidColorBrush Accent { get; } = new(Colors.White);
+
+    internal void SetTheme(CoverColor? color)
+    {
+        var next = color is { Accent: var a } ? Color.FromRgb(a.R, a.G, a.B) : Colors.White;
+        if (next == _accent)
+            return;
+        _accent = next;
+        Accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(next, TimeSpan.FromMilliseconds(300)));
+    }
 
     internal IslandTheme Theme => theme;
 

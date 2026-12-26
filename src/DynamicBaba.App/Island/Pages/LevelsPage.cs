@@ -56,7 +56,7 @@ public sealed class LevelsPage : Page
             var slider = entry.Content.Sliders![i];
             var (bar, label, value, button) = _levels[i];
             bar.Value = slider.Value;
-            bar.Ink = slider.Action?.Selected == true ? ContentView.Secondary : Brushes.White;
+            bar.Ink = slider.Action?.Selected == true ? ContentView.Secondary : View.Accent;
             ContentView.SetText(label, slider.Label);
             ContentView.SetText(value, Percent(slider.Value));
             // Kapalı ses beyaz kutuyla değil, simgesi ve soluk çubuğuyla belli olur.

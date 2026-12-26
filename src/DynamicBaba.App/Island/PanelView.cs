@@ -24,7 +24,7 @@ public sealed class PanelView
         _input = input;
         var theme = view.Theme;
         _pages = new ContentSwitcher(animator);
-        _rail = new PageRail(input, theme.PanelHeight - 16)
+        _rail = new PageRail(input, theme.PanelHeight - 16, view.Accent)
         {
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 0, 5, 0),

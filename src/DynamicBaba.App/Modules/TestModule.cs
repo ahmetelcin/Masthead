@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.IO;
 using System.Diagnostics;
+using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
@@ -38,6 +40,18 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
     private static readonly Lyrics FakeLyrics = Lyrics.Parse(string.Join('\n', Enumerable.Range(0, 60).Select(i =>
         string.Create(CultureInfo.InvariantCulture, $"[{i * 4 / 60}:{i * 4 % 60}]{(i % 7) switch { 3 => "", 5 => "Bu satır, ikinci menüde iki satıra taşacak kadar uzun yazılmış sahte bir söz", var n => $"Sahte sözün {i}. satırı{new string('.', n)}" }}"))))!;
 
+    private const string SourcePrefix = "source:";
+    private static readonly string[] FakeApps =
+    [
+        "Spotify", "MSEdge", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "com.squirrel.Discord.Discord", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+        "Microsoft.Windows.Photos_8wekyb3d8bbwe!App", "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "olmayan.exe",
+    ];
+    /// <summary>"cover=dosya.png": şarkının kapağı.</summary>
+    private readonly IslandIcon _cover = initial.FirstOrDefault(i => i.StartsWith("cover=", StringComparison.Ordinal)) is { } file
+        ? new(Png: File.ReadAllBytes(file["cover=".Length..])) : new("\uE8D6");
+    private string _source = SourcePrefix + "0";
+    private (string Name, byte[]? Icon)[]? _fakeApps;
+
     public string Id => ModuleId;
 
     public Task StartAsync(IIslandContext context, CancellationToken ct)
@@ -72,6 +86,10 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         {
             case (_, StopAction):
                 _context?.Remove(contentId);
+                break;
+            case (SongId, _) when actionId.StartsWith(SourcePrefix, StringComparison.Ordinal):
+                _source = actionId;
+                PlaySong();
                 break;
             case (SongId, PlayAction):
                 lock (_gate)
@@ -134,9 +152,20 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         var play = now.Rate > 0
             ? new IslandAction(PlayAction, "Duraklat", new IslandIcon("\uE769"))
             : new IslandAction(PlayAction, "Devam et", new IslandIcon("\uE768"));
-        _context?.Publish(new IslandContent(SongId, "Test şarkısı", "Sahte sanatçı", new IslandIcon("\uE8D6"),
+        _context?.Publish(new IslandContent(SongId, "Test şarkısı", "Sahte sanatçı", _cover,
             Actions: [play, new IslandAction(StopAction, "Bitir", new IslandIcon("\uE71A"))], Timeline: now,
-            Layout: IslandLayout.Media, Playing: now.Rate > 0, Lyrics: initial.Contains("lyrics") ? FakeLyrics : null));
+            Layout: IslandLayout.Media, Playing: now.Rate > 0, Lyrics: initial.Contains("lyrics") ? FakeLyrics : null, Sources: FakeSources()));
+    }
+
+    /// <summary>"sources=5": Başlat menüsündeki ilk beş uygulama, ses kaynağıymış gibi.</summary>
+    private IslandSource[]? FakeSources()
+    {
+        if (initial.FirstOrDefault(i => i.StartsWith("sources=", StringComparison.Ordinal)) is not { } option
+            || !int.TryParse(option["sources=".Length..], CultureInfo.InvariantCulture, out int count))
+            return null;
+        _fakeApps ??= [.. FakeApps.Take(count).Select(ShellApp.Describe)];
+        return [.. _fakeApps.Select((a, i) => new IslandSource($"{SourcePrefix}{i}", a.Name, a.Icon is null ? null : new IslandIcon(Png: a.Icon),
+            $"{SourcePrefix}{i}" == _source, Playing: i % 3 == 0))];
     }
 
     public void StartCountdown() => _context?.Publish(new IslandContent(CountdownId, "Geri sayım",

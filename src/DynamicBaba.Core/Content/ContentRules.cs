@@ -11,6 +11,7 @@ public static class ContentRules
     public const int MaxLabel = 24;
     public const int MaxActions = 6;
     public const int MaxSliders = 8;
+    public const int MaxSources = 12;
     public const int MaxRows = 8;
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
@@ -39,6 +40,7 @@ public static class ContentRules
             Sliders = Normalize(content.Sliders),
             Rows = Normalize(content.Rows),
             Facts = Normalize(content.Facts),
+            Sources = Normalize(content.Sources),
         };
     }
 
@@ -80,6 +82,17 @@ public static class ContentRules
                 Note = Clip(r.Note, MaxRowText),
                 Value = r.Value is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : null,
             })
+            .ToArray();
+        return valid is { Length: > 0 } ? valid : null;
+    }
+
+    private static IslandSource[]? Normalize(IReadOnlyList<IslandSource>? sources)
+    {
+        var valid = sources?
+            .Where(s => s is not null && IsValidId(s.Id))
+            .DistinctBy(s => s.Id)
+            .Take(MaxSources)
+            .Select(s => s with { Label = Clip(s.Label, MaxLabel) ?? s.Id, Icon = Normalize(s.Icon) })
             .ToArray();
         return valid is { Length: > 0 } ? valid : null;
     }

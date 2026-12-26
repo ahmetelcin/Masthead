@@ -124,7 +124,7 @@ internal sealed class AudioSessions
         }
     }
 
-    private static (string Name, byte[]? Icon) ReadApp(int pid)
+    internal static (string Name, byte[]? Icon) ReadApp(int pid)
     {
         string fallback = Describe(pid) ?? "?";
         try

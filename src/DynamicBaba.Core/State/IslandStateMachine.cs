@@ -62,6 +62,8 @@ public sealed class IslandStateMachine(
     private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
     private ContentKey? _page = page;
+    /// <summary>Çalan şarkının açtığı sayfa; kullanıcı gezinince veya panel kapanınca unutulur, hatırlanan sayfayı bozmaz.</summary>
+    private ContentKey? _opened;
     private readonly HeldValues _held = new(time ?? TimeProvider.System);
     private DragSession? _drag;
 
@@ -194,6 +196,7 @@ public sealed class IslandStateMachine(
         _notificationSkipped = index >= first;
         if (index >= first)
             _page = Current.Contents[index - first].Key;
+            _opened = null;
         Update();
     }
 
@@ -207,6 +210,7 @@ public sealed class IslandStateMachine(
         if (to == from)
             return 0;
         _page = Current.Contents[from].Key;
+        _opened = null;
         Move(_page.Value, to);
         return to - from;
     }
@@ -336,9 +340,15 @@ public sealed class IslandStateMachine(
             : activities.Length > 1 ? IslandMode.Split
             : IslandMode.Closed;
 
-        // Hatırlanan sayfa yoksa panel, kapalıyken ana hapta görünen içerikle açılır.
+        // Şarkı çalarken panel onun sayfasıyla açılır. Yoksa hatırlanan sayfa, o da yoksa ana hapta görünen gelir.
         var pages = Pages(sorted);
-        int page = Array.FindIndex(pages, e => e.Key == _page);
+        if (mode != IslandMode.Expanded)
+            _opened = null;
+        else if (!_wasExpanded)
+            _opened = Array.Find(pages, e => e.Content is { Layout: IslandLayout.Media, Playing: true })?.Key;
+        int page = _opened is null ? -1 : Array.FindIndex(pages, e => e.Key == _opened);
+        if (page < 0)
+            page = Array.FindIndex(pages, e => e.Key == _page);
         if (page < 0)
             page = Math.Max(0, Array.FindIndex(pages, e => e.Key == main?.Key));
         // Bildirim gelince müzik kaybolmaz, yandaki küçük hapa geçer.

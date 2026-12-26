@@ -123,7 +123,7 @@ public sealed class ClosedView
             _icon?.Set(face.Icon, Kind == ClosedSlot.Cover ? Brushes.White : ContentView.Secondary);
             if (_text is not null)
                 ContentView.SetText(_text, face.Text ?? "");
-            _bars?.Set(face.Playing, _view.Accent(face.Icon));
+            _bars?.Set(face.Playing, _view.Accent);
         }
     }
 }

@@ -45,10 +45,12 @@ public sealed class ActionButton : Button
 {
     private readonly IconBox _icon;
     private readonly TextBlock? _label;
+    private readonly ContentView _view;
     private IslandAction? _action;
 
     public ActionButton(ContentView view, string style, bool showLabel, Action<string> onClick, double iconSize = 12)
     {
+        _view = view;
         Style = (Style)Application.Current.FindResource(style);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         row.Children.Add(_icon = new IconBox(view, iconSize));
@@ -72,7 +74,7 @@ public sealed class ActionButton : Button
             _label.Margin = new Thickness(action.Icon is null ? 0 : 6, 0, 0, 0);
         }
         if (action.Selected)
-            Background = Brushes.White;
+            Background = _view.Accent;
         else
             ClearValue(BackgroundProperty);
         // İçeriği panel olduğu için buton adını kendisi çıkaramaz.

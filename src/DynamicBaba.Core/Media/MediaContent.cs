@@ -8,7 +8,7 @@ namespace DynamicBaba.Core.Media;
 /// </summary>
 public sealed class MediaContent(string contentId)
 {
-    public const string PreviousAction = "previous", ToggleAction = "toggle", NextAction = "next", SourceAction = "source";
+    public const string PreviousAction = "previous", ToggleAction = "toggle", NextAction = "next";
 
     private static readonly TimeSpan MaxDrift = TimeSpan.FromSeconds(0.4); // Sözler bundan fazla kaymamalı.
     /// <summary>Yeni şarkı bundan ileride başlamaz; ilerideyse konum önceki şarkınındır.</summary>
@@ -23,9 +23,9 @@ public sealed class MediaContent(string contentId)
     private IslandContent? _last;
     private DateTimeOffset _lastAt;
 
-    /// <param name="source">Çalan uygulamanın adı; verilirse başkasına geçiren düğme olur.</param>
     /// <returns>Yayınlanacak içerik; adadaki hâlâ doğruysa <c>null</c>.</returns>
-    public IslandContent? Update(MediaSnapshot media, byte[]? cover, DateTimeOffset now, Lyrics? lyrics = null, string? source = null)
+    public IslandContent? Update(MediaSnapshot media, byte[]? cover, DateTimeOffset now, Lyrics? lyrics = null,
+        IReadOnlyList<IslandSource>? sources = null)
     {
         var position = Follow(media, now);
         IslandAction?[] actions =
@@ -33,7 +33,6 @@ public sealed class MediaContent(string contentId)
             media.CanPrevious ? new(PreviousAction, "Önceki", new("\uE892")) : null,
             media.CanToggle ? media.IsPlaying ? new(ToggleAction, "Duraklat", new("\uE769")) : new(ToggleAction, "Oynat", new("\uE768")) : null,
             media.CanNext ? new(NextAction, "Sonraki", new("\uE893")) : null,
-            source is not null ? new(SourceAction, source, new("\uE8AB")) : null,
         ];
         var next = new IslandContent(contentId, media.Track.Title, media.Track.Artist,
             cover is null ? new IslandIcon("\uE8D6") : new IslandIcon(Png: cover),
@@ -41,7 +40,7 @@ public sealed class MediaContent(string contentId)
             Timeline: position is { } p && media.Timeline is { } t && t.Duration > TimeSpan.Zero
                 ? new IslandTimeline(t.Duration, p, media.IsPlaying ? 1 : 0, CanSeek: media.CanSeek)
                 : null,
-            Layout: IslandLayout.Media, Playing: media.IsPlaying, Lyrics: lyrics);
+            Layout: IslandLayout.Media, Playing: media.IsPlaying, Lyrics: lyrics, Sources: sources);
 
         if (_last is not null && IsSame(_last, next, now - _lastAt))
             return null;
@@ -87,7 +86,7 @@ public sealed class MediaContent(string contentId)
 
     private static bool IsSame(IslandContent a, IslandContent b, TimeSpan elapsed)
     {
-        if (!ReferenceEquals(a.Lyrics, b.Lyrics) || a.Playing != b.Playing || a.Title != b.Title || a.Text != b.Text || a.Icon?.Glyph != b.Icon?.Glyph
+        if (!(a.Sources ?? []).SequenceEqual(b.Sources ?? []) || !ReferenceEquals(a.Lyrics, b.Lyrics) || a.Playing != b.Playing || a.Title != b.Title || a.Text != b.Text || a.Icon?.Glyph != b.Icon?.Glyph
             || !ReferenceEquals(a.Icon?.Png, b.Icon?.Png) || !a.Actions!.SequenceEqual(b.Actions!))
             return false;
         if (a.Timeline is not { } x || b.Timeline is not { } y)

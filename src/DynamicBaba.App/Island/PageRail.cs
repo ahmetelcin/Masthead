@@ -18,12 +18,14 @@ public sealed class PageRail : StackPanel
     private const double Dot = 4, CurrentDot = 11;
 
     private readonly double _height;
+    private readonly Brush _accent;
     private readonly IslandInput _input;
     private readonly List<(Border Box, Border Dot)> _items = [];
     private int _index;
 
-    public PageRail(IslandInput input, double height)
+    public PageRail(IslandInput input, double height, Brush accent)
     {
+        _accent = accent;
         _input = input;
         _height = height;
         Width = ItemWidth;
@@ -45,7 +47,7 @@ public sealed class PageRail : StackPanel
         {
             var (box, dot) = _items[i];
             dot.Height = i == _index ? CurrentDot : Dot;
-            dot.Background = i == _index ? Brushes.White : ContentView.TileFill;
+            dot.Background = i == _index ? _accent : ContentView.TileFill;
             AutomationProperties.SetName(box, pages[i]);
         }
     }

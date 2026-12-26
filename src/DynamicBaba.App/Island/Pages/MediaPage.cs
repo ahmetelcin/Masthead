@@ -13,6 +13,7 @@ public sealed class MediaPage : Page
 
     private readonly IconBox _cover;
     private readonly TextBlock _title, _artist;
+    private readonly SourceStrip _sources;
     private readonly TimelineBar? _timeline;
     private readonly List<ActionButton> _actions = [];
 
@@ -22,24 +23,20 @@ public sealed class MediaPage : Page
         _title.LineHeight = 19;
         _artist = view.Text(12.5, ContentView.Secondary, FontWeights.Normal);
         _title.MaxWidth = _artist.MaxWidth = view.Theme.PageWidth - Cover - 13;
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-7, 2, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-7, 0, 0, 0) };
+        _sources = new SourceStrip(view, id => input.Action(Key, id));
+        DockPanel.SetDock(_sources, Dock.Right);
+        var controls = new DockPanel { Margin = new Thickness(0, 2, 0, 0), Children = { _sources, buttons } };
         foreach (var action in entry.Content.Actions ?? [])
         {
-            var button = new ActionButton(view, "IslandRoundButton", showLabel: action.Id == MediaContent.SourceAction, id => input.Action(Key, id),
-                action.Id == MediaContent.ToggleAction ? 17 : action.Id == MediaContent.SourceAction ? 10 : 14) { Margin = new Thickness(0, 0, 4, 0) };
-            if (action.Id == MediaContent.SourceAction)
-            {
-                // Adı da görünen geniş düğme: hangi uygulamanın çaldığını söyler, basınca sıradakine geçer.
-                (button.Width, button.Height, button.MaxWidth) = (double.NaN, 22, 104);
-                button.Padding = new Thickness(9, 0, 9, 0);
-                button.Margin = new Thickness(6, 0, 0, 0);
-            }
+            var button = new ActionButton(view, "IslandRoundButton", showLabel: false, id => input.Action(Key, id),
+                action.Id == MediaContent.ToggleAction ? 17 : 14) { Margin = new Thickness(0, 0, 4, 0) };
             _actions.Add(button);
             buttons.Children.Add(button);
         }
         var top = new DockPanel { Height = Cover };
         top.Children.Add(_cover = new IconBox(view, Cover, 12, 26) { Margin = new Thickness(0, 0, 13, 0) });
-        top.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist, buttons } });
+        top.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist, controls } });
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { top } };
         if (entry.Content.Timeline is not null)
             stack.Children.Add(_timeline = new TimelineBar(view, input, entry) { Height = 16, Margin = new Thickness(0, 9, 0, 0) });
@@ -52,9 +49,9 @@ public sealed class MediaPage : Page
         _cover.Set(c.Icon, Brushes.White);
         ContentView.SetText(_title, c.Title);
         ContentView.SetText(_artist, c.Text ?? "");
+        _sources.Set(c.Sources);
         if (_timeline is not null)
         {
-            _timeline.Ink = View.Accent(c.Icon);
             _timeline.Set(entry);
         }
         for (int i = 0; i < _actions.Count; i++)

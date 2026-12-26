@@ -49,7 +49,7 @@ public sealed class ListPage : Page
             DragBar? bar = null;
             if (wide && row.Value is not null)
             {
-                bar = new DragBar(row.Label) { Width = 48, Height = 8, VerticalAlignment = VerticalAlignment.Center };
+                bar = new DragBar(row.Label) { Ink = view.Accent, Width = 48, Height = 8, VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(bar, Dock.Right);
                 line.Children.Add(bar);
             }

@@ -38,7 +38,7 @@ public sealed class PlainPage : Page
         if (c.Timeline is not null)
             stack.Children.Add(_timeline = new TimelineBar(view, input, entry) { Margin = new Thickness(0, 8, 0, 0) });
         else if (c.Progress is not null)
-            stack.Children.Add(_progress = new DragBar("İlerleme") { Thickness = 4, Margin = new Thickness(0, 8, 0, 0) });
+            stack.Children.Add(_progress = new DragBar("İlerleme") { Ink = view.Accent, Thickness = 4, Margin = new Thickness(0, 8, 0, 0) });
         if (c.Actions is not null)
         {
             var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 0), MaxHeight = 28 };

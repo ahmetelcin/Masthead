@@ -1,4 +1,6 @@
+using System.Globalization;
 using DynamicBaba.App.Platform;
+using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Media;
 using DynamicBaba.Core.Modules;
 using Windows.Media.Control;
@@ -17,9 +19,10 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     /// <summary>Ad ayar dosyalarında kayıtlı; yalnızca Spotify'ı okuduğu günlerden kalma.</summary>
     public const string ModuleId = "spotify";
     public const string ContentId = "now";
+    private const string SourcePrefix = "source:";
 
     [Flags]
-    private enum Dirty { None = 0, Sessions = 1, Track = 2, State = 4, Playback = 8, Next = 16 }
+    private enum Dirty { None = 0, Sessions = 1, Track = 2, State = 4, Playback = 8 }
 
     private static readonly TimeSpan HideAfterPause = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
@@ -33,7 +36,9 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     private MediaContent _content = new(ContentId);
     private CoverGate _coverGate = new();
     private IReadOnlyList<Session> _sessions = [];
-    private string? _name;
+    /// <summary>Uygulama kimliğine göre ikon ve ad; sırası görülme sırasıdır, ikonlar yer değiştirmez.</summary>
+    private readonly Dictionary<string, IslandSource> _apps = [];
+    private string? _picked;
     private Task<Lyrics?>? _search;
     private (MediaTrack Track, TimeSpan Duration)? _searched;
     private Lyrics? _lyrics;
@@ -93,8 +98,8 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             _sources.Update([.. _sessions.Select(s => new MediaSource(s.SourceAppUserModelId, IsPlaying(s)))]);
             dirty |= Dirty.State;
         }
-        if (dirty.HasFlag(Dirty.Next))
-            _sources.Next();
+        if (Interlocked.Exchange(ref _picked, null) is { } picked && _apps.FirstOrDefault(a => a.Value.Id == picked).Key is { } app)
+            _sources.Select(app);
         if (dirty.HasFlag(Dirty.Sessions) || _session?.SourceAppUserModelId != _sources.Current)
         {
             Attach(_sessions.FirstOrDefault(s => s.SourceAppUserModelId == _sources.Current));
@@ -141,11 +146,25 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         }
         // Açılışta zaten duraklatılmışsa çalana kadar gösterilmez.
         FollowLyrics(context, session, media);
-        var content = _content.Update(media, _cover, now, _lyrics, _sources.CanSwitch ? _name : null);
+        var content = _content.Update(media, _cover, now, _lyrics, Sources());
         if (!_shown)
             _content.Forget();
         else if (content is not null)
             context.Publish(content);
+    }
+
+    /// <returns>Seçilecek başka uygulama yoksa <c>null</c>.</returns>
+    private IslandSource[]? Sources()
+    {
+        if (_sources.All.Count < 2)
+            return null;
+        foreach (var source in _sources.All.Where(s => !_apps.ContainsKey(s.Id)))
+        {
+            var (name, icon) = ShellApp.Describe(source.Id);
+            _apps[source.Id] = new IslandSource($"{SourcePrefix}{_apps.Count}", name, icon is null ? null : new IslandIcon(Png: icon));
+        }
+        return [.. _sources.All.Select(s => _apps[s.Id] with { Selected = s.Id == _sources.Current, Playing = s.Playing })
+            .OrderBy(s => int.Parse(s.Id.AsSpan(SourcePrefix.Length), CultureInfo.InvariantCulture))];
     }
 
     private static bool IsPlaying(Session session) =>
@@ -247,9 +266,10 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
 
     public async Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
-        if (actionId == MediaContent.SourceAction)
+        if (actionId.StartsWith(SourcePrefix, StringComparison.Ordinal))
         {
-            Signal(Dirty.Next);
+            _picked = actionId;
+            Signal(Dirty.State);
             return;
         }
         if (_session is not { } session)
@@ -315,7 +335,6 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         {
             // Başka uygulama: önceki şarkıdan kalan konum ve kapak yenisine karışmasın.
             (_content, _coverGate, _track, _cover, _hideAt) = (new(ContentId), new(), null, null, null);
-            _name = session is null ? null : AppNames.Of(session.SourceAppUserModelId);
         }
         _session = session;
         if (session is null)
