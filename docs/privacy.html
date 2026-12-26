@@ -36,14 +36,14 @@
     <ul>
       <li>When you open the store, Masthead downloads the plugin list from its own site on GitHub Pages, and the ratings and download counts from the store's server. If you open a plugin there, it also asks for that plugin's comments.</li>
       <li>Plugin packages and their updates are downloaded from the same site on GitHub Pages.</li>
-      <li>When you install a plugin for the first time, Masthead tells the store's server the plugin's name, to add one to its download count. To count each connection once a day, the server mixes your IP address with a random value that changes daily and stores only the result, not the address. Results from earlier days are deleted when the next download is counted.</li>
+      <li>When you install a plugin for the first time, Masthead tells the store's server the plugin's name, to add one to its download count. To count each connection once a day, the server mixes your IP address with a random value that changes daily and stores only the result with the plugin's name mixed in, not the address. The results and the random value are deleted automatically within about an hour after the day ends (UTC), so they're kept for 25 hours at most. Only the total count stays.</li>
     </ul>
 
     <h3>With an account</h3>
     <ul>
       <li>You sign in with Discord or GitHub, on their own page. Masthead never sees your password.</li>
       <li>Discord or GitHub gives the store's server your account ID, name, email address and the address of your profile picture. They're used only for your account. Other people don't see them. Masthead doesn't download or show profile pictures, from Discord, GitHub or anywhere else.</li>
-      <li>The server also stores the name you choose for the store, your ratings and comments with their dates, and the comments you reported. To slow down spam, it notes when you rate, report or change your name. Notes older than a day are deleted the next time someone does one of these.</li>
+      <li>The server also stores the name you choose for the store, your ratings and comments with their dates, and the comments you reported. To slow down spam, it notes your account ID, what you did and the time when you rate, report or change your name, but not your IP address. These notes are deleted automatically after a day, within 25 hours at most.</li>
       <li>Everyone who opens the store can see the name you choose, your ratings, your comments and their dates.</li>
       <li>The sign-in token is stored encrypted on your PC.</li>
     </ul>

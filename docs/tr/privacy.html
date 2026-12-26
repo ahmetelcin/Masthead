@@ -36,14 +36,14 @@
     <ul>
       <li>Mağazayı açınca Masthead eklenti listesini kendi sitesinden (GitHub Pages), puanları ve indirme sayılarını mağazanın sunucusundan alır. Orada bir eklentiyi açarsan o eklentinin yorumlarını da ister.</li>
       <li>Eklenti paketleri ve güncellemeleri de aynı siteden, GitHub Pages'ten iner.</li>
-      <li>Bir eklentiyi ilk kez kurduğunda Masthead, indirme sayısını bir artırmak için eklentinin adını sunucuya bildirir. Sunucu her bağlantıyı günde bir kez saymak için IP adresini her gün değişen rastgele bir değerle karıştırır ve adresi değil, yalnızca sonucu saklar. Önceki günlerin sonuçları, sıradaki indirme sayılırken silinir.</li>
+      <li>Bir eklentiyi ilk kez kurduğunda Masthead, indirme sayısını bir artırmak için eklentinin adını sunucuya bildirir. Sunucu her bağlantıyı günde bir kez saymak için IP adresini her gün değişen rastgele bir değerle karıştırır ve adresi değil, yalnızca eklentinin adıyla karıştırılmış sonucu saklar. Sonuçlar ve rastgele değer, gün bittikten (UTC) yaklaşık bir saat içinde kendiliğinden silinir; yani en fazla 25 saat tutulur. Geriye yalnızca toplam sayı kalır.</li>
     </ul>
 
     <h3>Hesapla</h3>
     <ul>
       <li>Discord veya GitHub ile, onların kendi sayfasında giriş yaparsın. Masthead parolanı hiç görmez.</li>
       <li>Discord veya GitHub, mağazanın sunucusuna hesap kimliğini, adını, e-posta adresini ve profil resminin adresini verir. Bunlar yalnızca hesabın için kullanılır, başkaları görmez. Masthead, Discord'dan, GitHub'dan veya başka bir yerden profil resmi indirmez ve göstermez.</li>
-      <li>Sunucu ayrıca mağaza için seçtiğin adı, puanlarını, yorumlarını, bunların tarihlerini ve şikâyet ettiğin yorumları saklar. Spam'i yavaşlatmak için puan verdiğin, şikâyet ettiğin ve adını değiştirdiğin zamanı not eder. Bir günden eski notlar, birisi bu işlemlerden birini bir daha yaptığında silinir.</li>
+      <li>Sunucu ayrıca mağaza için seçtiğin adı, puanlarını, yorumlarını, bunların tarihlerini ve şikâyet ettiğin yorumları saklar. Spam'i yavaşlatmak için puan verdiğinde, şikâyet ettiğinde veya adını değiştirdiğinde hesap kimliğini, yaptığın işlemi ve zamanını not eder, IP adresini etmez. Bu notlar bir gün sonra, en geç 25 saat içinde kendiliğinden silinir.</li>
       <li>Mağazayı açan herkes seçtiğin adı, puanlarını, yorumlarını ve tarihlerini görebilir.</li>
       <li>Giriş anahtarı bilgisayarında şifreli saklanır.</li>
     </ul>

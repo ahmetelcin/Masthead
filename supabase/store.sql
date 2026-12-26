@@ -42,7 +42,7 @@ create table if not exists store.owners (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
 
--- When an account rated, reported or renamed itself, to slow down floods. Older than a day is deleted.
+-- When an account rated, reported or renamed itself, to slow down floods. Older than a day is deleted every hour.
 create table if not exists store.actions (
   user_id uuid not null references auth.users (id) on delete cascade,
   what text not null,
@@ -52,6 +52,7 @@ create index if not exists actions_user on store.actions (user_id, what, at);
 create index if not exists actions_at on store.actions (at);
 
 -- Which downloads were already counted today. The address itself isn't stored, only a hash with a random salt of that day.
+-- Both are deleted within an hour after the day ends (UTC).
 create table if not exists store.visits (
   day date not null,
   hash bytea not null,
@@ -103,6 +104,18 @@ begin
   insert into store.actions (user_id, what) values (me, action);
 end;
 $$;
+
+create extension if not exists pg_cron;
+
+-- Runs every hour, so that old records go away even when nobody uses the store.
+create or replace function store.clean_up() returns void
+language sql volatile security definer set search_path = '' as $$
+  delete from store.actions x where x.at < now() - interval '1 day';
+  delete from store.visits v where v.day < (now() at time zone 'utc')::date;
+  delete from store.salts s where s.day < (now() at time zone 'utc')::date;
+  delete from cron.job_run_details d where d.end_time < now() - interval '7 days';
+$$;
+select cron.schedule('store-clean-up', '5 * * * *', 'select store.clean_up()');
 
 -- For everyone ---------------------------------------------------------------
 
