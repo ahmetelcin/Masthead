@@ -8,7 +8,7 @@ using DynamicBaba.Core.Sonar;
 
 namespace DynamicBaba.App.Modules;
 
-/// <param name="Note">Ayarlarda adın altında duran açıklama.</param>
+/// <param name="Note">O an kendi sayfası yoksa ayarlarda adın altında yazan yer.</param>
 public sealed record PageInfo(ContentKey Key, string Name, string Glyph, string? Note = null);
 
 /// <summary>Yerleşik sayfaların değişmeyen adı ve simgesi, varsayılan sırayla.</summary>
@@ -23,10 +23,10 @@ public static class PageList
         new(new(NotificationModule.ModuleId, NoticeContent.InboxId), "Bildirimler", "\uEA8F"),
         new(new(SonarModule.ModuleId, SonarContent.ContentId), "Sonar", "\uE9E9"),
         new(new(SonarModule.ModuleId, SonarContent.PresetsId), "Sonar EQ", "\uE9D9"),
-        new(new(VolumeModule.ModuleId, VolumeContent.ContentId), "Ses", "\uE767", "Sonar açıkken Sonar sayfasında"),
+        new(new(VolumeModule.ModuleId, VolumeContent.ContentId), "Ses", "\uE767", "Sonar sayfasında"),
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), "Pil", "\uE83F"),
         new(new(GHelperModule.ModuleId, AsusContent.ContentId), "G-Helper", "\uE945"),
-        new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfası varsa onun içinde"),
+        new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
     ];
 
     /// <summary>Başlığı değişen sayfalar da (ör. şarkı adı) hep aynı adla tanınır.</summary>

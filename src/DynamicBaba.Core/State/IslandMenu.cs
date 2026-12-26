@@ -16,6 +16,13 @@ public sealed record HomeCard(ContentEntry Entry, bool Lyrics = false, bool Wide
 /// <param name="Hidden">Ok tuşunun arkasındakiler.</param>
 public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Cards, IReadOnlyList<ContentEntry> Pages, IReadOnlyList<ContentEntry> Hidden)
 {
+    /// <param name="all">Sayfası olan bütün içerikler, sıralı.</param>
+    public static IslandMenu Create(IReadOnlyList<ContentEntry> all, PageChoices choices, ContentKey? page = null)
+    {
+        var pinned = all.Where(e => choices.Shows(PageMenu.Big, e.Key)).ToArray();
+        return new IslandMenu(all.FirstOrDefault(e => e.Key == page), Home(pinned), pinned, [.. all.Except(pinned)]);
+    }
+
     /// <summary>Müzik (yoksa saat), söz, ses ve pil. O an olmayanın yeri boş kalmaz.</summary>
     public static IReadOnlyList<HomeCard> Home(IReadOnlyList<ContentEntry> pages)
     {

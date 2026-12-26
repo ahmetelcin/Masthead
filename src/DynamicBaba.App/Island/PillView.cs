@@ -49,7 +49,7 @@ public sealed class PillView : Canvas
     /// <param name="color">Kapağın rengi; yoksa nötr koyu zemin.</param>
     public void SetTint(CoverColor? color)
     {
-        var next = color is { Surface: var s } ? Color.FromRgb(s.R, s.G, s.B) : Top0;
+        var next = TopShade(color);
         if (next == _to)
             return;
         _from = _topStop.Color;
@@ -57,6 +57,10 @@ public sealed class PillView : Canvas
         _tint.SnapTo(0);
         _tint.Target = 1;
     }
+
+    internal static Color TopShade(CoverColor? color) => color is { Surface: var s } ? Color.FromRgb(s.R, s.G, s.B) : Top0;
+
+    internal static Color BottomShade(Color top) => Color.FromRgb((byte)(top.R * 0.4), (byte)(top.G * 0.4), (byte)(top.B * 0.4));
 
     public void ApplyFrame()
     {
@@ -73,7 +77,7 @@ public sealed class PillView : Canvas
         if (_topStop.Color != top)
         {
             _topStop.Color = top;
-            _bottomStop.Color = Color.FromRgb((byte)(top.R * 0.4), (byte)(top.G * 0.4), (byte)(top.B * 0.4));
+            _bottomStop.Color = BottomShade(top);
         }
         Content.ApplyFrame(CenterX.Value, Top.Value + height / 2, width, height);
     }

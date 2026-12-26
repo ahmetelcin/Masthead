@@ -65,6 +65,8 @@ public class PageTests
         Assert.Equal([Song, Clock], menu.Pages.Select(c => c.Key));
         Assert.Equal([Sonar], menu.Hidden.Select(c => c.Key));
 
+        Assert.Equal([Song, Clock, Sonar], _m.Available.Select(c => c.Key));
+
         _m.SetChoices(new([Song, Clock, Sonar], []));
         Assert.Equal([Clock], _m.Current.Contents.Select(c => c.Key));
         ContentKey off = new("off", "kapalı");

@@ -15,4 +15,9 @@ public sealed record IslandInput(
     Action<ContentKey, string, string> Submit,
     Action<bool> SetTyping,
     Action<ContentKey?> OpenMenu,
-    Action OpenSettings);
+    Action OpenSettings)
+{
+    /// <summary>Yalnızca bakılan görünümler için; hiçbir hareket bir şey yapmaz.</summary>
+    public static IslandInput None { get; } = new((_, _) => { }, _ => false, _ => { }, _ => { }, () => { }, _ => { }, _ => 0,
+        (_, _, _) => { }, _ => { }, _ => { }, () => { });
+}

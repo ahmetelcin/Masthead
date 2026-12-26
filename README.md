@@ -31,8 +31,9 @@ ses ve pil kartları. Simgeye basınca o programın sayfası açılır. Fare çe
 ## Ayarlar
 
 Büyük menüdeki çark, tray simgesine sol tık ya da sağ tık menüsündeki **Ayarlar** açar. **Menüler** bölümünde her
-programın küçük adada ve büyük menüde görünüp görünmeyeceği tikle, sırası oklarla seçilir. Büyük menüde tiki
-kaldırılanlar ok tuşunun arkasında durur; gizlenen program çalışmaya ve uyarı vermeye devam eder.
+programın küçük adada ve büyük menüde görünüp görünmeyeceği kutusuna basarak, sırası kutuyu sürükleyerek seçilir;
+üstündeki önizleme sonucu hemen gösterir. Büyük menüde kapatılanlar ok tuşunun arkasında durur; gizlenen program
+çalışmaya ve uyarı vermeye devam eder. **Kapalı ada** bölümünde önce hapın bir yerine, sonra orada ne duracağına basılır.
 
 ## Kapalı ada
 

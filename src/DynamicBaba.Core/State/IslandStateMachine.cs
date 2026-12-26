@@ -110,6 +110,12 @@ public sealed class IslandStateMachine(
 
     public event Action? LyricsChanged;
 
+    /// <summary>O an gösterilebilen bütün sayfalar, menülerde gizlenenler dahil.</summary>
+    public IReadOnlyList<ContentEntry> Available { get; private set; } = [];
+
+    /// <summary>Verilen düzen o anki bilgilerle kapalı adada nasıl görünürdü?</summary>
+    public ClosedFace Preview(ClosedLayout layout) => ClosedSlots.Build(layout, [.. _contents.Values], Current.Song?.Content);
+
     public PageChoices Choices { get; private set; } = choices ?? PageChoices.Default;
 
     /// <summary>Görünen sayfalar veya sıraları ayarlardan değişti.</summary>
@@ -435,6 +441,7 @@ public sealed class IslandStateMachine(
 
         // Şarkı çalarken panel onun sayfasıyla açılır. Yoksa hatırlanan sayfa, o da yoksa ana hapta görünen gelir.
         var all = Pages(sorted);
+        Available = all;
         var pages = Array.FindAll(all, e => Choices.Shows(PageMenu.Small, e.Key));
         // Hepsi gizliyse ada boş açılmasın.
         if (pages.Length == 0)
@@ -456,8 +463,7 @@ public sealed class IslandStateMachine(
         bool showsNotification = _notification is not null && !_notificationSkipped;
         if (mode != IslandMode.Expanded)
             (_menuOpen, _menuPage) = (false, null);
-        var pinned = Array.FindAll(all, e => Choices.Shows(PageMenu.Big, e.Key));
-        var menu = _menuOpen ? new IslandMenu(Array.Find(all, e => e.Key == _menuPage), IslandMenu.Home(pinned), pinned, [.. all.Except(pinned)]) : null;
+        var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage) : null;
         // Büyük menünün ana sayfasında sözler ve sesler zaten kartlardadır.
         var shown = mode != IslandMode.Expanded ? null
             : menu is not null ? menu.Page
