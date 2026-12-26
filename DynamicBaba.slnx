@@ -4,6 +4,7 @@
     <Project Path="src/DynamicBaba.Core/DynamicBaba.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DynamicBaba.TestPlugin/DynamicBaba.TestPlugin.csproj" />
     <Project Path="tests/DynamicBaba.Tests/DynamicBaba.Tests.csproj" />
   </Folder>
 </Solution>

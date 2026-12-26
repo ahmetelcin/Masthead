@@ -93,6 +93,22 @@ public class SettingsTests
         Assert.True(switches.IsOn("a"));
     }
 
+    [Fact]
+    public async Task Plugins_stay_off_until_the_user_turns_them_on()
+    {
+        var ui = new Queue<Action>();
+        await using var host = new ModuleHost(new IslandStateMachine(new ContentOrder([])), ui.Enqueue, (_, _, _) => { });
+        ModuleChoice[] choices = [new("yeni", "Yeni", () => new Module("yeni"), IsPlugin: true), new("acik", "Açık", () => new Module("acik"), IsPlugin: true)];
+        var switches = new ModuleSwitches(host, choices, [], ["acik", "silinmis"]);
+        switches.StartEnabled();
+        Assert.Equal((false, true), (switches.IsOn("yeni"), switches.IsOn("acik")));
+        switches.Set("yeni", true);
+        switches.Set("acik", false);
+        Assert.Equal(["silinmis", "yeni"], switches.EnabledPlugins);
+        Assert.Empty(switches.Disabled);
+        Assert.Equal(["yeni"], IslandSettings.Parse(new IslandSettings([], null, [], EnabledPlugins: ["yeni"]).Serialize())!.EnabledPlugins);
+    }
+
     private sealed class Module(string id) : IIslandModule
     {
         public string Id => id;

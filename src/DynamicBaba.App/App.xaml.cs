@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -17,6 +18,7 @@ using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Display;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Notifications;
+using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
 using DynamicBaba.Core.Sonar;
 using DynamicBaba.Core.State;
@@ -37,6 +39,19 @@ public partial class App : System.Windows.Application
         new(GHelperModule.ModuleId, "G-Helper", () => new GHelperModule()),
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
     ];
+
+    /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>
+    private static ModuleChoice[] Plugins(string root)
+    {
+        // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var found = PluginLoader.Scan(root, taken);
+        foreach (var bad in found.Where(p => p.Error is not null))
+            FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
+        PluginManifest[] usable = [.. found.Where(p => p.Error is null).Select(p => p.Manifest!)];
+        PageList.Add(usable.SelectMany(p => p.Pages));
+        return [.. usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(root, p), IsPlugin: true))];
+    }
 
     private Mutex? _singleInstance;
     private IslandStateMachine? _state;
@@ -77,6 +92,9 @@ public partial class App : System.Windows.Application
         string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
+        // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
+        string? pluginFolder = test is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicBaba", "plugins") : Option("plugins=");
+        var plugins = pluginFolder is null ? [] : Plugins(pluginFolder);
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
             layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
@@ -95,10 +113,10 @@ public partial class App : System.Windows.Application
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="));
         var switches = new ModuleSwitches(_modules,
-            test is null ? choices : [.. choices.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
+            [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)), .. plugins], settings.DisabledModules, settings.EnabledPlugins);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices));
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins));
             notices.Changed += _save;
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;

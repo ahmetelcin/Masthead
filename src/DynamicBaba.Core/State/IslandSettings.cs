@@ -10,6 +10,7 @@ namespace DynamicBaba.Core.State;
 /// <param name="Page">Panelde son açık kalan sayfa.</param>
 /// <param name="Closed">Kapalı adanın bölümleri; hiç kaydedilmediyse <c>null</c>.</param>
 /// <param name="DisabledModules">Kullanıcının kapattıkları. Kapalılar yazılır ki sonradan eklenen modüller açık gelsin.</param>
+/// <param name="EnabledPlugins">Kullanıcının açtığı eklentiler; yeni gelen eklenti kapalı başlar.</param>
 public sealed record IslandSettings(
     IReadOnlyList<ContentKey> Order,
     ContentKey? Page,
@@ -17,7 +18,8 @@ public sealed record IslandSettings(
     ClosedLayouts? Closed = null,
     LyricsSettings? Lyrics = null,
     NoticeSettings? Notices = null,
-    PageChoices? Pages = null)
+    PageChoices? Pages = null,
+    IReadOnlyList<string>? EnabledPlugins = null)
 {
     public static IslandSettings Empty { get; } = new([], null, []);
 
@@ -25,7 +27,7 @@ public sealed record IslandSettings(
     private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null,
         string? LyricsMode = null, string? LyricsPlace = null,
         App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
-        Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null);
+        Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null);
 
     private sealed record App(string? Id, string? Name);
 
@@ -56,11 +58,13 @@ public sealed record IslandSettings(
         [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music),
         Lyrics?.Mode.ToString(), Lyrics?.Place.ToString(),
         Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false,
-        Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig)), Format);
+        Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []]), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
     private static ContentKey[] Read(Key?[]? keys) => [.. (keys ?? []).Select(k => k?.Valid).OfType<ContentKey>().Distinct()];
+
+    private static string[] Ids(string?[]? ids) => [.. (ids ?? []).OfType<string>().Distinct(StringComparer.Ordinal)];
 
     /// <returns>Dosya bozuksa <c>null</c>; geçersiz tek tek kayıtlar atlanır.</returns>
     public static IslandSettings? Parse(string json)
@@ -71,7 +75,7 @@ public sealed record IslandSettings(
                 ? new IslandSettings(
                     Read(saved.Order),
                     saved.Page?.Valid,
-                    [.. (saved.DisabledModules ?? []).OfType<string>().Distinct(StringComparer.Ordinal)],
+                    Ids(saved.DisabledModules),
                     saved.ClosedIdle is null && saved.ClosedMusic is null ? null : new ClosedLayouts(
                         saved.ClosedIdle?.Read(ClosedLayouts.Default.Idle) ?? ClosedLayouts.Default.Idle,
                         saved.ClosedMusic?.Read(ClosedLayouts.Default.Music) ?? ClosedLayouts.Default.Music),
@@ -79,7 +83,7 @@ public sealed record IslandSettings(
                         ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)),
                     new NoticeSettings([.. (saved.HiddenNoticeApps ?? []).Where(a => !string.IsNullOrEmpty(a?.Id))
                         .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText),
-                    new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)))
+                    new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins))
                 : null;
         }
         catch (JsonException)
