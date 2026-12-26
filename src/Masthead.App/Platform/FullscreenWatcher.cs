@@ -5,11 +5,11 @@ using Masthead.Core.Display;
 namespace Masthead.App.Platform;
 
 /// <summary>
-/// Ana monitörde tam ekran pencere olup olmadığını izler. Yoklama yapmaz; konum olaylarını
+/// Adanın ekranında tam ekran pencere olup olmadığını izler. Yoklama yapmaz; konum olaylarını
 /// yalnızca öndeki pencerenin (ve adayı gizleyen pencerenin) thread'inden dinler, çünkü genel
 /// dinlenirse her fare hareketi olay üretir.
 /// </summary>
-public sealed class FullscreenWatcher : IDisposable
+internal sealed class FullscreenWatcher : IDisposable
 {
     // Pencereler tam ekrana birkaç adımda geçer; ikinci bakış geç değişen stilleri yakalar.
     private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(120);
@@ -24,6 +24,7 @@ public sealed class FullscreenWatcher : IDisposable
 
     private readonly Action<bool> _changed, _coveredChanged;
     private readonly Action _windowsMoved;
+    private readonly Func<ScreenInfo> _screen;
     private readonly Func<PixelRect, double, PixelRect> _area;
     private readonly NativeMethods.WinEventProc _callback;
     private readonly DispatcherTimer _settle = new() { Interval = SettleDelay };
@@ -31,12 +32,14 @@ public sealed class FullscreenWatcher : IDisposable
     private readonly nint _foregroundHook;
     private WindowWatch? _foreground, _hiding;
 
+    /// <param name="screen">Adanın o an durduğu ekran.</param>
     /// <param name="area">Monitör ve ölçeğinden, sözün duracağı yer.</param>
     /// <param name="coveredChanged">O yerde bir pencere var mı.</param>
     /// <param name="windowsMoved">Öndeki pencere değişti veya oynadı.</param>
-    public FullscreenWatcher(Action<bool> changed, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged, Action windowsMoved)
+    public FullscreenWatcher(Action<bool> changed, Func<ScreenInfo> screen, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged, Action windowsMoved)
     {
         _changed = changed;
+        _screen = screen;
         _area = area;
         _coveredChanged = coveredChanged;
         _windowsMoved = windowsMoved;
@@ -47,6 +50,9 @@ public sealed class FullscreenWatcher : IDisposable
             NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND, _callback);
         Evaluate();
     }
+
+    /// <summary>Ada başka ekrana geçti.</summary>
+    public void Refresh() => Evaluate();
 
     private void OnEvent(nint hook, uint evt, nint hwnd, int objectId, int childId, uint thread, uint time)
     {
@@ -67,9 +73,8 @@ public sealed class FullscreenWatcher : IDisposable
     private void Evaluate()
     {
         _windowsMoved();
-        nint monitor = NativeMethods.PrimaryMonitor();
-        var (bounds, scale) = NativeMethods.Describe(monitor);
-        _coveredChanged(IsCovered(_area(bounds, scale)));
+        var (monitor, bounds) = (_screen().Handle, _screen().Bounds);
+        _coveredChanged(IsCovered(_area(bounds, _screen().Scale)));
         nint front = NativeMethods.GetForegroundWindow();
         bool wasHidden = _hiding is not null;
 

@@ -74,7 +74,7 @@ public partial class App : System.Windows.Application
     private ModuleHost? _modules;
     private Func<SettingsWindow>? _settings;
     private SettingsWindow? _settingsWindow;
-    private FullscreenWatcher? _fullscreen;
+    private IslandScreens? _screens;
     private WindowsFlyout? _flyout;
     private TrayIcon? _tray;
     private Action? _save;
@@ -133,15 +133,21 @@ public partial class App : System.Windows.Application
         SendSlots();
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
             state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
-        var window = new IslandWindow(new IslandTheme(), input,
-            test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
-        var controller = new IslandController(state, window) { Testing = test is not null };
+        // "halves": denemede ana ekranın iki yarısı iki ayrı ekran sayılır. Denemede fare yerine verilen konuma bakılır.
+        (int X, int Y) testMouse = default;
+        var screens = _screens = new IslandScreens(state, settings.Screen, () => new IslandWindow(new IslandTheme(), input),
+            test?.Contains("halves") == true ? Halves : Screens.Read, () => test is null ? NativeMethods.CursorPosition() : testMouse,
+            testing: test is not null, watch: test is null || test.Contains("covered"));
+        var (controller, window) = (screens.Main, screens.Main.Window);
         Motion.Set(settings.Motion);
         var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
             register: test is null || test.Contains("hotkey"), state.ToggleHidden);
 
         var drops = new FileDrops();
-        drops.Attach(window, state, ShelfContent.Page, (x, y, ctrl) => controller.CheckKey(over: true, x, y, ctrl, held: true));
+        void Attach(IslandController island) => drops.Attach(island.Window, state, ShelfContent.Page,
+            (x, y, ctrl) => island.CheckKey(over: true, x, y, ctrl, held: true), () => screens.Activate(island));
+        Attach(controller);
+        screens.Added += Attach;
 
         var calendar = new CalendarLink(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "calendar.bin") : Option("calendarfile="));
         // Denemede gerçek Google hesabı kullanılmaz; "googlehost=adres" sahte bir sunucuya bağlanır, izin sayfasını tarayıcısız açar.
@@ -173,11 +179,12 @@ public partial class App : System.Windows.Application
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice });
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
             hotKey.Changed += _save;
+            screens.Changed += _save;
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
@@ -185,7 +192,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         if (test is null || test.Contains("flyout"))
@@ -212,7 +219,11 @@ public partial class App : System.Windows.Application
                 if (msg == 0x8000 + 8)
                     OpenSettings();
                 if (msg == 0x8000 + 10)
-                    state.SetHovered(wParam != 0, window.ContentAt(new Point((short)lParam, (short)(lParam >> 16))));
+                    (wParam < 2 ? controller : screens.Last).SetHovered(wParam is 1 or 3, new Point((short)lParam, (short)(lParam >> 16)));
+                if (msg == 0x8000 + 13)
+                    testMouse = ((short)lParam, (short)(lParam >> 16));
+                if (msg == 0x8000 + 14 && screens.Available.ElementAtOrDefault((int)wParam) is { } blocked)
+                    screens.SetBlocked(blocked.Id, lParam != 0);
                 if (msg == 0x8000 + 12)
                     controller.CheckKey(wParam is 1 or 2, (short)lParam, (short)(lParam >> 16), wParam == 2, wParam == 3);
                 if (msg == 0x8000 + 9)
@@ -222,13 +233,10 @@ public partial class App : System.Windows.Application
                 return 0;
             });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
-            if (test.Contains("covered"))
-                _fullscreen = Watch(state, window);
             if (test.Contains("open"))
                 state.TogglePinned();
             return;
         }
-        _fullscreen = Watch(state, window);
         _tray = new TrayIcon(state, testModule, OpenSettings, Shutdown);
         FileLog.Write("app", "Started");
     }
@@ -274,10 +282,13 @@ public partial class App : System.Windows.Application
         _settingsWindow.Topmost = false;
     }
 
-    private static FullscreenWatcher Watch(IslandStateMachine state, IslandWindow window) =>
-        new(hidden => state.SetHidden(HideReasons.Fullscreen, hidden),
-            // Sözün durabileceği bant: üst orta, kapalı adanın altı ve iki yanı.
-            (bounds, scale) => IslandPlacement.TopCenter(bounds, scale, 700, 76), state.SetCovered, window.KeepOnTop);
+    private static IReadOnlyList<ScreenInfo> Halves()
+    {
+        var whole = Screens.Read().First(s => s.IsPrimary);
+        var (left, top, right, bottom) = whole.Bounds;
+        int middle = (left + right) / 2;
+        return [whole with { Id = "left", Number = 1, Bounds = new(left, top, middle, bottom) }, whole with { Id = "right", Number = 2, IsPrimary = false, Bounds = new(middle, top, right, bottom) }];
+    }
 
     /// <summary>Modüller, kapalı adada görünmeyen bilgi için boşuna çalışmasın.</summary>
     private void SendSlots() => _modules!.SetSlots([.. _state!.Layouts.Idle.All.Concat(_state.Layouts.Music.All).Distinct()]);
@@ -301,7 +312,8 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı, 3 adada değil ve fare düğmesi basılı).</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, son ekrandaki ada için 3/2; lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı, 3 adada değil ve fare düğmesi basılı), + 13: farenin ekrandaki yeri (lParam),
+    /// + 14: ekranda (wParam: sırası) tam ekran program açıldı veya kapandı (lParam 1/0).</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)
@@ -365,7 +377,7 @@ public partial class App : System.Windows.Application
     {
         _save?.Invoke();
         _tray?.Dispose();
-        _fullscreen?.Dispose();
+        _screens?.Close();
         _flyout?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));

@@ -17,6 +17,16 @@
   "general.languageRestart": "The language changes when Masthead restarts. Clipboard history and the file shelf are cleared when it does.",
   "general.restart": "Restart now",
 
+  "general.screen": "Screen",
+  "screen.primary": "Main screen",
+  "screen.mouse": "Where the mouse is",
+  "screen.all": "All screens",
+  "screen.one": "Screen {number} · {width} × {height}",
+  "screen.fallback": "Use another screen when hidden",
+  "screen.fallbackNote": "If a full-screen program hides the island, it moves to another screen until that ends.",
+  "screen.missing": "The screen you chose isn't connected. The island is on the main screen until it is.",
+  "screen.single": "Only one screen is connected now. Your choice applies when you connect another.",
+
   "general.shortcut": "Keyboard shortcut",
   "shortcut.choose": "Choose a shortcut",
   "shortcut.remove": "Turn off",

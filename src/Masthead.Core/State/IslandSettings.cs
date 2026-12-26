@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Masthead.Core.Content;
+using Masthead.Core.Display;
 using Masthead.Core.Notifications;
 
 namespace Masthead.Core.State;
@@ -24,6 +25,8 @@ public sealed record IslandSettings(
     /// <summary>Dilin kodu; <c>null</c> ise Windows'unki.</summary>
     public string? Language { get; init; }
 
+    public ScreenChoice Screen { get; init; } = ScreenChoice.Default;
+
     public MotionMode Motion { get; init; }
 
     /// <summary>Adayı gizleyip gösteren kısayol; <c>null</c> ise kapalı.</summary>
@@ -36,7 +39,8 @@ public sealed record IslandSettings(
         string? LyricsMode = null, string? LyricsPlace = null,
         App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
         Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null,
-        bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null, string? Motion = null, string? Shortcut = null);
+        bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null, string? Motion = null, string? Shortcut = null,
+        string? ScreenMode = null, string? ScreenId = null, bool ScreenFallback = false);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -73,7 +77,8 @@ public sealed record IslandSettings(
         Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []],
         ShowWindowsBanners: Notices is { HideBanners: false },
         NoticeTone: Notices is null ? null : Notices.Tone ?? WindowsTone, NoticeVolume: Notices?.Volume.ToString(), Language: Language,
-        Motion: Motion.ToString(), Shortcut: Shortcut?.ToString() ?? ""), Format);
+        Motion: Motion.ToString(), Shortcut: Shortcut?.ToString() ?? "",
+        ScreenMode: Screen.Mode.ToString(), ScreenId: Screen.Id, ScreenFallback: Screen.Fallback), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -103,6 +108,10 @@ public sealed record IslandSettings(
                     new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins)) 
                     {
                         Language = saved.Language,
+                        Screen = new ScreenChoice(ReadName(saved.ScreenMode, Display.ScreenMode.Primary), saved.ScreenId)
+                        {
+                            Fallback = saved.ScreenFallback,
+                        },
                         Motion = ReadName(saved.Motion, MotionMode.Windows),
                         Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,
                     }

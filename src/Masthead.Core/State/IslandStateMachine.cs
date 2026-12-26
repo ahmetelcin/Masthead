@@ -43,6 +43,9 @@ public sealed record IslandSnapshot(
     ContentEntry? Song = null,
     SensorUse Sensors = SensorUse.None)
 {
+    /// <summary>Ada açıkken, öteki ekranlardaki kapalı adalar.</summary>
+    public IslandSnapshot? Elsewhere { get; init; }
+
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
         ShowsNotificationPage && Notification is { } n ? new ContentEntry(n.Key, n.Content, n.ReceivedAt)
@@ -533,17 +536,29 @@ public sealed class IslandStateMachine(
         // Büyük menüde ek içerik ayrı menüde değil, sayfanın içindedir.
         if (menu is not null)
             (menu, companion) = (menu with { Extra = companion }, null);
-        bool closedLyrics = mode is IslandMode.Closed or IslandMode.Split or IslandMode.Notification
-            && (Lyrics.Mode == LyricsMode.Always || (Lyrics.Mode == LyricsMode.WhenClear && !_covered));
+        bool lyricsAllowed = (Lyrics.Mode == LyricsMode.Always || (Lyrics.Mode == LyricsMode.WhenClear && !_covered));
         // Altta tek hap durur; ses değişirken söz kısa süre yerini ona bırakır.
-        closedLyrics &= _under is null || Lyrics.Place != LyricsPlace.Below;
-        var sung = closedLyrics ? Array.Find(activities, e => e.Content is { Playing: true, Lyrics: not null, Timeline: not null }) : null;
+        lyricsAllowed &= _under is null || Lyrics.Place != LyricsPlace.Below;
+        var sung = lyricsAllowed ? Array.Find(activities, e => e.Content is { Playing: true, Lyrics: not null, Timeline: not null }) : null;
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
-            companion, sung, Lyrics.Place, _under, _typing, menu,
+            companion, mode is IslandMode.Hidden or IslandMode.Expanded ? null : sung, Lyrics.Place, _under, _typing, menu,
             Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault(),
             _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors));
+        if (mode == IslandMode.Expanded)
+        {
+            var second = activities.ElementAtOrDefault(1);
+            Current = Current with
+            {
+                Elsewhere = Current with
+                {
+                    Mode = second is null ? IslandMode.Closed : IslandMode.Split, Notification = null, Mini = second,
+                    MiniFace = second?.Content is { Layout: IslandLayout.Media } waiting ? ClosedSlots.Mini(waiting) : null,
+                    Drag = null, ShowsNotificationPage = false, Companion = null, ClosedLyrics = sung, Typing = false, Menu = null,
+                },
+            };
+        }
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

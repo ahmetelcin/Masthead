@@ -38,18 +38,8 @@ internal static partial class NativeMethods
     private const uint WINEVENT_OUTOFCONTEXT = 0;
     private const uint WINEVENT_SKIPOWNPROCESS = 2;
 
-    private const uint MONITOR_DEFAULTTOPRIMARY = 1;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
     private const int DWMWA_CLOAKED = 14;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MONITORINFO
-    {
-        public int cbSize;
-        public PixelRect rcMonitor;
-        public PixelRect rcWork;
-        public uint dwFlags;
-    }
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     public static partial nint GetWindowLongPtr(nint hwnd, int index);
@@ -119,17 +109,7 @@ internal static partial class NativeMethods
     private static unsafe partial int GetClassNameW(nint hwnd, char* buffer, int length);
 
     [LibraryImport("user32.dll")]
-    private static partial nint MonitorFromPoint(long point, uint flags);
-
-    [LibraryImport("user32.dll")]
     private static partial nint MonitorFromWindow(nint hwnd, uint flags);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetMonitorInfoW(nint monitor, ref MONITORINFO info);
-
-    [LibraryImport("shcore.dll")]
-    private static partial int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
@@ -194,23 +174,5 @@ internal static partial class NativeMethods
     public static bool IsCloaked(nint hwnd) =>
         DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
 
-    public static nint PrimaryMonitor() => MonitorFromPoint(0, MONITOR_DEFAULTTOPRIMARY);
-
-    /// <summary>İkinci monitör; yoksa ana monitör.</summary>
-    public static nint SecondaryMonitor()
-    {
-        var second = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => !s.Primary);
-        return second is null ? PrimaryMonitor()
-            : MonitorFromPoint((uint)second.Bounds.X | (long)second.Bounds.Y << 32, MONITOR_DEFAULTTOPRIMARY);
-    }
-
     public static nint MonitorOf(nint hwnd) => MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-
-    public static (PixelRect Bounds, double Scale) Describe(nint monitor)
-    {
-        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        GetMonitorInfoW(monitor, ref info);
-        double scale = GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
-        return (info.rcMonitor, scale);
-    }
 }

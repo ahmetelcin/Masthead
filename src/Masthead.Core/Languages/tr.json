@@ -17,6 +17,16 @@
   "general.languageRestart": "Dil, Masthead yeniden başlayınca değişir. Pano geçmişi ve dosya rafı o sırada boşalır.",
   "general.restart": "Yeniden başlat",
 
+  "general.screen": "Ekran",
+  "screen.primary": "Ana ekran",
+  "screen.mouse": "Farenin olduğu ekran",
+  "screen.all": "Bütün ekranlar",
+  "screen.one": "Ekran {number} · {width} × {height}",
+  "screen.fallback": "Gösterilemiyorsa öteki ekrana geç",
+  "screen.fallbackNote": "Tam ekran bir program adayı gizlerse ada öteki ekrana geçer, o kapanınca döner.",
+  "screen.missing": "Seçtiğin ekran bağlı değil; bağlanana kadar ada ana ekranda durur.",
+  "screen.single": "Şu an tek ekran bağlı. Seçimin başka ekran bağlayınca geçerli olur.",
+
   "general.shortcut": "Klavye kısayolu",
   "shortcut.choose": "Kısayol seç",
   "shortcut.remove": "Kapat",

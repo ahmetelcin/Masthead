@@ -27,6 +27,8 @@ internal sealed partial class FileDrops
     private static bool _dragsOut;
 
     private readonly DispatcherTimer _close = new();
+    private IslandStateMachine? _state;
+    private Window? _at;
     private bool _over, _watching;
 
     /// <summary>Raf kapalıysa ada dosya kabul etmez.</summary>
@@ -38,10 +40,27 @@ internal sealed partial class FileDrops
     /// <summary>Arayüz thread'inde: dosyaların tam yolları.</summary>
     public event Action<IReadOnlyList<string>>? Dropped;
 
+    public FileDrops() => _close.Tick += (_, _) =>
+    {
+        if (!_watching || _at is not { } window || !IsCursorOver(new WindowInteropHelper(window).Handle))
+            Leave();
+    };
+
+    private void Leave()
+    {
+        _close.Stop();
+        if (_over)
+            Hovering?.Invoke(_over = false);
+        _state?.SetDropping(null);
+    }
+
+    /// <summary>Her ekrandaki ada penceresi için bir kez.</summary>
     /// <param name="page">Dosya üstteyken gösterilecek sayfa.</param>
     /// <param name="passThrough">Ekrandaki yer ve Ctrl basılı mı; ada sürükleneni alttakine geçiriyorsa <c>true</c>.</param>
-    public void Attach(Window window, IslandStateMachine state, ContentKey page, Func<int, int, bool, bool> passThrough)
+    /// <param name="activate">Dosya bu pencerenin üstünde; açılan ada o olsun.</param>
+    public void Attach(Window window, IslandStateMachine state, ContentKey page, Func<int, int, bool, bool> passThrough, Action activate)
     {
+        _state = state;
         window.AllowDrop = true;
         window.DragEnter += OnOver;
         window.DragOver += OnOver;
@@ -58,21 +77,6 @@ internal sealed partial class FileDrops
                 Dropped?.Invoke(paths);
             CloseAfter(ShowDelay);
         };
-        _close.Tick += (_, _) =>
-        {
-            if (_watching && IsCursorOver(new WindowInteropHelper(window).Handle))
-                return;
-            Leave();
-        };
-
-        void Leave()
-        {
-            _close.Stop();
-            if (_over)
-                Hovering?.Invoke(_over = false);
-            state.SetDropping(null);
-        }
-
         // Sürüklerken fare ve klavye olayları gelmez; Ctrl'yi yalnızca sürüklemenin kendisi söyler.
         bool Passes(DragEventArgs e)
         {
@@ -94,6 +98,8 @@ internal sealed partial class FileDrops
                 return;
             CloseAfter(WatchInterval);
             _watching = true;
+            _at = window;
+            activate();
             if (_over)
                 return;
             _over = true;

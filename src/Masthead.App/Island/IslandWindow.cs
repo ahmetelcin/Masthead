@@ -19,7 +19,6 @@ public sealed class IslandWindow : Window
 {
     private readonly IslandTheme _theme;
     private readonly ContentView _view;
-    private readonly Func<nint> _monitor;
     private readonly IslandAnimator _animator;
     private readonly PillView _main, _mini, _side, _lyric;
     private readonly LyricClock _clock;
@@ -31,19 +30,18 @@ public sealed class IslandWindow : Window
     private readonly PanelView _panel;
     private readonly BigMenu _menu;
     private readonly ShadowWindow _shadow;
+    private ScreenInfo? _screen;
     private Size _lineSize;
     private nint _previousWindow;
     private NoticeView? _notice, _under;
     private ClosedView? _closed, _miniClosed;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
-    /// <param name="monitor">Adanın duracağı monitör.</param>
-    public IslandWindow(IslandTheme theme, IslandInput input, Func<nint> monitor)
+    public IslandWindow(IslandTheme theme, IslandInput input)
     {
         _theme = theme;
         _input = input;
         _view = new ContentView(theme);
-        _monitor = monitor;
         Title = "Masthead";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -355,12 +353,12 @@ public sealed class IslandWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var source = (HwndSource)PresentationSource.FromVisual(this);
+        var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!;
         nint style = NativeMethods.GetWindowLongPtr(source.Handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLongPtr(source.Handle, NativeMethods.GWL_EXSTYLE,
             style | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
         source.AddHook(WndProc);
-        Place(source.Handle);
+        Place();
     }
 
     public void KeepOnTop()
@@ -369,12 +367,33 @@ public sealed class IslandWindow : Window
             NativeMethods.KeepOnTop(new WindowInteropHelper(this).Handle);
     }
 
-    private void Place(nint hwnd)
+    /// <summary>Ekranlar takıldı, çıkarıldı veya ayarları değişti.</summary>
+    public event Action? DisplayChanged;
+
+    public void Place(ScreenInfo screen)
     {
-        var (bounds, scale) = NativeMethods.Describe(_monitor());
-        var target = IslandPlacement.TopCenter(bounds, scale, _theme.WindowWidth, _theme.WindowHeight);
+        _screen = screen;
+        new WindowInteropHelper(this).EnsureHandle();
+        Place();
+    }
+
+    /// <summary>Bu ekranda artık ada yok.</summary>
+    public void Retire()
+    {
+        _clock.Set(null);
+        _menu.Stop();
+        Hide();
+        Close();
+        _shadow.Close();
+    }
+
+    private void Place()
+    {
+        if (_screen is null)
+            return;
+        var target = IslandPlacement.TopCenter(_screen.Bounds, _screen.Scale, _theme.WindowWidth, _theme.WindowHeight);
         _shadow.Place(target);
-        NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_TOPMOST,
+        NativeMethods.SetWindowPos(new WindowInteropHelper(this).Handle, NativeMethods.HWND_TOPMOST,
             target.Left, target.Top, target.Width, target.Height, NativeMethods.SWP_NOACTIVATE);
     }
 
@@ -386,8 +405,10 @@ public sealed class IslandWindow : Window
             return NativeMethods.MA_NOACTIVATE;
         }
         // WPF kendi boyutlandırmasını bitirdikten sonra yerleştir.
-        if (msg is NativeMethods.WM_DISPLAYCHANGE or NativeMethods.WM_DPICHANGED)
-            Dispatcher.BeginInvoke(() => Place(hwnd));
+        if (msg == NativeMethods.WM_DPICHANGED)
+            Dispatcher.BeginInvoke(() => Place());
+        if (msg == NativeMethods.WM_DISPLAYCHANGE)
+            Dispatcher.BeginInvoke(() => DisplayChanged?.Invoke());
         return 0;
     }
 }

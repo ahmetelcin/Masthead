@@ -13,6 +13,7 @@ using Masthead.App.Modules;
 using Masthead.App.Platform;
 using Masthead.Core.Calendar;
 using Masthead.Core.Content;
+using Masthead.Core.Display;
 using Masthead.Core.Weather;
 using Masthead.Core.Languages;
 using Masthead.Core.Modules;
@@ -39,15 +40,16 @@ internal sealed class SettingsWindow : Window
     private readonly WeatherCity _city;
     private readonly LanguageOption _language;
     private readonly HotKey _hotKey;
+    private readonly IslandScreens _screens;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey) = (state, switches, notices, plugins, calendar, google, city, language, hotKey);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -120,17 +122,19 @@ internal sealed class SettingsWindow : Window
         state.Changed += SetColor;
         switches.Faulted += OnFaulted;
         calendar.StatusChanged += OnCalendar;
-        google.StatusChanged += OnGoogle;
-        google.Changed += OnGoogle;
+        google.StatusChanged += OnGeneral;
+        google.Changed += OnGeneral;
         city.StatusChanged += OnCity;
+        screens.AvailableChanged += OnGeneral;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
             switches.Faulted -= OnFaulted;
             calendar.StatusChanged -= OnCalendar;
-            google.StatusChanged -= OnGoogle;
-            google.Changed -= OnGoogle;
+            google.StatusChanged -= OnGeneral;
+            google.Changed -= OnGeneral;
             city.StatusChanged -= OnCity;
+            screens.AvailableChanged -= OnGeneral;
         };
         SetColor(state.Current);
         Rebuild();
@@ -163,7 +167,7 @@ internal sealed class SettingsWindow : Window
             Rebuild();
     });
 
-    private void OnGoogle() => Dispatcher.BeginInvoke(() =>
+    private void OnGeneral() => Dispatcher.BeginInvoke(() =>
     {
         if (_build == General)
             Rebuild();
@@ -260,6 +264,8 @@ internal sealed class SettingsWindow : Window
         ]),
         Heading(Texts.Get("general.language")),
         LanguageSection(),
+        Heading(Texts.Get("general.screen")),
+        ScreenSection(),
         Heading(Texts.Get("general.shortcut")),
         new ShortcutField(_hotKey),
         Heading(Texts.Get("general.motion")),
@@ -283,6 +289,39 @@ internal sealed class SettingsWindow : Window
                 _city.Remove();
                 Rebuild();
             })));
+
+    private StackPanel ScreenSection()
+    {
+        var choice = _screens.Choice;
+        var section = Stack(Chips(Texts.Get("general.screen"),
+        [
+            (choice with { Mode = ScreenMode.Primary, Id = null }, Texts.Get("screen.primary")),
+            (choice with { Mode = ScreenMode.Mouse, Id = null }, Texts.Get("screen.mouse")),
+            (choice with { Mode = ScreenMode.All, Id = null }, Texts.Get("screen.all")),
+            // Tek ekranda seçecek bir şey yok.
+            .. _screens.Available.Count < 2 ? [] : _screens.Available.Select(s => (choice with { Mode = ScreenMode.Chosen, Id = s.Id },
+                Texts.Format("screen.one", ("number", s.Number), ("width", s.Bounds.Width), ("height", s.Bounds.Height)))),
+        ], choice, value =>
+        {
+            _screens.Set(value);
+            Rebuild();
+        }));
+        if (choice.Mode == ScreenMode.Chosen && _screens.Available.All(s => s.Id != choice.Id))
+            section.Children.Add(Note(Texts.Get("screen.missing")));
+        else if (_screens.Available.Count < 2)
+            section.Children.Add(Note(Texts.Get("screen.single")));
+        // Bütün ekranlardayken geçecek öteki ekran yok.
+        if (choice.Mode != ScreenMode.All)
+            section.Children.Add(Tiles(1,
+            [
+                new SettingsTile(Texts.Get("screen.fallback"), "\uE8AB", choice.Fallback, on =>
+                {
+                    _screens.Set(_screens.Choice with { Fallback = on });
+                    Rebuild();
+                }) { Note = Texts.Get("screen.fallbackNote") },
+            ]));
+        return section;
+    }
 
     private StackPanel LanguageSection()
     {
