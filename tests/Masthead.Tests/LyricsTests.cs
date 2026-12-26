@@ -44,6 +44,44 @@ public class LyricsTests
         Assert.Equal("Biri", LrcLib.MainArtist("Biri, Öteki"));
     }
 
+    [Fact]
+    public void Tries_the_first_artist_after_the_whole_name()
+    {
+        Assert.Equal(["Biri & Öteki", "Biri"], LrcLib.Artists("Biri & Öteki"));
+        Assert.Equal(["Biri ve Öteki", "Biri"], LrcLib.Artists("Biri ve Öteki, Üçüncü"));
+        Assert.Equal(["Biri"], LrcLib.Artists("Biri"));
+    }
+
+    [Theory]
+    [InlineData("Spotify.exe", "", "", 30, false, true)]
+    [InlineData("F0DC299D809B9700", "Artist", "", 3, true, true)] // Zen ve Firefox'ta YouTube Music
+    [InlineData("MSEdge", "Artist", "Album", 3, false, true)]
+    [InlineData("F0DC299D809B9700", "Channel", "", 3, false, false)] // YouTube videosu
+    [InlineData("F0DC299D809B9700", "", "", 3, true, false)]
+    [InlineData("F0DC299D809B9700", "Podcast", "Show", 40, true, false)]
+    [InlineData("F0DC299D809B9700", "Artist", "", null, true, false)]
+    public void Only_songs_are_looked_up(string app, string artist, string album, int? minutes, bool square, bool expected) =>
+        Assert.Equal(expected, SongRule.IsSong(app, new("Title", artist, album), minutes is { } m ? TimeSpan.FromMinutes(m) : null, square));
+
+    [Theory]
+    [InlineData(544, 544, true)]
+    [InlineData(300, 298, true)]
+    [InlineData(320, 180, false)]
+    [InlineData(480, 360, false)]
+    [InlineData(0, 0, false)]
+    public void Video_thumbnails_are_not_square(uint width, uint height, bool square) => Assert.Equal(square, SongRule.IsSquare(width, height));
+
+    [Fact]
+    public void The_same_cover_is_accepted_once_the_song_has_settled()
+    {
+        var gate = new CoverGate();
+        byte[] cover = [1, 2, 3];
+        Assert.True(gate.Accept(new("One", "Artist", ""), cover, out _));
+        Assert.False(gate.Accept(new("Two", "Artist", ""), cover, out _));
+        Assert.True(gate.Accept(new("Two", "Artist", ""), cover, out bool isNew, settled: true));
+        Assert.True(isNew);
+    }
+
     [Theory]
     [InlineData(LyricsMode.Off, false, false)]
     [InlineData(LyricsMode.PanelOnly, false, false)]

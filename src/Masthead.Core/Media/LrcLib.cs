@@ -32,6 +32,16 @@ public static class LrcLib
     public static string MainArtist(string artist) =>
         artist.IndexOfAny([',', ';']) is > 0 and var end ? artist[..end].Trim() : artist.Trim();
 
+    /// <summary>Önce adı olduğu gibi, bulunmazsa "A &amp; B" yazan YouTube Music için yalnızca ilk sanatçı.</summary>
+    public static IEnumerable<string> Artists(string artist)
+    {
+        string main = MainArtist(artist);
+        yield return main;
+        int end = new[] { " & ", " and ", " ve " }.Select(s => main.IndexOf(s, StringComparison.OrdinalIgnoreCase)).Where(i => i > 0).DefaultIfEmpty(-1).Min();
+        if (end > 0)
+            yield return main[..end].Trim();
+    }
+
     /// <returns>Süresi uyan zamanlı söz yoksa <c>null</c>.</returns>
     public static Lyrics? Pick(string json, TimeSpan duration)
     {

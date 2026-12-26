@@ -23,3 +23,19 @@ public static class SpotifyApp
             || appId.Equals("Spotify", StringComparison.OrdinalIgnoreCase)
             || appId.StartsWith("SpotifyAB.SpotifyMusic_", StringComparison.OrdinalIgnoreCase));
 }
+
+/// <summary>
+/// Sözü aranacak şarkıyı videodan ayırır; videoların adı dışarı gitmez. Tarayıcı hangi sitenin çaldığını söylemez,
+/// ama YouTube Music gibi müzik siteleri albümü veya kare kapağı verir, video siteleri geniş bir kare.
+/// </summary>
+public static class SongRule
+{
+    /// <summary>Daha uzunu podcast, canlı yayın veya karışık listedir.</summary>
+    private static readonly TimeSpan MaxLength = TimeSpan.FromMinutes(15);
+
+    public static bool IsSong(string? appId, MediaTrack track, TimeSpan? length, bool squareCover) =>
+        SpotifyApp.IsSource(appId)
+        || track.Artist.Length > 0 && length > TimeSpan.Zero && length <= MaxLength && (track.Album.Length > 0 || squareCover);
+
+    public static bool IsSquare(uint width, uint height) => width > 0 && Math.Abs((double)width - height) <= 0.02 * Math.Max(width, height);
+}

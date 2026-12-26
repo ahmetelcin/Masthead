@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Masthead.App.Platform;
 using Masthead.Core.Content;
 using Masthead.Core.Media;
@@ -25,7 +26,9 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     private enum Dirty { None = 0, Sessions = 1, Track = 2, State = 4, Playback = 8 }
 
     private static readonly TimeSpan HideAfterPause = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5), NotReadyDelay = TimeSpan.FromSeconds(0.5);
+    /// <summary>ERROR_NOT_READY: şarkı değişirken olağandır.</summary>
+    private const int NotReady = unchecked((int)0x80070015);
     /// <summary>Kapak olaysız da değişebilir; şarkı değişince bu aralıklarla yeniden bakılır.</summary>
     private static readonly TimeSpan[] CoverChecks = [TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(4)];
 
@@ -47,6 +50,10 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     private volatile Session? _session;
     private MediaTrack? _track;
     private byte[]? _cover;
+    /// <summary>Bu şarkının kapağı kare; henüz okunmadıysa <c>false</c>.</summary>
+    private bool _squareCover;
+    /// <summary>Oynatıcı bilgiyi o an veremedi, az sonra yeniden okunur; eldeki şarkı adada kalır.</summary>
+    private bool _notReady;
     private DateTimeOffset _trackSince;
     private int _coverChecks;
     private DateTimeOffset? _hideAt;
@@ -115,7 +122,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         bool checkCover = _coverChecks < CoverChecks.Length && now >= _trackSince + CoverChecks[_coverChecks];
         if (checkCover)
             _coverChecks++;
-        if (checkCover || dirty.HasFlag(Dirty.Track))
+        if (checkCover || _notReady || dirty.HasFlag(Dirty.Track))
             await ReadTrackAsync(context, session);
         if (_track is null)
         {
@@ -123,9 +130,12 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             return;
         }
 
-        var playback = session.GetPlaybackInfo();
-        var controls = playback.Controls;
-        var timeline = session.GetTimelineProperties();
+        // Şarkı değişirken Windows bir an hiçbir şey vermeyebilir.
+        if (session.GetPlaybackInfo() is not { Controls: { } controls } || session.GetTimelineProperties() is not { } timeline)
+        {
+            _notReady = true;
+            return;
+        }
         now = DateTimeOffset.UtcNow;
         bool playing = IsPlaying(session);
         var media = new MediaSnapshot(_track,
@@ -168,15 +178,15 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     }
 
     private static bool IsPlaying(Session session) =>
-        session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
     /// <summary>
-    /// Sözü arka planda arar; bulununca döngü uyanır. Yalnızca Spotify için: tarayıcıdaki videonun
-    /// adı dışarı gönderilmez.
+    /// Sözü arka planda arar; bulununca döngü uyanır. Yalnızca şarkılar için: tarayıcıdaki videonun
+    /// adı dışarı gönderilmez (<see cref="SongRule"/>).
     /// </summary>
     private void FollowLyrics(IIslandContext context, Session session, MediaSnapshot media)
     {
-        if (!wantsLyrics() || !SpotifyApp.IsSource(session.SourceAppUserModelId))
+        if (!wantsLyrics() || !SongRule.IsSong(session.SourceAppUserModelId, media.Track, media.Timeline?.Duration, _squareCover))
         {
             (_search, _searched, _lyrics) = (null, null, null);
             return;
@@ -203,7 +213,10 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
 
     private async Task ReadTrackAsync(IIslandContext context, Session session)
     {
-        var properties = await session.TryGetMediaPropertiesAsync().OnPool();
+        var properties = await ReadPropertiesAsync(session);
+        _notReady = properties is null;
+        if (properties is null)
+            return;
         var track = new MediaTrack(properties.Title ?? "", properties.Artist ?? "", properties.AlbumTitle ?? "");
         if (track.Title.Length == 0)
         {
@@ -214,6 +227,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         {
             _track = track;
             _cover = null;
+            _squareCover = false;
             _trackSince = DateTimeOffset.UtcNow;
             _coverChecks = 0;
         }
@@ -224,14 +238,15 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             if (await CoverImage.ReadAsync(thumbnail) is not { } image)
                 return;
             // Okurken şarkı değiştiyse resmin hangisine ait olduğu bilinemez; değişim olayı yeniden okutur.
-            var after = await session.TryGetMediaPropertiesAsync().OnPool();
-            if (after.Title != track.Title || after.AlbumTitle != properties.AlbumTitle)
+            var after = await ReadPropertiesAsync(session);
+            if (after?.Title != track.Title || after.AlbumTitle != properties.AlbumTitle)
             {
                 Signal(Dirty.Track);
                 return;
             }
-            if (_coverGate.Accept(track, image, out bool isNew) && (isNew || _cover is null))
-                _cover = await CoverImage.ToPngAsync(image);
+            // Son denetimde hâlâ aynıysa eskiden kalma değildir: albümü yazmayan tarayıcıda aynı albümün sonraki şarkısıdır.
+            if (_coverGate.Accept(track, image, out bool isNew, settled: _coverChecks == CoverChecks.Length) && (isNew || _cover is null))
+                (_cover, _squareCover) = await CoverImage.ToPngAsync(image);
         }
         catch (Exception e) // Kapak olmadan da şarkı gösterilir.
         {
@@ -239,8 +254,23 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         }
     }
 
+    /// <returns>O an okunamıyorsa <c>null</c>.</returns>
+    private static async Task<GlobalSystemMediaTransportControlsSessionMediaProperties?> ReadPropertiesAsync(Session session)
+    {
+        try
+        {
+            return await session.TryGetMediaPropertiesAsync().OnPool();
+        }
+        catch (COMException e) when (e.HResult == NotReady)
+        {
+            return null;
+        }
+    }
+
     private TimeSpan NextCheck()
     {
+        if (_session is not null && _notReady)
+            return NotReadyDelay;
         if (_session is null || _track is null)
             return Timeout.InfiniteTimeSpan;
         DateTimeOffset? next = _shown ? _hideAt : null;
@@ -334,7 +364,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         if (session?.SourceAppUserModelId != _session?.SourceAppUserModelId)
         {
             // Başka uygulama: önceki şarkıdan kalan konum ve kapak yenisine karışmasın.
-            (_content, _coverGate, _track, _cover, _hideAt) = (new(ContentId), new(), null, null, null);
+            (_content, _coverGate, _track, _cover, _squareCover, _hideAt) = (new(ContentId), new(), null, null, false, null);
         }
         _session = session;
         if (session is null)

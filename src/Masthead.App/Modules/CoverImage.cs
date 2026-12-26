@@ -1,5 +1,6 @@
 using System.IO;
 using Masthead.App.Platform;
+using Masthead.Core.Media;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
@@ -23,7 +24,8 @@ internal static class CoverImage
         return bytes;
     }
 
-    public static async Task<byte[]> ToPngAsync(byte[] image)
+    /// <returns>Square: kesilmeden önce de kareydi.</returns>
+    public static async Task<(byte[] Png, bool Square)> ToPngAsync(byte[] image)
     {
         using var input = new MemoryStream(image);
         var decoder = await BitmapDecoder.CreateAsync(input.AsRandomAccessStream()).OnPool();
@@ -46,6 +48,6 @@ internal static class CoverImage
         await Task.Run(() => encoder.FlushAsync().AsTask()).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         using var result = new MemoryStream();
         output.AsStreamForRead().CopyTo(result);
-        return result.ToArray();
+        return (result.ToArray(), SongRule.IsSquare(decoder.PixelWidth, decoder.PixelHeight));
     }
 }

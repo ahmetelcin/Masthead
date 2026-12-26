@@ -20,9 +20,9 @@ internal sealed class LyricsClient : IDisposable
         if (_saved.TryGetValue(key, out var known))
             return known;
         Lyrics? found = null;
-        foreach (string title in LrcLib.Titles(track.Title))
+        foreach (var (artist, title) in LrcLib.Artists(track.Artist).SelectMany(a => LrcLib.Titles(track.Title).Select(t => (a, t))))
         {
-            using var response = await _http.GetAsync(LrcLib.Search(title, LrcLib.MainArtist(track.Artist)), ct);
+            using var response = await _http.GetAsync(LrcLib.Search(title, artist), ct);
             response.EnsureSuccessStatusCode();
             found = LrcLib.Pick(await response.Content.ReadAsStringAsync(ct), duration);
             if (found is not null)

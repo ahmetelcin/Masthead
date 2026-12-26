@@ -91,8 +91,11 @@ The sign-in token, the iCal address and events kept on the island are stored enc
 
 ## Lyrics
 
-Time-synced lyrics for the song playing in Spotify, in the second menu or in a small pill that doesn't block clicks. They come
+Time-synced lyrics for the song playing in Spotify, YouTube Music and other players, in the second menu or in a small pill that doesn't block clicks. They come
 from [LRCLIB](https://lrclib.net), which receives only the song and artist names. If you turn lyrics off, nothing is sent.
+
+Outside Spotify, only songs of up to 15 minutes with an album name or a square cover are looked up, so the titles of ordinary
+videos in your browser aren't sent.
 
 ## Install and uninstall
 
