@@ -47,6 +47,8 @@ internal sealed class SonarModule
     private int _retry;
     private SonarState? _state;
     private bool _ownsVolume;
+    /// <summary>Çıkışı değiştirilecek kanal; <c>null</c> hepsi.</summary>
+    private string? _routed;
     private SonarPreset[] _presets = [];
     private DateTime _presetsAt;
 
@@ -124,7 +126,8 @@ internal sealed class SonarModule
                 }
                 var state = await _client.ReadAsync(_presets, ct);
                 Publish(state);
-                await ReadRealOutputAsync(ct);
+                // Öbür kanallar da çoğunlukla oyunun çıktığı aygıta gider.
+                _realOutput = state.Routes.GetValueOrDefault("game") ?? _realOutput;
                 // Liste büyük (1 MB'tan fazla); açılan panel ses değerleri için onu beklemesin.
                 if (_reloadPresets && state.Mode == SonarMode.Classic)
                 {
@@ -155,21 +158,10 @@ internal sealed class SonarModule
         _ownsVolume = false;
         _context!.Remove(SonarContent.ContentId);
         _context.Remove(SonarContent.PresetsId);
+        _context.Remove(SonarContent.OutputsId);
         _context.Log("Sonar bağlantısı kapandı");
         if (!_rescuing)
             _ = LeaveVirtualOutputAsync(ct);
-    }
-
-    private async Task ReadRealOutputAsync(CancellationToken ct)
-    {
-        try
-        {
-            _realOutput = await _client.ReadOutputAsync(ct) ?? _realOutput;
-        }
-        catch (HttpRequestException e) when (e.StatusCode is not null)
-        {
-            // Bu sürümde yok; GG kapanınca bağlı aygıtlardan biri seçilir.
-        }
     }
 
     /// <summary>GG kapandıysa ses, artık kimsenin dinlemediği sanal aygıtta kalmasın.</summary>
@@ -315,11 +307,22 @@ internal sealed class SonarModule
             _context.Publish(presets);
         else
             _context.Remove(SonarContent.PresetsId);
+        PublishOutputs();
+    }
+
+    private void PublishOutputs()
+    {
+        if (_ownsVolume && SonarContent.BuildOutputs(_state!, _routed) is { } outputs)
+            _context!.Publish(outputs);
+        else
+            _context!.Remove(SonarContent.OutputsId);
     }
 
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         _open = open;
+        if (!open)
+            _routed = null;
         if (open)
         {
             WatchOutputs();
@@ -331,18 +334,43 @@ internal sealed class SonarModule
     }
 
     public Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) =>
-        SendAsync(_ => SonarContent.SliderRequest(sliderId, value), state => SonarContent.WithSlider(state, sliderId, value), ct);
+        SendAsync(_ => SonarContent.SliderRequest(sliderId, value) is { } path ? [path] : [], state => SonarContent.WithSlider(state, sliderId, value), ct);
 
-    public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) =>
-        SendAsync(state => SonarContent.ActionRequest(actionId, state), state => SonarContent.WithAction(state, actionId), ct);
+    public async Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
+    {
+        if (contentId != SonarContent.OutputsId)
+        {
+            await SendAsync(state => SonarContent.ActionRequest(actionId, state) is { } path ? [path] : [], state => SonarContent.WithAction(state, actionId), ct);
+        }
+        else if (actionId == SonarContent.NextRouteId)
+        {
+            await _gate.WaitAsync(ct);
+            try
+            {
+                if (_state is null)
+                    return;
+                _routed = SonarContent.NextRoute(_state, _routed);
+                PublishOutputs();
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        else
+        {
+            string? routed = _routed;
+            await SendAsync(state => SonarContent.RouteRequests(state, routed, actionId), state => SonarContent.WithRoute(state, routed, actionId), ct);
+        }
+    }
 
     /// <param name="apply">İstek kabul edilince beklenen durum; sonraki okuma gerçeğiyle değiştirir.</param>
-    private async Task SendAsync(Func<SonarState, string?> request, Func<SonarState, SonarState> apply, CancellationToken ct)
+    private async Task SendAsync(Func<SonarState, IReadOnlyList<string>> request, Func<SonarState, SonarState> apply, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
         {
-            if (_state is not { Mode: SonarMode.Classic } state || request(state) is not { } path)
+            if (_state is not { Mode: SonarMode.Classic } state || request(state) is not { Count: > 0 } paths)
                 return;
             // Mod son okumadan sonra değişmiş olabilir; yayıncı modunda klasik kanala yazılmaz.
             if (await _client.ReadModeAsync(ct) != SonarMode.Classic)
@@ -350,7 +378,8 @@ internal sealed class SonarModule
                 Wake();
                 return;
             }
-            await _client.PutAsync(path, ct);
+            foreach (string path in paths)
+                await _client.PutAsync(path, ct);
             Publish(apply(state));
         }
         catch (Exception e) when (SonarClient.IsUnavailable(e, ct))

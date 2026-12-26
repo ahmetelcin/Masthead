@@ -12,15 +12,13 @@ namespace DynamicBaba.App.Modules;
 /// Mikrofonu ve kamerayı kullanan programlar. Windows'un kayıt defterindeki kullanım kaydı yeni sürümlerde
 /// güncellenmediği için mikrofon ses oturumlarından, kamera Windows'un izleyicisinden okunur.
 /// </summary>
-/// <param name="file">Adanın susturduğu mikrofonların durduğu dosya.</param>
-public sealed class PrivacyModule(string? file) : IIslandModule
+internal sealed class PrivacyModule(Microphones microphones) : IIslandModule
 {
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2), NoticeTime = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly SensorAlerts _alerts = new();
     private CameraMonitor? _camera;
-    private Microphones? _switch;
     private IIslandContext? _context;
 
     public string Id => PrivacyContent.ModuleId;
@@ -28,8 +26,8 @@ public sealed class PrivacyModule(string? file) : IIslandModule
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
         _context = context;
-        _switch = new Microphones(file);
-        var (microphones, programs) = (new CaptureSessions(), new AudioSessions());
+        microphones.Changed += Wake;
+        var (captures, programs) = (new CaptureSessions(), new AudioSessions());
         try
         {
             _camera = new CameraMonitor(Wake);
@@ -46,9 +44,9 @@ public sealed class PrivacyModule(string? file) : IIslandModule
         {
             try
             {
-                var apps = PrivacyContent.Merge(microphones.Read().Select(r => App(r.App, r.Pid, SensorUse.Microphone))
+                var apps = PrivacyContent.Merge(captures.Read().Select(r => App(r.App, r.Pid, SensorUse.Microphone))
                     .Concat((_camera?.Users ?? []).Select(pid => AudioSessions.Describe(pid) is { } id ? App(id, pid, SensorUse.Camera) : null).OfType<SensorApp>()));
-                bool muted = _switch.Refresh();
+                bool muted = microphones.Refresh() == true;
                 (string, SensorUse)[] next = [.. apps.Select(a => (a.Id, a.Uses))];
                 if (muted != wasMuted || !next.SequenceEqual(shown))
                 {
@@ -96,7 +94,7 @@ public sealed class PrivacyModule(string? file) : IIslandModule
         try
         {
             if (actionId is PrivacyContent.MuteAction or PrivacyContent.UnmuteAction)
-                _switch?.Set(actionId == PrivacyContent.MuteAction);
+                microphones.Set(actionId == PrivacyContent.MuteAction);
             else if (actionId is PrivacyContent.MicrophoneAccess or PrivacyContent.CameraAccess)
                 Process.Start(new ProcessStartInfo(actionId == PrivacyContent.CameraAccess ? "ms-settings:privacy-webcam" : "ms-settings:privacy-microphone") { UseShellExecute = true })?.Dispose();
         }
@@ -112,6 +110,7 @@ public sealed class PrivacyModule(string? file) : IIslandModule
 
     public ValueTask DisposeAsync()
     {
+        microphones.Changed -= Wake;
         _camera?.Dispose();
         return ValueTask.CompletedTask;
     }

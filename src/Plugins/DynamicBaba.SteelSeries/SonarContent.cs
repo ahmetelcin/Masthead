@@ -1,6 +1,7 @@
 using System.Globalization;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Controls;
 
 namespace DynamicBaba.SteelSeries;
 
@@ -9,7 +10,7 @@ public static class SonarContent
 {
     /// <summary>Sayfaya iki sıra kutu sığar.</summary>
     public const int MaxPresets = 6;
-    public const string ContentId = "mixer", PresetsId = "eq";
+    public const string ContentId = "mixer", PresetsId = "eq", OutputsId = "outputs", NextRouteId = "route";
     private const string SonarDevice = "SteelSeries Sonar";
 
     public static bool IsSonarDevice(string name) => name.Contains(SonarDevice, StringComparison.OrdinalIgnoreCase);
@@ -107,6 +108,48 @@ public static class SonarContent
                 Selected: p.Id == state.SelectedPreset?.Id)).ToArray());
     }
 
+    /// <summary>
+    /// Hızlı denetimlerdeki "Ses çıkışı" menüsünün Sonar'a özel hâli. Windows'un çıkışı Sonar'da kalır,
+    /// yalnızca kanalların sesi verdiği gerçek aygıt değişir.
+    /// </summary>
+    /// <param name="routed">Tek kanal; <c>null</c> hepsi.</param>
+    /// <returns>Sonar aygıtlarını bildirmiyorsa <c>null</c>.</returns>
+    public static IslandContent? BuildOutputs(SonarState state, string? routed)
+    {
+        var routes = Routed(state, routed);
+        if (state.Mode != SonarMode.Classic || state.Devices.Count == 0 || routes.Length == 0)
+            return null;
+        return new IslandContent(OutputsId, "Sonar çıkışı", PanelOnly: true, Layout: IslandLayout.Detail,
+            CompanionOf: ControlsContent.Page, Replaces: ControlsContent.OutputsPage,
+            Actions: [new(NextRouteId, routed is null ? "Bütün kanallar" : $"Kanal: {Label(ChannelOf(routed))}", new("\uE8AB")),
+                .. state.Devices.Take(ContentRules.MaxActions - 1).Select(d => new IslandAction(d.Id, ControlsContent.ShortName(d.Name), Selected: Array.TrueForAll(routes, r => state.Routes[r] == d.Id)))]);
+    }
+
+    /// <summary>Hepsi → Oyun → Sohbet → Medya → (Aux) → Hepsi.</summary>
+    public static string? NextRoute(SonarState state, string? routed)
+    {
+        var all = Routed(state, null);
+        return all.ElementAtOrDefault(routed is null ? 0 : Array.IndexOf(all, routed) + 1);
+    }
+
+    /// <returns>Aygıt artık yoksa boş.</returns>
+    public static string[] RouteRequests(SonarState state, string? routed, string device) => !state.Devices.Any(d => d.Id == device) ? []
+        : [.. Routed(state, routed).Where(r => state.Routes[r] != device).Select(r => $"classicRedirections/{r}/deviceId/{Uri.EscapeDataString(device)}")];
+
+    public static SonarState WithRoute(SonarState state, string? routed, string device)
+    {
+        var routes = state.Routes.ToDictionary();
+        foreach (string route in Routed(state, routed))
+            routes[route] = device;
+        return state with { Routes = routes };
+    }
+
+    /// <summary>Çıkışı olan görünen kanallar; mikrofon bir çıkış değildir.</summary>
+    private static string[] Routed(SonarState state, string? only) => [.. new[] { "game", "chat", "media", SonarJson.AuxId }
+        .Where(r => (only is null || r == only) && state.Routes.ContainsKey(r) && state.Channels.Any(c => c.Id == ChannelOf(r)))];
+
+    private static string ChannelOf(string route) => route == "chat" ? "chatRender" : route;
+
     /// <returns>Değer artık geçerli değilse <c>null</c>.</returns>
     public static string? SliderRequest(string sliderId, double value) =>
         sliderId == ChatMixId ? $"v1/chatMix?balance={Format(value * 2 - 1)}"
@@ -137,7 +180,8 @@ public static class SonarContent
     public static bool IsSame(SonarState? a, SonarState? b) => a is null || b is null
         ? a is null && b is null
         : a.Mode == b.Mode && a.ChatMix == b.ChatMix && a.SelectedPreset == b.SelectedPreset
-            && a.Channels.SequenceEqual(b.Channels) && a.Presets.SequenceEqual(b.Presets);
+            && a.Channels.SequenceEqual(b.Channels) && a.Presets.SequenceEqual(b.Presets) && a.Devices.SequenceEqual(b.Devices)
+            && a.Routes.Count == b.Routes.Count && a.Routes.All(r => b.Routes.GetValueOrDefault(r.Key) == r.Value);
 
     private static string Label(string channel) => channel switch
     {

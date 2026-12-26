@@ -20,6 +20,7 @@ Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 | Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
 | Mikrofon ve kamera | Bir program kullanırken adada turuncu (mikrofon) ve yeşil (kamera) nokta, başlarken kısa bir hap, sayfasında programın adı. Bütün mikrofonları susturur (kırmızı nokta), Windows'un izin sayfasını açar. Sonar sayılmaz |
 | Küçük göstergeler | Caps Lock, Num Lock ve laptop ekranının parlaklığı değişince kısa bir hap. Ses ile bu program açıkken Windows'un kendi ses ve parlaklık göstergesi gizlenir |
+| Hızlı denetimler | Wi-Fi, Bluetooth (kapatmak ikinci basışı ister), mikrofon, laptop ekranının parlaklığı, ses çıkışı seçimi (ses Sonar'dan geçiyorsa SteelSeries eklentisi bunun yerine Sonar kanallarının aygıtını seçtirir), ekran görüntüsü ve kilit. Yalnızca düğmeye basınca değiştirir |
 | Pano geçmişi | Son 20 kopyalama (yazı ve resim); tıklayınca yeniden kopyalar, sabitlenebilir. Kapalı başlar, yalnızca bellekte durur, şifre yöneticilerinin işaretledikleri alınmaz |
 
 Bildirim gelince ada kendi sesini çalar (ayarlarda on ses, ya da Windows'unki). Bunun için Windows'un standart bildirim

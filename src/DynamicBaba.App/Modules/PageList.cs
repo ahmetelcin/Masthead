@@ -2,6 +2,7 @@ using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Clipboard;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Controls;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
@@ -30,6 +31,7 @@ public static class PageList
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), "Pil", "\uE83F"),
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
         new(PrivacyContent.Page, "Mikrofon ve kamera", "\uE720", "Kullanılırken görünür"),
+        new(ControlsContent.Page, "Hızlı denetimler", "\uE9E9"),
         new(ClipContent.Page, "Pano geçmişi", "\uE77F"),
     ];
 

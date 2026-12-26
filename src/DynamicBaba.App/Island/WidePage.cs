@@ -85,7 +85,8 @@ public sealed class WidePage
             _extraPage = Pages.Page.Create(extra, _extraView, _input);
             _heading.Text = extra.Content.Title;
             (_heading.Parent as Panel)?.Children.Clear();
-            _extra.Child = _isInbox ? _extraPage.Root : new StackPanel { Children = { _heading, _extraPage.Root } };
+            // Ayrıntı sayfası başlığını kendi yazar.
+            _extra.Child = _isInbox || extra.Content.Layout == IslandLayout.Detail ? _extraPage.Root : new StackPanel { Children = { _heading, _extraPage.Root } };
         }
         if (extra is not null)
             (_page as InboxPage)?.Peeked(extra.Content.OfRow);

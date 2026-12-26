@@ -6,6 +6,9 @@ public enum SonarMode { Classic, Streamer, Unknown }
 
 public sealed record SonarChannel(string Id, double Volume, bool Muted);
 
+/// <summary>Sonar'ın sesi gönderebileceği gerçek aygıt.</summary>
+public sealed record SonarDevice(string Id, string Name);
+
 public sealed record SonarPreset(string Id, string Name);
 
 /// <summary>EQ ayarının yalnızca gereken alanları; asıl veri (yanıt 1 MB'tan büyük) okunmadan atlanır.</summary>
@@ -18,7 +21,13 @@ public sealed record SonarState(
     IReadOnlyList<SonarChannel> Channels,
     double? ChatMix,
     IReadOnlyList<SonarPreset> Presets,
-    SonarPreset? SelectedPreset);
+    SonarPreset? SelectedPreset)
+{
+    public IReadOnlyList<SonarDevice> Devices { get; init; } = [];
+
+    /// <summary>Kanalın sesi hangi aygıta gidiyor; bu sürüm bildirmiyorsa boş.</summary>
+    public IReadOnlyDictionary<string, string> Routes { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>Sonar'ın yerel arayüzünün yanıtlarını okur. Resmî değildir; beklenmeyen alanlar atlanır.</summary>
 public static class SonarJson
@@ -92,12 +101,26 @@ public static class SonarJson
             .Any(d => Text(d, "role") == AuxId && Get(d, "isVad") is { ValueKind: JsonValueKind.True });
     }
 
-    /// <summary>Oyun kanalının sesinin gittiği gerçek aygıt; öbür kanallar da çoğunlukla oraya gider.</summary>
-    public static string? OutputDevice(string redirections)
+    public static SonarDevice[] Outputs(string audioDevices)
+    {
+        using var doc = JsonDocument.Parse(audioDevices);
+        return doc.RootElement.ValueKind != JsonValueKind.Array ? [] : [.. doc.RootElement.EnumerateArray()
+            .Where(d => Text(d, "dataFlow") == "render" && Text(d, "state") == "active" && Get(d, "isVad") is { ValueKind: JsonValueKind.False })
+            .Where(d => Text(d, "id") is not null)
+            .Select(d => new SonarDevice(Text(d, "id")!, Text(d, "friendlyName") ?? ""))];
+    }
+
+    /// <summary>Kanal → aygıt. Sonar burada sohbete "chat", mikrofona "mic" der.</summary>
+    public static Dictionary<string, string> Routes(string redirections)
     {
         using var doc = JsonDocument.Parse(redirections);
-        return doc.RootElement.ValueKind != JsonValueKind.Array ? null : doc.RootElement.EnumerateArray()
-            .Where(r => Text(r, "id") == "game").Select(r => Text(r, "deviceId")).FirstOrDefault(id => !string.IsNullOrEmpty(id));
+        var routes = new Dictionary<string, string>();
+        foreach (var r in doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.EnumerateArray() : default)
+        {
+            if (Text(r, "id") is { } id && Text(r, "deviceId") is { Length: > 0 } device)
+                routes[id] = device;
+        }
+        return routes;
     }
 
     /// <summary>Sayfada görünecek kanallar: ana ses, sonra kullanılanlar.</summary>

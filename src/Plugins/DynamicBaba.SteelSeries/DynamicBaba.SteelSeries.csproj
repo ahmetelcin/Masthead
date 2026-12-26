@@ -3,6 +3,7 @@
   <ItemGroup>
     <!-- Windows ses arayüzünün tanımları adayla ortak. -->
     <Compile Include="..\..\DynamicBaba.App\Platform\CoreAudio.cs" Link="CoreAudio.cs" />
+    <Compile Include="..\..\DynamicBaba.App\Platform\OutputDevices.cs" Link="OutputDevices.cs" />
   </ItemGroup>
 
 </Project>

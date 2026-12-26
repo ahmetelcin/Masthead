@@ -6,7 +6,7 @@ using DynamicBaba.Core.Privacy;
 
 namespace DynamicBaba.App.Platform;
 
-/// <summary>Bütün mikrofonları Windows'un kendi sessize alma düğmesiyle susturur ve açar.</summary>
+/// <summary>Bütün mikrofonları Windows'un kendi sessize alma düğmesiyle susturur ve açar. Modüller aynı örneği paylaşır.</summary>
 /// <param name="file">Adanın susturdukları; ada yeniden açılınca da geri açılabilsin. Verilmezse yazılmaz.</param>
 internal sealed class Microphones(string? file)
 {
@@ -16,19 +16,26 @@ internal sealed class Microphones(string? file)
     private sealed record Saved(string[]? Held, string[]? Owed);
 
     private readonly Lock _gate = new();
-    private readonly IMMDeviceEnumerator _devices = DefaultOutput.CreateEnumerator();
+    private IMMDeviceEnumerator? _enumerator;
     private readonly MicMute _mute = Load(file);
     private Dictionary<string, IAudioEndpointVolume> _volumes = [];
     private long? _readAt;
 
-    /// <returns>Varsayılan mikrofon susturulmuş mu.</returns>
+    /// <summary>Ada susturdu veya açtı.</summary>
+    public event Action? Changed;
+
+    /// <returns>Varsayılan mikrofon susturulmuş mu; mikrofon yoksa <c>null</c>.</returns>
     /// <exception cref="COMException">Aygıt o anda çıkarıldı.</exception>
-    public bool Refresh() => Run(_mute.Step);
+    public bool? Refresh() => Run(_mute.Step);
 
     /// <inheritdoc cref="Refresh"/>
-    public bool Set(bool mute) => Run(mics => _mute.Set(mute, mics));
+    public void Set(bool mute)
+    {
+        Run(mics => _mute.Set(mute, mics));
+        Changed?.Invoke();
+    }
 
-    private bool Run(Func<IReadOnlyList<Mic>, IReadOnlyDictionary<string, bool>> decide)
+    private bool? Run(Func<IReadOnlyList<Mic>, IReadOnlyDictionary<string, bool>> decide)
     {
         lock (_gate)
         {
@@ -37,11 +44,11 @@ internal sealed class Microphones(string? file)
                 var mics = Read();
                 var changes = decide(mics);
                 if (changes.Count == 0)
-                    return MicMute.IsMuted(mics);
+                    return Muted(mics);
                 Save(); // Önce yazılır: ada tam o anda kapanırsa mikrofon susturulmuş kalmasın.
                 foreach (var (id, muted) in changes)
                     _ = _volumes[id].SetMute(muted ? 1 : 0, Guid.Empty);
-                return MicMute.IsMuted(Read());
+                return Muted(Read());
             }
             catch (COMException)
             {
@@ -51,22 +58,25 @@ internal sealed class Microphones(string? file)
         }
     }
 
+    private static bool? Muted(Mic[] mics) => mics.Length == 0 ? null : MicMute.IsMuted(mics);
+
     private Mic[] Read()
     {
+        var devices = _enumerator ??= DefaultOutput.CreateEnumerator();
         if (_readAt is not { } at || Stopwatch.GetElapsedTime(at) > DeviceAge)
         {
-            _devices.EnumAudioEndpoints(Capture, ActiveDevice, out var devices);
+            devices.EnumAudioEndpoints(Capture, ActiveDevice, out var active);
             var volumes = new Dictionary<string, IAudioEndpointVolume>(StringComparer.Ordinal);
-            for (int i = 0, count = devices.GetCount(); i < count; i++)
+            for (int i = 0, count = active.GetCount(); i < count; i++)
             {
-                var device = devices.Item(i);
+                var device = active.Item(i);
                 device.Activate(typeof(IAudioEndpointVolume).GUID, 23 /* CLSCTX_ALL */, 0, out object volume);
                 volumes[device.GetId()] = (IAudioEndpointVolume)volume;
             }
             _volumes = volumes;
             _readAt = Stopwatch.GetTimestamp();
         }
-        string? main = _devices.GetDefaultAudioEndpoint(Capture, Console, out var found) >= 0 ? found?.GetId() : null;
+        string? main = devices.GetDefaultAudioEndpoint(Capture, Console, out var found) >= 0 ? found?.GetId() : null;
         return [.. _volumes.Select(v => new Mic(v.Key, v.Value.GetMute() != 0, v.Key == main))];
     }
 

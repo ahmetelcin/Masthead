@@ -390,6 +390,15 @@ public sealed class IslandStateMachine(
         Update();
     }
 
+    /// <summary>Paneli kapatır; fare yeniden gelince açılır.</summary>
+    public void Close()
+    {
+        _typing = false;
+        _drag = null;
+        SetOpen(hovered: false, pinned: false);
+        Update();
+    }
+
     public void SetHidden(HideReasons reason, bool hidden)
     {
         var next = hidden ? _hidden | reason : _hidden & ~reason;
@@ -447,7 +456,7 @@ public sealed class IslandStateMachine(
         else if (_notification is null)
             (_notification, _under) = (_under, null);
 
-        var sorted = order.Sort(_contents.Keys.Where(k => !IsReplaced(k)), Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
+        var sorted = order.Sort(_contents.Keys.Where(k => !IsReplaced(k) && !IsWaiting(k)), Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
         var activities = sorted.Where(e => Rank(e.Key) == 0).Take(2).ToArray();
         var main = activities.Length > 0 ? activities[0] : Array.Find(sorted, e => e.Key == idle && !e.Content.PanelOnly);
 
@@ -529,6 +538,9 @@ public sealed class IslandStateMachine(
             return added.Length == 0 ? e : e with { Content = e.Content with { Rows = [.. e.Content.Rows ?? [], .. added] } };
         })];
     }
+
+    /// <summary>Başka bir ikinci menünün yerine geçen menü, kullanıcı onu açana kadar bekler.</summary>
+    private bool IsWaiting(ContentKey key) => _contents[key].Content is { CompanionOf: not null, Replaces: { } replaced } && !_contents.ContainsKey(replaced);
 
     private bool IsReplaced(ContentKey key) => _contents.Values.Any(e => e.Content.Replaces == key && e.Key != key);
 

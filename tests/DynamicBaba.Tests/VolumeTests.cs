@@ -104,9 +104,9 @@ public class VolumeTests
     [Fact]
     public void Reads_the_real_output()
     {
-        Assert.Equal("{0}.{b}", SonarJson.OutputDevice("""[{"id":"mic","deviceId":"m"},{"id":"game","deviceId":"{0}.{b}","isRunning":true}]"""));
-        Assert.Null(SonarJson.OutputDevice("""[{"id":"game","deviceId":""}]"""));
-        Assert.Null(SonarJson.OutputDevice("{}"));
+        Assert.Equal("{0}.{b}", SonarJson.Routes("""[{"id":"mic","deviceId":"m"},{"id":"game","deviceId":"{0}.{b}","isRunning":true}]""")["game"]);
+        Assert.Empty(SonarJson.Routes("""[{"id":"game","deviceId":""}]"""));
+        Assert.Empty(SonarJson.Routes("{}"));
     }
 
     [Fact]

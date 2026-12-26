@@ -15,6 +15,7 @@ using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Clipboard;
+using DynamicBaba.Core.Controls;
 using DynamicBaba.Core.Display;
 using DynamicBaba.Core.Indicators;
 using DynamicBaba.Core.Modules;
@@ -29,7 +30,7 @@ namespace DynamicBaba.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, string? micFile) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
@@ -39,8 +40,9 @@ public partial class App : System.Windows.Application
         new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
         new(AppVolumeModule.ModuleId, "Uygulama sesleri", () => new AppVolumeModule()),
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
-        new(PrivacyContent.ModuleId, "Mikrofon ve kamera", () => new PrivacyModule(micFile)),
+        new(PrivacyContent.ModuleId, "Mikrofon ve kamera", () => new PrivacyModule(microphones)),
         new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
+        new(ControlsContent.ModuleId, "Hızlı denetimler", () => new ControlsModule(microphones, closePanel)),
         new(ClipContent.ModuleId, "Pano geçmişi", () => new ClipboardModule(), StartsOff: true),
     ];
 
@@ -48,7 +50,7 @@ public partial class App : System.Windows.Application
     private static PluginList Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, null).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
@@ -125,7 +127,8 @@ public partial class App : System.Windows.Application
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
-            test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile="));
+            new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
+            () => Dispatcher.BeginInvoke(state.Close));
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);

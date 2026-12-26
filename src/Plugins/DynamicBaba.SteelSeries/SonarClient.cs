@@ -92,7 +92,8 @@ internal sealed class SonarClient : IDisposable
         var mode = await ReadModeAsync(ct);
         if (mode != SonarMode.Classic)
             return new SonarState(mode, [], null, [], null);
-        var channels = SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), SonarJson.HasAux(await GetAsync("audioDevices", ct)));
+        string devices = await GetAsync("audioDevices", ct);
+        var channels = SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), SonarJson.HasAux(devices));
         var selected = SonarJson.Selected(await ReadConfigsAsync("configs/selected", ct));
         double? chatMix = null;
         try
@@ -103,7 +104,16 @@ internal sealed class SonarClient : IDisposable
         {
             // Adresi sürümden sürüme değişti; bulunamazsa yalnızca bu kaydırıcı gösterilmez.
         }
-        return new SonarState(mode, channels, chatMix, presets, selected);
+        var routes = new Dictionary<string, string>();
+        try
+        {
+            routes = SonarJson.Routes(await GetAsync("classicRedirections", ct));
+        }
+        catch (HttpRequestException e) when (e.StatusCode is not null)
+        {
+            // Bu sürümde yok; çıkış seçimi Windows'ta kalır.
+        }
+        return new SonarState(mode, channels, chatMix, presets, selected) { Devices = SonarJson.Outputs(devices), Routes = routes };
     }
 
     /// <summary>Tek istek: ses değişirken art arda okunabilecek kadar ucuz.</summary>
@@ -112,9 +122,6 @@ internal sealed class SonarClient : IDisposable
 
     public async Task<SonarPreset[]> ReadPresetsAsync(CancellationToken ct) =>
         SonarJson.Favorites(await ReadConfigsAsync("configs", ct));
-
-    /// <returns>Sonar'ın sesi gönderdiği gerçek aygıt; bilinmiyorsa <c>null</c>.</returns>
-    public async Task<string?> ReadOutputAsync(CancellationToken ct) => SonarJson.OutputDevice(await GetAsync("classicRedirections", ct));
 
     public async Task PutAsync(string path, CancellationToken ct)
     {

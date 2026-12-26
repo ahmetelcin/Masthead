@@ -11,7 +11,8 @@ namespace DynamicBaba.Core.Content;
 /// <param name="Playing">Müzik şu an çalıyor.</param>
 /// <param name="JoinTo">O sayfa varsa bu içerik ayrı sayfa olmaz, satırları ona eklenir.</param>
 /// <param name="CompanionOf">O sayfa açıkken altındaki ikinci menüde durur, kendi sayfası olmaz.</param>
-/// <param name="Replaces">Bu içerik yayındayken o içerik ve aynı kimlikli bildirimi görünmez; kalkınca kendiliğinden geri gelir.</param>
+/// <param name="Replaces">Bu içerik yayındayken o içerik ve aynı kimlikli bildirimi görünmez; kalkınca kendiliğinden geri gelir.
+/// İkinci menü başka bir ikinci menünün yerine geçiyorsa yalnızca o açılınca görünür.</param>
 /// <param name="Lyrics">Zamanı <paramref name="Timeline"/> ile işleyen sözler.</param>
 /// <param name="Sources">Ses çalabilen uygulamalar; birden çoksa ikonlarıyla aralarında geçilir.</param>
 /// <param name="Reply">Yalnızca ikinci menüde: kullanıcının yazabileceği kutu.</param>
@@ -68,6 +69,8 @@ public enum IslandLayout
     Inbox,
     /// <summary>İkinci menüde uzun metin ve düğmeler.</summary>
     Detail,
+    /// <summary>Altında adı yazan simge düğmeleri ve bir kaydırıcı.</summary>
+    Controls,
 }
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>
