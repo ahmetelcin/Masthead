@@ -25,8 +25,10 @@ public class DownloadsTests
         var item = SteamManifest.Parse(Manifest(4 * GB, GB))!.ToItem(740, default);
         Assert.Equal(("steam-740", "Oyun \"İki\"", 0.25), (item.Id, item.Name, item.Progress));
         Assert.StartsWith("Steam, 1", item.Note, StringComparison.Ordinal);
-        // Dosya henüz güncellenmediyse günlükteki başlangıç geçerlidir.
-        Assert.Equal(0.5, SteamManifest.Parse(Manifest(0, 0))!.ToItem(740, new(2 * GB, 4 * GB)).Progress);
+        // Dosya başlangıçtan beri yenilenmediyse yüzde uydurulmaz.
+        var stale = SteamManifest.Parse(Manifest(0, 0))!.ToItem(740, new(0, 159L << 20));
+        Assert.Equal((null, "Steam, 159 MB iniyor"), (stale.Progress, stale.Note));
+        Assert.Null(SteamManifest.Parse(Manifest(4 * GB, GB))!.ToItem(740, new(GB, 4 * GB)).Progress);
         Assert.Equal(0.1, SteamManifest.Parse(Manifest(0, 0, 100, 10))!.ToItem(740, default).Progress);
         Assert.Null(SteamManifest.Parse(Manifest(0, 0))!.ToItem(740, default).Progress);
         Assert.Null(SteamManifest.Parse("bozuk"));

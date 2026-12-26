@@ -19,16 +19,26 @@ public sealed record SteamManifest(string Name, long ToDownload, long Downloaded
     public static IReadOnlyList<string> Libraries(string text) =>
         [.. Regex.Matches(text, "\"path\"\\s+\"((?:[^\"\\\\]|\\\\.)*)\"").Select(m => Unescape(m.Groups[1].Value))];
 
-    /// <param name="start">Günlükte görülen başlangıç; dosya ondan geride kalmış olabilir.</param>
+    /// <summary>
+    /// Steam dosyayı indirme sürerken yenilemeyebilir (atölye içeriklerinde hiç yazmaz). Başlangıçtan
+    /// ileri bir değer yoksa yanlış yüzde yerine yalnızca boyut gösterilir.
+    /// </summary>
+    /// <param name="start">Günlükte görülen başlangıç.</param>
     public ProgressItem ToItem(int app, SteamStart start)
     {
-        long total = Math.Max(ToDownload, start.Total), done = Math.Max(Downloaded, start.Done);
+        long total = Math.Max(ToDownload, start.Total);
         string id = string.Create(CultureInfo.InvariantCulture, $"steam-{app}");
         if (total > 0)
-            return new(id, Name, Math.Clamp((double)done / total, 0, 1), $"Steam, {Size(done, total)}");
+        {
+            return Downloaded > start.Done
+                ? new(id, Name, Math.Clamp((double)Downloaded / total, 0, 1), $"Steam, {Size(Downloaded, total)}")
+                : new(id, Name, null, $"Steam, {Size(total)} iniyor");
+        }
         // İndirilecek bir şey yoksa yalnızca dosyalar yerleştiriliyordur.
-        return new(id, Name, ToStage > 0 ? Math.Clamp((double)Staged / ToStage, 0, 1) : null, "Steam, hazırlanıyor");
+        return new(id, Name, ToStage > 0 && Staged > 0 ? Math.Clamp((double)Staged / ToStage, 0, 1) : null, "Steam, hazırlanıyor");
     }
+
+    private static string Size(long total) => Size(total, total).Split(" / ")[1];
 
     private static string Size(long done, long total)
     {
