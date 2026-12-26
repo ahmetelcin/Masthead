@@ -9,7 +9,7 @@ public static class ContentRules
     public const int MaxTitle = 80;
     public const int MaxText = 300;
     public const int MaxLabel = 24;
-    public const int MaxActions = 6;
+    public const int MaxActions = 9;
     public const int MaxSliders = 8;
     public const int MaxSources = 12;
     public const int MaxRows = 8;

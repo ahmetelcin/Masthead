@@ -52,7 +52,8 @@ public sealed class ActionButton : Button
     {
         _view = view;
         Style = (Style)Application.Current.FindResource(style);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        // Dar düğmede ad kesilmesin, üç noktayla kısalsın.
+        var row = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center };
         row.Children.Add(_icon = new IconBox(view, iconSize));
         if (showLabel)
             row.Children.Add(_label = view.Text(12, Brushes.White, FontWeights.SemiBold));

@@ -6,6 +6,8 @@ namespace DynamicBaba.Core.Sonar;
 /// <summary>Sonar durumunu panel sayfasına, kullanıcı hareketlerini Sonar isteklerine çevirir.</summary>
 public static class SonarContent
 {
+    /// <summary>Sayfaya iki sıra kutu sığar.</summary>
+    public const int MaxPresets = 6;
     public const string ContentId = "mixer", PresetsId = "eq";
     public static ContentKey Page { get; } = new("sonar", ContentId);
 
@@ -66,10 +68,10 @@ public static class SonarContent
         if (state.Mode != SonarMode.Classic)
             return null;
         // Seçili ayar favori değilse de görünmeli; yoksa hiçbiri seçili değilmiş gibi durur.
-        var presets = state.Presets.Take(ContentRules.MaxActions).ToList();
+        var presets = state.Presets.Take(MaxPresets).ToList();
         if (state.SelectedPreset is { } selected && presets.TrueForAll(p => p.Id != selected.Id))
         {
-            if (presets.Count == ContentRules.MaxActions)
+            if (presets.Count == MaxPresets)
                 presets.RemoveAt(presets.Count - 1);
             presets.Insert(0, selected);
         }

@@ -12,50 +12,47 @@ public sealed class ButtonBar : StackPanel
 {
     private const double Side = 26, Gap = 6, LabelPadding = 22, IconWidth = 18, FontSize = 12;
 
+    private const int MaxRows = 3;
+
     private readonly List<ActionButton> _buttons = [];
 
     /// <param name="singleRow">Yer yoksa yeni satır açılmaz, uzun adlar kısalır.</param>
     public ButtonBar(ContentView view, IReadOnlyList<IslandAction> actions, double width, Action<string> onClick, bool singleRow = false)
     {
+        // Eylemlerle aynı sırada tutulur; Set onları sırayla yazar.
         foreach (var action in actions)
             _buttons.Add(new ActionButton(view, "IslandTileButton", !action.IconOnly, onClick) { Height = Side });
 
-        double free = width - actions.Count(a => a.IconOnly) * (Side + Gap);
-        var row = NewRow();
-        for (int i = 0; i < actions.Count; i++)
+        var icons = Enumerable.Range(0, actions.Count).Where(i => actions[i].IconOnly).ToArray();
+        (int Index, double Width)[] named = [.. Enumerable.Range(0, actions.Count).Except(icons).Select(i =>
+            (i, view.Measure(actions[i].Label, FontSize) + LabelPadding + (actions[i].Icon is null ? 0 : IconWidth)))];
+        double first = width - icons.Length * (Side + Gap);
+        var rows = singleRow ? [named] : Split(named, first, width);
+        for (int r = 0; r < Math.Max(1, rows.Count); r++)
         {
-            var action = actions[i];
-            if (action.IconOnly)
-                continue;
-            double wanted = view.Measure(action.Label, FontSize) + LabelPadding + (action.Icon is null ? 0 : IconWidth);
-            if (!singleRow && row.Children.Count > 0 && wanted > free)
-            {
-                if (row == Children[0])
-                    AddIcons(actions, row);
-                row = NewRow();
-                free = width;
-            }
-            free -= wanted + Gap;
-            Add(row, _buttons[i], new GridLength(wanted, GridUnitType.Star));
+            var row = new Grid { Margin = new Thickness(0, r > 0 ? Gap : 0, 0, 0) };
+            foreach (var (index, wanted) in r < rows.Count ? rows[r] : [])
+                Add(row, _buttons[index], new GridLength(wanted, GridUnitType.Star));
+            foreach (int index in r == 0 ? icons : [])
+                Add(row, _buttons[index], new GridLength(Side));
+            Children.Add(row);
         }
-        if (row == Children[0])
-            AddIcons(actions, row);
     }
 
-    private Grid NewRow()
+    /// <summary>Sığdığı kadarını yan yana koyar; bu çok satır tutarsa ilk satırdan sonrasını ikişer dizer.</summary>
+    private static List<(int Index, double Width)[]> Split((int Index, double Width)[] buttons, double first, double width)
     {
-        var row = new Grid { Margin = new Thickness(0, Children.Count > 0 ? Gap : 0, 0, 0) };
-        Children.Add(row);
-        return row;
-    }
-
-    private void AddIcons(IReadOnlyList<IslandAction> actions, Grid row)
-    {
-        for (int i = 0; i < actions.Count; i++)
+        var rows = new List<(int, double)[]>();
+        for (int start = 0; start < buttons.Length;)
         {
-            if (actions[i].IconOnly)
-                Add(row, _buttons[i], new GridLength(Side));
+            double free = rows.Count == 0 ? first : width;
+            int count = 0;
+            while (start + count < buttons.Length && (count == 0 || buttons[start + count].Width <= free))
+                free -= buttons[start + count++].Width + Gap;
+            rows.Add(buttons[start..(start + count)]);
+            start += count;
         }
+        return rows.Count <= MaxRows ? rows : [rows[0], .. buttons[rows[0].Length..].Chunk(2)];
     }
 
     private static void Add(Grid row, ActionButton button, GridLength width)

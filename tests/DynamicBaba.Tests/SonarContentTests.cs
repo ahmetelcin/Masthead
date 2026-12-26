@@ -98,7 +98,7 @@ public class SonarContentTests
         Assert.Equal(["Özel", "Pop", "Flat"], c.Actions!.Select(a => a.Label));
         Assert.Equal([true, false, false], c.Actions!.Select(a => a.Selected));
         var full = Enumerable.Range(0, 6).Select(i => new SonarPreset($"p{i}", $"P{i}")).ToArray();
-        Assert.Equal(ContentRules.MaxActions, SonarContent.BuildPresets(State(selected: new("9", "Özel"), presets: full))!.Actions!.Count);
+        Assert.Equal(SonarContent.MaxPresets, SonarContent.BuildPresets(State(selected: new("9", "Özel"), presets: full))!.Actions!.Count);
     }
 
     [Fact]

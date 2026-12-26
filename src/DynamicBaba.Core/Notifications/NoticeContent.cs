@@ -10,7 +10,8 @@ public static class NoticeContent
     public const string OpenAction = "open", CopyAction = "copy", MuteAction = "mute", DismissAction = "dismiss", ClearAction = "clear";
     private const string OpenPrefix = "open:", PeekPrefix = "peek:", ButtonPrefix = "app:", ButtonsPrefix = "buttons-";
     private const string HiddenText = "Yeni bildirim";
-    public const int MaxButtons = 3;
+    /// <summary>Windows da bir bildirimde en fazla bu kadarına izin verir.</summary>
+    public const int MaxButtons = 5;
 
     private static readonly IslandIcon Bell = new("\uEA8F");
 

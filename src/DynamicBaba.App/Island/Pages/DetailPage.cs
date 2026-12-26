@@ -25,7 +25,8 @@ public sealed class DetailPage : Page
             _text.TextWrapping = TextWrapping.Wrap;
             _text.LineHeight = 16;
             _text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            _text.MaxHeight = 64;
+            // Çok düğme varken metin kısalır, menü pencereye sığar.
+            _text.MaxHeight = c.Actions?.Count(a => !a.IconOnly) > 4 ? 32 : 64;
             _text.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(_text);
         }
