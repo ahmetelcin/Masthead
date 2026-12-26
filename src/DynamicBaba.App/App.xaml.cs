@@ -188,11 +188,15 @@ public partial class App : System.Windows.Application
             _settingsWindow.ContentRendered += (_, _) =>
                 FileLog.Write("settings", $"Pencere {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms'de açıldı");
             _settingsWindow.Show();
-            return;
         }
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
-        _settingsWindow.Activate();
+        if (_settingsWindow.ShowActivated)
+            _settingsWindow.Activate();
+        // Ada odak almadığı için Windows bu isteği geri çevirebilir, pencere başkalarının arkasında kalır.
+        // Bir an "her zaman üstte" olmak onu odaktan bağımsız olarak en öne getirir.
+        _settingsWindow.Topmost = true;
+        _settingsWindow.Topmost = false;
     }
 
     private static FullscreenWatcher Watch(IslandStateMachine state, IslandWindow window) =>
