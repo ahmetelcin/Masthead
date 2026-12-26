@@ -22,6 +22,8 @@ internal sealed class PluginStore
     private readonly string? _file;
     private readonly PluginFolder _folder;
     private readonly Version _app;
+    /// <summary>Biri kurulurken istenenler; basılış sırasıyla kurulur.</summary>
+    private readonly List<StoreEntry> _queue = [];
     private long _loaded;
 
     /// <param name="file">Mağazanın hatırladıkları; <c>null</c> ise saklanmaz.</param>
@@ -47,6 +49,8 @@ internal sealed class PluginStore
 
     /// <summary>Şu an kurulan eklenti.</summary>
     public string? Installing { get; private set; }
+
+    public bool IsQueued(string id) => _queue.Any(e => e.Id == id);
 
     /// <summary>Kullanıcıya söylenecek son sorun; yoksa boş.</summary>
     public string Status { get; private set; } = "";
@@ -115,14 +119,35 @@ internal sealed class PluginStore
         Report(problem);
     }
 
-    /// <summary>Kurar veya günceller. Yeni eklenti kapalı gelir.</summary>
+    /// <summary>Kurar veya günceller; başka biri kuruluyorsa sıraya alır. Yeni eklenti kapalı gelir.</summary>
     public async Task InstallAsync(StoreEntry entry)
     {
-        if (Installing is not null || !Fits(entry))
+        if (!Fits(entry) || Installing == entry.Id || IsQueued(entry.Id))
             return;
-        Installing = entry.Id;
-        Report("");
+        _queue.Add(entry);
+        if (Installing is not null)
+        {
+            Changed?.Invoke();
+            return;
+        }
         string problem = "";
+        while (_queue.Count > 0)
+        {
+            var next = _queue[0];
+            _queue.RemoveAt(0);
+            Installing = next.Id;
+            Report(problem);
+            // Sıradaki kurulunca öncekinin sorunu kaybolmasın.
+            if (await InstallOneAsync(next) is { Length: > 0 } failed)
+                problem = failed;
+        }
+        Installing = null;
+        Report(problem);
+    }
+
+    /// <returns>Kullanıcıya söylenecek sorun; yoksa boş.</returns>
+    private async Task<string> InstallOneAsync(StoreEntry entry)
+    {
         try
         {
             using var stop = new CancellationTokenSource(PackageTime);
@@ -146,19 +171,18 @@ internal sealed class PluginStore
                 Counted(entry.Id);
             }
             FileLog.Write("store", $"{entry.Id} {entry.Version} installed{(ready ? "" : ", waiting for a restart")}");
+            return "";
         }
         catch (PluginException e)
         {
-            problem = e.Message;
             FileLog.Write("store", $"{entry.Id} was refused: {e.InnerException?.Message}");
+            return e.Message;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
         {
-            problem = Texts.Get("store.failed");
             FileLog.Write("store", $"Couldn't install {entry.Id}: {(e as HttpRequestException)?.StatusCode?.ToString() ?? e.GetType().Name}");
+            return Texts.Get("store.failed");
         }
-        Installing = null;
-        Report(problem);
     }
 
     public void Remove(string id)

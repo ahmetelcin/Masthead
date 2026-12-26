@@ -480,6 +480,7 @@
   "store.removeFailed": "Eklenti kaldırılamadı.",
   "store.install": "Kur",
   "store.installing": "Kuruluyor…",
+  "store.queued": "Sırada…",
   "store.update": "{version} sürümüne güncelle",
   "store.turnOn": "Aç",
   "store.turnOff": "Kapat",

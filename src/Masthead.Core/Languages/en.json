@@ -487,6 +487,7 @@
   "store.removeFailed": "The plugin couldn't be removed.",
   "store.install": "Install",
   "store.installing": "Installing…",
+  "store.queued": "Up next…",
   "store.update": "Update to {version}",
   "store.turnOn": "Turn on",
   "store.turnOff": "Turn off",

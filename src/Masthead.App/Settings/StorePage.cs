@@ -241,6 +241,11 @@ internal sealed class StorePage : StackPanel
             row.Children.Add(Note(Texts.Get("store.installing")));
             return row;
         }
+        if (_store.IsQueued(id))
+        {
+            row.Children.Add(Note(Texts.Get("store.queued")));
+            return row;
+        }
         if (_store.IsWaiting(id))
         {
             row.Children.Add(Note(exists ? Texts.Get("store.waitUpdate") : Texts.Get("store.waitRemove")));
