@@ -15,6 +15,8 @@ internal sealed class SonarClient : IDisposable
     /// <summary>GG adresini buraya yazar; sürüme göre biri veya ikisi bulunur. Değişken, denemede sahte sunucu içindir.</summary>
     public static readonly string[] Folders = Environment.GetEnvironmentVariable("DYNAMICBABA_SONAR_DIR") is { Length: > 0 } fake ? [fake] : [Path.Combine(Root, "GG"), Path.Combine(Root, "SteelSeries Engine 3")];
 
+    public static readonly bool IsFake = Environment.GetEnvironmentVariable("DYNAMICBABA_SONAR_DIR") is { Length: > 0 };
+
     public const string AddressFile = "coreProps.json";
 
     private readonly HttpClient _http = new(new SocketsHttpHandler
@@ -110,6 +112,9 @@ internal sealed class SonarClient : IDisposable
 
     public async Task<SonarPreset[]> ReadPresetsAsync(CancellationToken ct) =>
         SonarJson.Favorites(await ReadConfigsAsync("configs", ct));
+
+    /// <returns>Sonar'ın sesi gönderdiği gerçek aygıt; bilinmiyorsa <c>null</c>.</returns>
+    public async Task<string?> ReadOutputAsync(CancellationToken ct) => SonarJson.OutputDevice(await GetAsync("classicRedirections", ct));
 
     public async Task PutAsync(string path, CancellationToken ct)
     {

@@ -83,6 +83,32 @@ public class VolumeTests
         Assert.Contains(m.Current.Contents, c => c.Key == windows);
     }
 
+    [Theory]
+    [InlineData("sonar", "buds", false, "buds")]
+    [InlineData("fx", "buds", false, "buds")]
+    [InlineData("fx", "buds", true, null)] // FxSound çalışıyor: bilerek seçilmiş.
+    [InlineData("sonar", "buds", true, "buds")]
+    [InlineData("speaker", "buds", false, null)] // Zaten gerçek aygıt.
+    [InlineData("sonar", "gone", false, "buds")]
+    [InlineData("sonar", "fx", false, "buds")]
+    [InlineData(null, "buds", false, null)]
+    public void Sound_leaves_a_dead_virtual_output(string? current, string last, bool fxSoundRuns, string? expected)
+    {
+        AudioOutput[] outputs = [new("fx", "FxSound Speakers (FxSound Audio Enhancer)", 1), new("sonar", SonarOutput, 1),
+            new("monitor", "MB169CK (HD Audio Driver for Display Audio)", 9), new("speaker", "Hoparlör (Realtek(R) Audio)", 1), new("buds", "Kulaklıklar (2- Arctis GameBuds)", 3)];
+        Assert.Equal(expected, OutputChoice.Pick(outputs, current, last, fxSoundRuns)?.Id);
+        Assert.Null(OutputChoice.Pick(outputs[..2], "sonar", last, false));
+        Assert.Equal("speaker", OutputChoice.Pick(outputs[..4], "sonar", "buds", false)!.Id);
+    }
+
+    [Fact]
+    public void Reads_the_real_output()
+    {
+        Assert.Equal("{0}.{b}", SonarJson.OutputDevice("""[{"id":"mic","deviceId":"m"},{"id":"game","deviceId":"{0}.{b}","isRunning":true}]"""));
+        Assert.Null(SonarJson.OutputDevice("""[{"id":"game","deviceId":""}]"""));
+        Assert.Null(SonarJson.OutputDevice("{}"));
+    }
+
     [Fact]
     public void Reads_and_writes_sonar_master()
     {

@@ -92,6 +92,14 @@ public static class SonarJson
             .Any(d => Text(d, "role") == AuxId && Get(d, "isVad") is { ValueKind: JsonValueKind.True });
     }
 
+    /// <summary>Oyun kanalının sesinin gittiği gerçek aygıt; öbür kanallar da çoğunlukla oraya gider.</summary>
+    public static string? OutputDevice(string redirections)
+    {
+        using var doc = JsonDocument.Parse(redirections);
+        return doc.RootElement.ValueKind != JsonValueKind.Array ? null : doc.RootElement.EnumerateArray()
+            .Where(r => Text(r, "id") == "game").Select(r => Text(r, "deviceId")).FirstOrDefault(id => !string.IsNullOrEmpty(id));
+    }
+
     /// <summary>Sayfada görünecek kanallar: ana ses, sonra kullanılanlar.</summary>
     public static SonarChannel[] Visible(string volumes, bool hasAux) =>
         [.. new[] { Master(volumes) }.OfType<SonarChannel>(), .. ClassicVolumes(volumes).Where(c => hasAux || c.Id != AuxId)];

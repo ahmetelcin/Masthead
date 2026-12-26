@@ -13,6 +13,9 @@ bilgisayarında işe yarayan şey adanın içinde kalır.
 SteelSeries eklentisi ses sayfasının yerine yalnızca GG açık, Sonar klasik modda ve varsayılan çıkış Sonar'ın
 aygıtıyken geçer. Biri bozulunca, eklenti çökünce veya kapatılınca ada Windows'un sesine döner.
 
+GG kapanınca Windows'un çıkışı Sonar'ın veya çalışmayan FxSound'un sanal aygıtında kaldıysa eklenti onu Sonar'ın
+kullandığı gerçek aygıta, o bağlı değilse bağlı başka bir aygıta geçirir. Adanın ses çıkışını değiştirdiği tek yer budur.
+
 ## 2. Eklenti olarak yazılmış, ikiye bölünecek
 
 Şimdiki **İndirmeler** eklentisi kalkar, yerine şunlar gelir:

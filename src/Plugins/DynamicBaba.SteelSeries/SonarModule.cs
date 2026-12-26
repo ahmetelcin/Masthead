@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Modules;
@@ -27,7 +28,13 @@ internal sealed class SonarModule
     /// <summary>Sonar bağlantıyı hemen koparıyorsa art arda bağlanılmaz.</summary>
     private static readonly TimeSpan MinLine = TimeSpan.FromSeconds(5);
 
+    /// <summary>GG kapanırken ses çıkışını biraz sonra da değiştirebilir; o yüzden bir süre bakılır.</summary>
+    private static readonly TimeSpan RescueTime = TimeSpan.FromSeconds(15), RescueInterval = TimeSpan.FromMilliseconds(300);
+
     private OutputWatch? _outputs;
+    /// <summary>Sonar'ın sesi gönderdiği gerçek aygıt.</summary>
+    private string? _realOutput;
+    private bool _rescuing;
     /// <summary>Ses Sonar'a mı gidiyor? Yalnızca adı ve değişmesi için.</summary>
     private DefaultOutput? _output;
     private readonly SonarClient _client = new();
@@ -117,6 +124,7 @@ internal sealed class SonarModule
                 }
                 var state = await _client.ReadAsync(_presets, ct);
                 Publish(state);
+                await ReadRealOutputAsync(ct);
                 // Liste büyük (1 MB'tan fazla); açılan panel ses değerleri için onu beklemesin.
                 if (_reloadPresets && state.Mode == SonarMode.Classic)
                 {
@@ -132,14 +140,14 @@ internal sealed class SonarModule
                 _client.Disconnect();
                 // Kapandığı belli: GG aranırken ses göstergesi Windows'a dönmüş olsun.
                 if (closed)
-                    Clear();
+                    Clear(ct);
             }
         }
-        Clear();
+        Clear(ct);
         return false;
     }
 
-    private void Clear()
+    private void Clear(CancellationToken ct)
     {
         if (_state is null)
             return;
@@ -148,6 +156,47 @@ internal sealed class SonarModule
         _context!.Remove(SonarContent.ContentId);
         _context.Remove(SonarContent.PresetsId);
         _context.Log("Sonar bağlantısı kapandı");
+        if (!_rescuing)
+            _ = LeaveVirtualOutputAsync(ct);
+    }
+
+    private async Task ReadRealOutputAsync(CancellationToken ct)
+    {
+        try
+        {
+            _realOutput = await _client.ReadOutputAsync(ct) ?? _realOutput;
+        }
+        catch (HttpRequestException e) when (e.StatusCode is not null)
+        {
+            // Bu sürümde yok; GG kapanınca bağlı aygıtlardan biri seçilir.
+        }
+    }
+
+    /// <summary>GG kapandıysa ses, artık kimsenin dinlemediği sanal aygıtta kalmasın.</summary>
+    private async Task LeaveVirtualOutputAsync(CancellationToken ct)
+    {
+        _rescuing = true;
+        try
+        {
+            for (long start = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(start) < RescueTime; await Task.Delay(RescueInterval, ct))
+            {
+                if (_state is not null)
+                    return;
+                // Sonar çalışıyorsa bağlantı yalnızca bir an kopmuştur veya Sonar henüz kapanıyordur.
+                if (!SonarClient.IsFake && OutputSwitch.IsRunning("SteelSeriesSonar"))
+                    continue;
+                if (OutputSwitch.LeaveVirtual(_realOutput) is { } name)
+                    _context!.Log($"Ses çıkışı geçirildi: {name}");
+            }
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            _context!.Log($"Ses çıkışı değiştirilemedi: {e.Message}");
+        }
+        finally
+        {
+            _rescuing = false;
+        }
     }
 
     private async Task WatchLineAsync(CancellationToken ct)
