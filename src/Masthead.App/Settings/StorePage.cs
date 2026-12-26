@@ -22,7 +22,11 @@ namespace Masthead.App.Settings;
 /// <param name="Restart">Bekleyen güncelleme ve kaldırmalar için adayı yeniden açar.</param>
 internal sealed record StoreLinks(PluginStore Store, StoreAccount Account, PluginList Plugins, ModuleSwitches Switches, PluginOptions Options, IslandStateMachine State, Action<Uri> OpenPage, Action Restart)
 {
-    public static readonly Uri Terms = new("https://ahmetelcin.github.io/Masthead/terms.html");
+    private const string Site = "https://ahmetelcin.github.io/Masthead/";
+
+    public static Uri Terms => new(Site + Texts.Get("site.terms"));
+
+    public static Uri Privacy => new(Site + Texts.Get("site.privacy"));
 }
 
 /// <summary>Yüklü eklentiler veya mağaza; birine girilince ayarları, mağazada puanları ve yorumları da.</summary>
@@ -312,6 +316,7 @@ internal sealed class StorePage : StackPanel
                 TextButton(Texts.Get("store.discord"), () => _ = account.SignInAsync("discord")),
                 TextButton(Texts.Get("store.github"), () => _ = account.SignInAsync("github")),
                 TextButton(Texts.Get("store.terms"), () => links.OpenPage(StoreLinks.Terms)),
+                TextButton(Texts.Get("store.privacy"), () => links.OpenPage(StoreLinks.Privacy)),
             },
         });
         section.Children.Add(Note(Texts.Get("store.signInNote")));

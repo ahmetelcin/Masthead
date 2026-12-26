@@ -3,7 +3,7 @@
 A small island at the top of the screen for Windows 11, similar in idea to the Dynamic Island. Point at it and it opens;
 move away and it closes. Built with C#, .NET 10 and WPF.
 
-[Website](https://ahmetelcin.github.io/Masthead/) · [Privacy policy](https://ahmetelcin.github.io/Masthead/privacy.html)
+[Website](https://ahmetelcin.github.io/Masthead/) · [Privacy policy](https://ahmetelcin.github.io/Masthead/privacy.html) · [Terms of use](https://ahmetelcin.github.io/Masthead/terms.html)
 
 > The first release is in progress, so there's no download yet. The interface is in English and Turkish: it follows
 > Windows, and you can change it under **General** in the settings.

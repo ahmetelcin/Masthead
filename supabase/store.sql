@@ -42,11 +42,34 @@ create table if not exists store.owners (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
 
+-- When an account rated, reported or renamed itself, to slow down floods. Older than a day is deleted.
+create table if not exists store.actions (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  what text not null,
+  at timestamptz not null default now()
+);
+create index if not exists actions_user on store.actions (user_id, what, at);
+create index if not exists actions_at on store.actions (at);
+
+-- Which downloads were already counted today. The address itself isn't stored, only a hash with a random salt of that day.
+create table if not exists store.visits (
+  day date not null,
+  hash bytea not null,
+  primary key (day, hash)
+);
+create table if not exists store.salts (
+  day date primary key,
+  salt uuid not null default gen_random_uuid()
+);
+
 alter table store.plugins enable row level security;
 alter table store.profiles enable row level security;
 alter table store.reviews enable row level security;
 alter table store.reports enable row level security;
 alter table store.owners enable row level security;
+alter table store.actions enable row level security;
+alter table store.visits enable row level security;
+alter table store.salts enable row level security;
 revoke all on all tables in schema store from public, anon, authenticated;
 
 insert into store.plugins (id) values ('ghelper'), ('sonar'), ('steam'), ('taskbar') on conflict do nothing;
@@ -63,6 +86,21 @@ begin
     raise exception 'sign_in';
   end if;
   return auth.uid();
+end;
+$$;
+
+-- At most this many a day, and a third of that in an hour.
+create or replace function store.limit_to(me uuid, action text, a_day integer) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  -- Two requests at the same moment would both see room.
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  delete from store.actions x where x.at < now() - interval '1 day';
+  if (select count(*) >= a_day or count(*) filter (where x.at > now() - interval '1 hour') >= ceil(a_day / 3.0)
+      from store.actions x where x.user_id = me and x.what = action) then
+    raise exception 'too_many';
+  end if;
+  insert into store.actions (user_id, what) values (me, action);
 end;
 $$;
 
@@ -98,10 +136,30 @@ language sql stable security definer set search_path = '' as $$
   limit 21 offset least(greatest(skip, 0), 10000);
 $$;
 
--- Counts a first install. It stores nothing about who installed.
+-- Counts a first install, once a day for each plugin and network. The address comes from Cloudflare, so the caller can't choose it.
 create or replace function public.store_count(plugin_id text) returns void
-language sql volatile security definer set search_path = '' as $$
-  update store.plugins p set downloads = p.downloads + 1 where p.id = plugin_id;
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  today date := (now() at time zone 'utc')::date;
+  address inet := (nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip')::inet;
+  day_salt uuid;
+begin
+  if not exists (select 1 from store.plugins p where p.id = plugin_id) then
+    return;
+  end if;
+  delete from store.visits v where v.day < today;
+  delete from store.salts s where s.day < today;
+  insert into store.salts (day) values (today) on conflict do nothing;
+  select s.salt into day_salt from store.salts s where s.day = today;
+  -- One home or office usually gets a whole /64 of IPv6 addresses.
+  address := network(set_masklen(address, case when family(address) = 6 then 64 else 32 end));
+  insert into store.visits (day, hash)
+    values (today, sha256(convert_to(concat_ws('|', day_salt, plugin_id, coalesce(address::text, '?')), 'utf8')))
+    on conflict do nothing;
+  if found then
+    update store.plugins p set downloads = p.downloads + 1 where p.id = plugin_id;
+  end if;
+end;
 $$;
 
 -- For signed-in users --------------------------------------------------------
@@ -126,6 +184,7 @@ begin
   if char_length(clean) not between 2 and 30 then
     raise exception 'name_length';
   end if;
+  perform store.limit_to(me, 'name', 6);
   insert into store.profiles (user_id, name) values (me, clean)
     on conflict (user_id) do update set name = excluded.name;
 exception when unique_violation then
@@ -148,6 +207,7 @@ begin
   if new_stars is null or new_stars not between 1 and 5 or not exists (select 1 from store.plugins p where p.id = plugin_id) then
     raise exception 'invalid';
   end if;
+  perform store.limit_to(me, 'review', 30);
   insert into store.reviews (plugin, user_id, stars, body) values (plugin_id, me, new_stars, clean)
     on conflict (plugin, user_id) do update set stars = excluded.stars, body = excluded.body, written = now();
 end;
@@ -168,9 +228,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   me uuid := store.need_user();
 begin
-  if (select count(*) from store.reports x where x.user_id = me and x.sent > now() - interval '1 day') >= 20 then
-    raise exception 'too_many';
-  end if;
+  perform store.limit_to(me, 'report', 30);
   insert into store.reports (review, user_id)
     select r.id, me from store.reviews r where r.id = review_id and r.user_id <> me
     on conflict do nothing;
@@ -188,12 +246,14 @@ begin
 end;
 $$;
 
--- Everything the account wrote goes with it.
+-- Everything the account wrote goes with it, and so do the leftovers of its sign-ins, which Supabase doesn't link to the account.
 create or replace function public.store_delete_account() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   me uuid := store.need_user();
 begin
+  delete from auth.flow_state f where f.user_id = me;
+  delete from auth.audit_log_entries a where a.payload ->> 'actor_id' = me::text;
   delete from auth.users u where u.id = me;
 end;
 $$;

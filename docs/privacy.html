@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#c9d6d3">
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="style.css">
+  <link rel="alternate" hreflang="en" href="https://ahmetelcin.github.io/Masthead/privacy.html">
+  <link rel="alternate" hreflang="tr" href="https://ahmetelcin.github.io/Masthead/tr/privacy.html">
 </head>
 <body>
   <div class="screen">
@@ -17,35 +19,55 @@
     </header>
     <div class="wrap page-title">
       <h1>Privacy policy</h1>
-      <p>Last updated December 26, 2026</p>
+      <p>Last updated December 26, 2026 · <a href="tr/privacy.html" lang="tr" hreflang="tr">Türkçe</a></p>
     </div>
   </div>
 
   <main class="wrap"><div class="policy">
     <p class="lead">Masthead runs on your PC, without ads or tracking. Only the plugin store has a server, and Masthead contacts it only when you use the store.</p>
 
+    <h2>Who is responsible</h2>
+    <p>Masthead and its plugin store are made and run by one person, Ahmet Elçin, who is responsible for the data described here. For anything about your data, write to <a href="mailto:ahmetelcin10231+masthead@gmail.com">ahmetelcin10231+masthead@gmail.com</a>. It's private, unlike GitHub Issues.</p>
+
     <h2>Plugin store</h2>
     <p>You can look around and install plugins as a guest. An account is needed only to rate, comment and report.</p>
 
     <h3>As a guest</h3>
     <ul>
-      <li>When you open the store, Masthead downloads the plugin list from GitHub Pages, and the ratings and download counts from the store's server. If you open a plugin there, it also asks for that plugin's comments.</li>
-      <li>When you install a plugin for the first time, Masthead tells the server the plugin's name, to add one to its download count. Nothing about you or your PC is stored with it.</li>
+      <li>When you open the store, Masthead downloads the plugin list from its own site on GitHub Pages, and the ratings and download counts from the store's server. If you open a plugin there, it also asks for that plugin's comments.</li>
+      <li>Plugin packages and their updates are downloaded from the same site on GitHub Pages.</li>
+      <li>When you install a plugin for the first time, Masthead tells the store's server the plugin's name, to add one to its download count. To count each connection once a day, the server mixes your IP address with a random value that changes daily and stores only the result, not the address. Results from earlier days are deleted when the next download is counted.</li>
     </ul>
 
     <h3>With an account</h3>
     <ul>
       <li>You sign in with Discord or GitHub, on their own page. Masthead never sees your password.</li>
-      <li>Discord or GitHub gives the store's server your account ID, name, email address and the address of your profile picture. They're used only for your account. Other people don't see them.</li>
-      <li>The server also stores the name you choose for the store, your ratings and comments with their dates, and the comments you reported.</li>
+      <li>Discord or GitHub gives the store's server your account ID, name, email address and the address of your profile picture. They're used only for your account. Other people don't see them. Masthead doesn't download or show profile pictures, from Discord, GitHub or anywhere else.</li>
+      <li>The server also stores the name you choose for the store, your ratings and comments with their dates, and the comments you reported. To slow down spam, it notes when you rate, report or change your name. Notes older than a day are deleted the next time someone does one of these.</li>
       <li>Everyone who opens the store can see the name you choose, your ratings, your comments and their dates.</li>
       <li>The sign-in token is stored encrypted on your PC.</li>
     </ul>
-    <p>The server is run for the developer by <a href="https://supabase.com/privacy">Supabase</a>, which stores the data and keeps technical logs, such as IP addresses, for a limited time. The developer can access the data, and uses it only to run the store and remove comments that break the rules. It isn't sold or used for ads.</p>
-    <p>Your data is kept until you delete it. <strong>Delete my account</strong>, under <strong>Account</strong> in the store, deletes your account, name, ratings, comments and reports from the store right away. The store's rules are in the <a href="terms.html">terms of use</a>.</p>
+    <p>The server is run for the developer by <a href="https://supabase.com/privacy">Supabase</a>. The store's database is in Ireland, in the European Union. Supabase also keeps technical logs, such as IP addresses, for a limited time, and its privacy policy explains where it may process them. The developer can access the data, and uses it only to run the store and remove comments that break the rules. It isn't sold or used for ads.</p>
+    <p>Your data is kept until you delete it. <strong>Delete my account</strong>, under <strong>Account</strong> in the store, deletes your account, name, ratings, comments and reports from the store's database right away. Supabase's technical logs expire on their own. The store's rules are in the <a href="terms.html">terms of use</a>.</p>
+
+    <h3>Why this data is used</h3>
+    <ul>
+      <li><strong>To give you what you asked for.</strong> Your account details, name, ratings and comments are needed to sign you in and show what you wrote. This is based on the agreement between you and the developer, the terms of use.</li>
+      <li><strong>To keep the store working and fair.</strong> Reports, spam limits, daily download counting and technical logs protect the store from abuse. This is based on the developer's legitimate interest in running it safely.</li>
+    </ul>
+
+    <h3>Your rights</h3>
+    <p>You can ask the developer:</p>
+    <ul>
+      <li><strong>to see</strong> which data the store has about you, and get a copy</li>
+      <li><strong>to correct</strong> it. You can change your store name, ratings and comments yourself in the store.</li>
+      <li><strong>to delete</strong> it. <strong>Delete my account</strong> does this at once.</li>
+      <li><strong>to stop using it</strong>, if you object to how it's used</li>
+    </ul>
+    <p>Write to <a href="mailto:ahmetelcin10231+masthead@gmail.com">ahmetelcin10231+masthead@gmail.com</a>. You'll get an answer within 30 days, free of charge. You may be asked to show that the account is yours. You can also complain to the data protection authority where you live, which in Türkiye is the <a href="https://www.kvkk.gov.tr">KVKK</a>.</p>
 
     <h2>Google Calendar</h2>
-    <p>Connecting Google Calendar is optional. If you sign in, Masthead asks for one permission, <code>calendar.events</code>, which allows viewing and editing events in your calendars. It uses that permission only with your main calendar, and only to:</p>
+    <p>Connecting Google Calendar is optional. If you sign in, Masthead asks for one permission, <code>calendar.events.owned</code>, which allows viewing and changing events in calendars you own, but not in calendars that others share with you. It uses that permission only with your main calendar, and only to:</p>
     <ul>
       <li>read your events (title, time and place), to show them and remind you before they start</li>
       <li>create an event when you type one and select <strong>Add to Google</strong></li>
@@ -104,7 +126,7 @@
     <p>This site has no cookies or analytics. It's hosted by GitHub Pages, and GitHub may log visitors' technical data, as described in its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.</p>
 
     <h2>Changes and contact</h2>
-    <p>Changes to this policy are published on this page, and the date above is updated. For questions, open an issue on <a href="https://github.com/ahmetelcin/Masthead/issues">GitHub Issues</a>. Issues are public, so don't include personal information.</p>
+    <p>Changes to this policy are published on this page, and the date above is updated. For questions, write to <a href="mailto:ahmetelcin10231+masthead@gmail.com">ahmetelcin10231+masthead@gmail.com</a>. You can also open an issue on <a href="https://github.com/ahmetelcin/Masthead/issues">GitHub Issues</a>, but issues are public, so don't include personal information there.</p>
   </div></main>
 
   <footer>
@@ -113,7 +135,7 @@
         <a href="./">Home</a>
         <a href="terms.html">Terms of use</a>
         <a href="https://github.com/ahmetelcin/Masthead">Source code</a>
-        <a href="https://github.com/ahmetelcin/Masthead/issues">Contact</a>
+        <a href="mailto:ahmetelcin10231+masthead@gmail.com">Contact</a>
       </nav>
       <p>Masthead isn't affiliated with, or endorsed by, Spotify, SteelSeries, ASUS, Google, Apple, Microsoft, Discord, GitHub or Valve. Their names are trademarks of their owners.</p>
     </div>

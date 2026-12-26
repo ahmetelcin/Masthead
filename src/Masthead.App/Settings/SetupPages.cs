@@ -216,7 +216,7 @@ internal sealed partial class SettingsWindow
         Heading(Texts.Get("general.updates")),
         UpdateChips(),
         Note(Texts.Get("update.note")),
-        TextButton(Texts.Get("setup.policy"), () => _openPage(new Uri("https://ahmetelcin.github.io/Masthead/privacy.html"))));
+        TextButton(Texts.Get("setup.policy"), () => _openPage(StoreLinks.Privacy)));
 
     private StackPanel SetupDone()
     {
