@@ -42,6 +42,7 @@ public static class ClosedSlots
         ClosedSlot.Cpu => "İşlemci ısısı",
         ClosedSlot.Timer => "Zamanlayıcı",
         ClosedSlot.Event => "Sıradaki etkinlik",
+        ClosedSlot.Weather => "Hava",
         ClosedSlot.Cover => "Kapak",
         ClosedSlot.Title => "Şarkı adı",
         ClosedSlot.Bars => "Müzik çubukları",

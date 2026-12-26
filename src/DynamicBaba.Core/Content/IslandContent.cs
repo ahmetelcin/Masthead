@@ -47,6 +47,9 @@ public sealed record IslandContent(
 
     /// <summary><see cref="IslandLayout.Calendar"/> düzeninin içeriği.</summary>
     public IslandCalendar? Calendar { get; init; }
+
+    /// <summary><see cref="IslandLayout.Weather"/> düzeninin içeriği.</summary>
+    public IslandWeather? Weather { get; init; }
 }
 
 [Flags]
@@ -76,6 +79,8 @@ public enum IslandLayout
     Controls,
     /// <summary>Günler ve seçili günün etkinlikleri.</summary>
     Calendar,
+    /// <summary>Şimdiki hava, sonraki saatler ve günler.</summary>
+    Weather,
 }
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>
@@ -133,3 +138,7 @@ public sealed record IslandCalendar(string Month, IReadOnlyList<IslandDay> Days,
 /// <param name="Outside">Önceki veya sonraki ayın günü.</param>
 /// <param name="Marked">O gün etkinlik var.</param>
 public sealed record IslandDay(string Id, string Label, string Name, bool Outside, bool Today, bool Selected, bool Marked);
+
+/// <param name="Hours">Sonraki saatler: ad saat, metin sıcaklık.</param>
+/// <param name="Days">Bugünden başlayan günler: metin en yüksek ve en düşük, not havanın adı.</param>
+public sealed record IslandWeather(string Place, string Feels, IReadOnlyList<IslandRow> Hours, IReadOnlyList<IslandRow> Days);

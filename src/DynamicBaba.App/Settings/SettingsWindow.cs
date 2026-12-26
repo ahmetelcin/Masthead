@@ -13,6 +13,7 @@ using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Calendar;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Weather;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
@@ -33,15 +34,16 @@ public sealed class SettingsWindow : Window
     private readonly NoticeOptions _notices;
     private readonly PluginList _plugins;
     private readonly CalendarLink _calendar;
+    private readonly WeatherCity _city;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, WeatherCity city)
     {
-        (_state, _switches, _notices, _plugins, _calendar) = (state, switches, notices, plugins, calendar);
+        (_state, _switches, _notices, _plugins, _calendar, _city) = (state, switches, notices, plugins, calendar, city);
         Title = "DynamicBaba ayarları";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -112,11 +114,13 @@ public sealed class SettingsWindow : Window
         state.Changed += SetColor;
         switches.Faulted += OnFaulted;
         calendar.StatusChanged += OnCalendar;
+        city.StatusChanged += OnCity;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
             switches.Faulted -= OnFaulted;
             calendar.StatusChanged -= OnCalendar;
+            city.StatusChanged -= OnCity;
         };
         SetColor(state.Current);
         Rebuild();
@@ -146,6 +150,12 @@ public sealed class SettingsWindow : Window
     private void OnCalendar() => Dispatcher.BeginInvoke(() =>
     {
         if (_build == General && _calendar.Address is not null)
+            Rebuild();
+    });
+
+    private void OnCity() => Dispatcher.BeginInvoke(() =>
+    {
+        if (_build == General && _city.Query is not null)
             Rebuild();
     });
 
@@ -239,7 +249,27 @@ public sealed class SettingsWindow : Window
             {
                 _calendar.Remove();
                 Rebuild();
+            })),
+        Heading("Hava durumu"),
+        _city.Query is null ? CityField() : Stack(
+            Note(_switches.IsOn(WeatherContent.ModuleId) ? _city.Status : "Hava durumu programı kapalı; Programlar bölümünden açabilirsin."),
+            TextButton("Şehri değiştir", () =>
+            {
+                _city.Remove();
+                Rebuild();
             })));
+
+    private StackPanel CityField() => Stack(
+        Field("Şehir", "Göster", text =>
+        {
+            if (_city.Set(text) is { } error)
+                return error;
+            // Şehri yazan, havayı görmek istiyordur.
+            _switches.Set(WeatherContent.ModuleId, true);
+            Rebuild();
+            return null;
+        }),
+        Note("Şehrini yaz, ör. İzmir. Yalnızca şehir adı ve onun yaklaşık konumu Open-Meteo.com'a gider; Windows'un konum izni kullanılmaz."));
 
     private StackPanel CalendarField() => Stack(
         Field("Takvimin gizli iCal adresi", "Bağla", text =>

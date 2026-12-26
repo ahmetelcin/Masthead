@@ -10,6 +10,7 @@ using DynamicBaba.Core.Power;
 using DynamicBaba.Core.Privacy;
 using DynamicBaba.Core.Shelf;
 using DynamicBaba.Core.Timers;
+using DynamicBaba.Core.Weather;
 
 namespace DynamicBaba.App.Modules;
 
@@ -34,6 +35,7 @@ public static class PageList
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
         new(PrivacyContent.Page, "Mikrofon ve kamera", "\uE720", "Kullanılırken görünür"),
         new(CalendarContent.Page, "Takvim", "\uE787"),
+        new(WeatherContent.Page, "Hava durumu", "\uE753"),
         new(ControlsContent.Page, "Hızlı denetimler", "\uE9E9"),
         new(ShelfContent.Page, "Dosya rafı", "\uE7B8", "Dosya bırakınca görünür"),
         new(ClipContent.Page, "Pano geçmişi", "\uE77F"),

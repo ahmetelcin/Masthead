@@ -44,6 +44,7 @@ public static class ContentRules
             Facts = Normalize(content.Facts),
             Sources = Normalize(content.Sources),
             Calendar = content.Calendar is { Days.Count: Calendar.CalendarContent.GridDays } calendar ? calendar with { Events = Normalize(calendar.Events, inbox: true) ?? [] } : null,
+            Weather = content.Weather is { } weather ? weather with { Hours = Normalize(weather.Hours, inbox: false) ?? [], Days = Normalize(weather.Days, inbox: false) ?? [] } : null,
             OfRow = IsValidId(content.OfRow) ? content.OfRow : null,
             Reply = content.Reply is { } reply && IsValidId(reply.Id) ? reply with { Placeholder = Clip(reply.Placeholder, MaxRowText) ?? "" } : null,
         };
