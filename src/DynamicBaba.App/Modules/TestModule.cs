@@ -138,6 +138,11 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
             : "Bu da uzun bir sahte bildirim: iki satıra sığan kısmı görünür, daha fazlası üç nokta ile kesilir.", new IslandIcon("\uEA8F")));
     }
 
+    /// <summary>Ses tuşuna basılmış gibi kısa gösterge.</summary>
+    public void SendLevel(double level) => _context?.Notify(VolumeContent.Notice(
+        new VolumeState("Hoparlör", 0, false, VolumeSource.Windows), new VolumeState("Hoparlör", level, false, VolumeSource.Windows))!,
+        TimeSpan.FromSeconds(1.5), transient: true);
+
     public void Split() => _context?.Publish(new IslandContent(ActivityId, "Test etkinliği", "Küçük hapta duran içerik",
         new IslandIcon("\uE916"), 0.65, [new IslandAction(StopAction, "Bitir", new IslandIcon("\uE71A"))]));
 

@@ -28,11 +28,15 @@ internal struct ShellSize
     public int Width, Height;
 }
 
-/// <summary>Medya oturumunun uygulama kimliğinden Başlat menüsündeki adı ve ikonu bulur.</summary>
+/// <summary>Uygulama kimliğinden Başlat menüsündeki adı ve ikonu bulur.</summary>
 internal static partial class ShellApp
 {
     private const int IconSide = 48;
     private const uint IconOnly = 4;
+
+    /// <summary>Uygulamanın Başlat menüsünde kaydı var mı?</summary>
+    public static bool Exists(string appId) =>
+        SHCreateItemFromParsingName($@"shell:AppsFolder\{appId}", 0, typeof(IShellItem).GUID, out var item) == 0 && item is not null;
 
     public static (string Name, byte[]? Icon) Describe(string appId)
     {

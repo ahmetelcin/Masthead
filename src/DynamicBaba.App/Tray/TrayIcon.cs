@@ -8,6 +8,7 @@ using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
+using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App.Tray;
@@ -17,7 +18,7 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu;
 
-    public TrayIcon(IslandStateMachine state, ModuleSwitches switches, TestModule test, Action exit)
+    public TrayIcon(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, TestModule test, Action exit)
     {
         var show = new ToolStripMenuItem("Adayı göster");
         show.Click += (_, _) => state.SetHidden(HideReasons.User, !state.Hidden.HasFlag(HideReasons.User));
@@ -42,6 +43,10 @@ public sealed class TrayIcon : IDisposable
         AddChoices(lyrics, () => state.Lyrics.Place, v => state.SetLyrics(state.Lyrics with { Place = v }),
             (LyricsPlace.Below, "Altta"), (LyricsPlace.Left, "Solda"), (LyricsPlace.Right, "Sağda"));
 
+        var notice = new ToolStripMenuItem("Bildirimler");
+        notice.DropDownItems.Add("Metni gizle"); // Alt menü oku görünsün diye; açılırken yeniden kurulur.
+        notice.DropDownOpening += (_, _) => FillNotices(notice, notices);
+
         var tests = new ToolStripMenuItem("Test");
         tests.DropDownItems.Add("Sahte bildirim gönder", null, (_, _) => test.SendNotification());
         tests.DropDownItems.Add("İkiye böl", null, (_, _) => test.Split());
@@ -52,7 +57,7 @@ public sealed class TrayIcon : IDisposable
         tests.DropDownItems.Add("Adayı aç/kapat", null, (_, _) => state.TogglePinned());
 
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([show, autoStart, modules, closed, lyrics, new ToolStripSeparator(), tests, new ToolStripSeparator(),
+        _menu.Items.AddRange([show, autoStart, modules, closed, lyrics, notice, new ToolStripSeparator(), tests, new ToolStripSeparator(),
             new ToolStripMenuItem("Çıkış", null, (_, _) => exit())]);
         _menu.Opening += (_, _) =>
         {
@@ -63,6 +68,20 @@ public sealed class TrayIcon : IDisposable
         };
 
         _icon = new NotifyIcon { Icon = DrawIcon(), Text = "DynamicBaba", ContextMenuStrip = _menu, Visible = true };
+    }
+
+    private static void FillNotices(ToolStripMenuItem menu, NoticeOptions options)
+    {
+        menu.DropDownItems.Clear();
+        var settings = options.Settings;
+        menu.DropDownItems.Add(new ToolStripMenuItem("Metni gizle", null,
+            (_, _) => options.Set(options.Settings with { HideText = !options.Settings.HideText })) { Checked = settings.HideText });
+        if (options.Apps is not { Count: > 0 } apps)
+            return;
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var app in apps)
+            menu.DropDownItems.Add(new ToolStripMenuItem(app.Name.Replace("&", "&&", StringComparison.Ordinal), null,
+                (_, _) => options.Set(options.Settings.Toggle(app))) { Checked = settings.Shows(app.Id) });
     }
 
     private static void AddChoices<T>(ToolStripMenuItem menu, Func<T> get, Action<T> set, params (T Value, string Name)[] choices) where T : struct

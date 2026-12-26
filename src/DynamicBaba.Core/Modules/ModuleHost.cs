@@ -171,7 +171,7 @@ public sealed class ModuleHost(
 
         public void Remove(string contentId) => Send(() => host._state.Remove(new ContentKey(id, contentId)));
 
-        public void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false)
+        public void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false, bool dropWhenHidden = false)
         {
             if (ContentRules.Normalize(content) is not { } valid)
             {
@@ -181,7 +181,7 @@ public sealed class ModuleHost(
             var time = duration ?? DefaultNotification;
             time = time < MinNotification ? MinNotification : time > MaxNotification ? MaxNotification : time;
             var entry = new NotificationEntry(new ContentKey(id, valid.Id), valid, time, TimeProvider.System.GetTimestamp());
-            Send(() => host._state.Notify(entry, transient));
+            Send(() => host._state.Notify(entry, transient, dropWhenHidden));
         }
 
         public void Log(string message, Exception? error = null) => host._log(id, message, error);

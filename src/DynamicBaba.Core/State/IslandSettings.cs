@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Notifications;
 
 namespace DynamicBaba.Core.State;
 
@@ -14,13 +15,17 @@ public sealed record IslandSettings(
     ContentKey? Page,
     IReadOnlyList<string> DisabledModules,
     ClosedLayouts? Closed = null,
-    LyricsSettings? Lyrics = null)
+    LyricsSettings? Lyrics = null,
+    NoticeSettings? Notices = null)
 {
     public static IslandSettings Empty { get; } = new([], null, []);
 
     /// <summary>Dosya biçimi; alanlar eksik olabilir.</summary>
     private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null,
-        string? LyricsMode = null, string? LyricsPlace = null);
+        string? LyricsMode = null, string? LyricsPlace = null,
+        App?[]? HiddenNoticeApps = null, bool HideNoticeText = false);
+
+    private sealed record App(string? Id, string? Name);
 
     private sealed record Slots(string? Left, string? Center, string? Right)
     {
@@ -47,7 +52,8 @@ public sealed record IslandSettings(
         [.. Order.Select(k => new Key(k.ModuleId, k.ContentId))],
         Page is { } p ? new Key(p.ModuleId, p.ContentId) : null,
         [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music),
-        Lyrics?.Mode.ToString(), Lyrics?.Place.ToString()), Format);
+        Lyrics?.Mode.ToString(), Lyrics?.Place.ToString(),
+        Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false), Format);
 
     /// <returns>Dosya bozuksa <c>null</c>; geçersiz tek tek kayıtlar atlanır.</returns>
     public static IslandSettings? Parse(string json)
@@ -63,7 +69,9 @@ public sealed record IslandSettings(
                         saved.ClosedIdle?.Read(ClosedLayouts.Default.Idle) ?? ClosedLayouts.Default.Idle,
                         saved.ClosedMusic?.Read(ClosedLayouts.Default.Music) ?? ClosedLayouts.Default.Music),
                     saved.LyricsMode is null && saved.LyricsPlace is null ? null : new LyricsSettings(
-                        ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)))
+                        ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)),
+                    new NoticeSettings([.. (saved.HiddenNoticeApps ?? []).Where(a => !string.IsNullOrEmpty(a?.Id))
+                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText))
                 : null;
         }
         catch (JsonException)

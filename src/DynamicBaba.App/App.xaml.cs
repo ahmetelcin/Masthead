@@ -13,6 +13,7 @@ using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Display;
 using DynamicBaba.Core.Modules;
+using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Power;
 using DynamicBaba.Core.Sonar;
 using DynamicBaba.Core.State;
@@ -28,6 +29,7 @@ public partial class App : System.Windows.Application
     [
         new(MediaModule.ModuleId, MediaModule.ContentId),
         Clock,
+        new(NotificationModule.ModuleId, NoticeContent.InboxId),
         new(SonarModule.ModuleId, SonarContent.ContentId),
         new(SonarModule.ModuleId, SonarContent.PresetsId),
         new(VolumeModule.ModuleId, VolumeContent.ContentId),
@@ -36,10 +38,11 @@ public partial class App : System.Windows.Application
         new(BluetoothModule.ModuleId, BluetoothContent.ContentId),
     ];
 
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
+        new(NotificationModule.ModuleId, "Bildirimler", () => new NotificationModule(notices, noticeApp)),
         new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
         new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
         new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
@@ -81,8 +84,8 @@ public partial class App : System.Windows.Application
         };
 
         // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
-        string? path = test is null ? SettingsFile.DefaultPath
-            : test.FirstOrDefault(t => t.StartsWith("settings=", StringComparison.Ordinal))?["settings=".Length..];
+        string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(DefaultOrder)), idle: Clock, page: settings.Page,
@@ -99,12 +102,15 @@ public partial class App : System.Windows.Application
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
 
-        var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off);
+        var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
+        // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
+        var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="));
         var switches = new ModuleSwitches(_modules,
             test is null ? choices : [.. choices.Where(m => m.Id == ClockModule.ModuleId || test.Contains(m.Id))], settings.DisabledModules);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics));
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings));
+            notices.Changed += _save;
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
             switches.Changed += _save;
@@ -119,7 +125,7 @@ public partial class App : System.Windows.Application
             window.Closed += (_, _) => Shutdown();
             var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
             source.AddHook(TestWheel);
-            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule));
+            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
             if (test.Contains("covered"))
                 _fullscreen = Watch(state);
             if (test.Contains("open"))
@@ -127,7 +133,7 @@ public partial class App : System.Windows.Application
             return;
         }
         _fullscreen = Watch(state);
-        _tray = new TrayIcon(state, switches, testModule, Shutdown);
+        _tray = new TrayIcon(state, switches, notices, testModule, Shutdown);
         FileLog.Write("app", "Başladı");
     }
 
@@ -158,8 +164,8 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim.</summary>
-    private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test)
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde).</summary>
+    private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)
         {
@@ -175,6 +181,12 @@ public partial class App : System.Windows.Application
                 break;
             case 4:
                 test.SendNotification();
+                break;
+            case 6:
+                test.SendLevel(wParam / 100.0);
+                break;
+            case 5 when state.Current.Page is { Content.Rows: { } rows } page && wParam >= 0 && wParam < rows.Count && rows[(int)wParam].Peek is { } peek:
+                modules.InvokeAction(page.Key, peek);
                 break;
         }
         return 0;

@@ -7,7 +7,8 @@ public enum IslandMode { Hidden, Closed, Split, Notification, Expanded }
 [Flags]
 public enum HideReasons { None = 0, User = 1, Fullscreen = 2 }
 
-public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0);
+/// <param name="Transient">Ses göstergesi gibi: sonradan anlamı kalmaz, sıraya girmez.</param>
+public sealed record NotificationEntry(ContentKey Key, IslandContent Content, TimeSpan Duration, long ReceivedAt = 0, bool Transient = false);
 
 /// <param name="Contents">Paneldeki sayfalar, kullanıcının sırasıyla. Başka sayfaya katılanlar ayrıca yer almaz.</param>
 /// <param name="Main">Ana hap: ilk etkinlik, etkinlik yoksa boşta içeriği (saat).</param>
@@ -16,6 +17,7 @@ public sealed record NotificationEntry(ContentKey Key, IslandContent Content, Ti
 /// <param name="MiniFace">Küçük hap müzikse bölümleri.</param>
 /// <param name="Companion">Açık sayfanın altındaki ikinci menü.</param>
 /// <param name="ClosedLyrics">Ada kapalıyken sözü ayrı hapta gösterilecek şarkı.</param>
+/// <param name="Under">Bildirimin altındaki hapta duran kısa gösterge; ör. bildirim varken değişen ses.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -30,7 +32,8 @@ public sealed record IslandSnapshot(
     ClosedFace? MiniFace = null,
     ContentEntry? Companion = null,
     ContentEntry? ClosedLyrics = null,
-    LyricsPlace LyricsPlace = LyricsPlace.Below)
+    LyricsPlace LyricsPlace = LyricsPlace.Below,
+    NotificationEntry? Under = null)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -57,7 +60,7 @@ public sealed class IslandStateMachine(
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Dictionary<ContentKey, ContentEntry> _contents = [];
     private readonly List<NotificationEntry> _pending = [];
-    private NotificationEntry? _notification;
+    private NotificationEntry? _notification, _under;
     private HideReasons _hidden;
     private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
@@ -137,9 +140,16 @@ public sealed class IslandStateMachine(
         Update();
     }
 
+    /// <summary>İçeriği ve aynı kimlikli bildirimi kaldırır.</summary>
     public void Remove(ContentKey key)
     {
-        if (_contents.Remove(key))
+        bool withdrawn = _pending.RemoveAll(n => n.Key == key) > 0;
+        if (_notification?.Key == key)
+        {
+            _notification = null;
+            withdrawn = true;
+        }
+        if (_contents.Remove(key) || withdrawn)
             Update();
     }
 
@@ -151,14 +161,28 @@ public sealed class IslandStateMachine(
         _pending.RemoveAll(n => n.Key.ModuleId == moduleId);
         if (_notification?.Key.ModuleId == moduleId)
             _notification = null;
+        if (_under?.Key.ModuleId == moduleId)
+            _under = null;
         Update();
     }
 
     /// <param name="transient">Hemen görünemeyecekse atılır; ses göstergesi gibi sonradan anlamı kalmayanlar için.</param>
-    public void Notify(NotificationEntry notification, bool transient = false)
+    /// <param name="dropWhenHidden">Ada gizliyken gelirse sıraya girmez; başka yerde duran bildirimler için.</param>
+    public void Notify(NotificationEntry notification, bool transient = false, bool dropWhenHidden = false)
     {
-        if (transient && (_hidden != HideReasons.None || IsOpen))
+        if ((transient || dropWhenHidden) && _hidden != HideReasons.None || transient && IsOpen)
             return;
+        if (transient)
+        {
+            // Göstergeler sıra beklemez: bildirim varsa altında, yoksa onun yerinde görünür.
+            notification = notification with { Transient = true };
+            if (_notification is { Transient: false } || _pending.Count > 0)
+                _under = notification;
+            else
+                _notification = notification;
+            Update();
+            return;
+        }
         // Aynı bildirimin yenisi eskisinin yerine geçer: tuşa basılı tutulunca kuyruk dolmasın.
         if (!IsOpen && _notification?.Key == notification.Key)
         {
@@ -179,6 +203,12 @@ public sealed class IslandStateMachine(
         Update();
     }
 
+    public void UnderExpired()
+    {
+        _under = null;
+        Update();
+    }
+
     public void SetHovered(bool hovered) => SetOpen(hovered, _pinned);
 
     /// <summary>Fareden bağımsız olarak adayı açık tutar veya bırakır.</summary>
@@ -195,8 +225,10 @@ public sealed class IslandStateMachine(
         int first = Current.Notification is null ? 0 : 1;
         _notificationSkipped = index >= first;
         if (index >= first)
+        {
             _page = Current.Contents[index - first].Key;
             _opened = null;
+        }
         Update();
     }
 
@@ -323,12 +355,19 @@ public sealed class IslandStateMachine(
         _held.Release(_contents);
 
         // Açıkken veya gizliyken gelen bildirimler sırada bekler.
-        if (_hidden == HideReasons.None && !IsOpen && _notification is null && _pending.Count > 0)
+        bool closed = _hidden == HideReasons.None && !IsOpen;
+        if (closed && _notification is null or { Transient: true } && _pending.Count > 0)
         {
+            _under = _notification ?? _under;
             _notification = _pending[0];
             _notificationSkipped = false;
             _pending.RemoveAt(0);
         }
+
+        if (!closed)
+            _under = null;
+        else if (_notification is null)
+            (_notification, _under) = (_under, null);
 
         var sorted = order.Sort(_contents.Keys, Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
         var activities = sorted.Where(e => Rank(e.Key) == 0).Take(2).ToArray();
@@ -357,16 +396,19 @@ public sealed class IslandStateMachine(
         var face = activities.Length > 0 && song is null ? null
             : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
         bool showsNotification = _notification is not null && !_notificationSkipped;
-        var companion = mode != IslandMode.Expanded || showsNotification || page >= pages.Length ? null
+        var companion = mode != IslandMode.Expanded || showsNotification || page >= pages.Length
+            ? showsNotification && mode == IslandMode.Expanded ? Companion(sorted, _notification!.Key) : null
             : Lyrics.Mode != LyricsMode.Off && pages[page].Content is { Lyrics: not null, Timeline: not null } ? pages[page]
             : Companion(sorted, pages[page].Key);
         bool closedLyrics = mode is IslandMode.Closed or IslandMode.Split or IslandMode.Notification
             && (Lyrics.Mode == LyricsMode.Always || (Lyrics.Mode == LyricsMode.WhenClear && !_covered));
+        // Altta tek hap durur; ses değişirken söz kısa süre yerini ona bırakır.
+        closedLyrics &= _under is null || Lyrics.Place != LyricsPlace.Below;
         var sung = closedLyrics ? Array.Find(activities, e => e.Content is { Playing: true, Lyrics: not null, Timeline: not null }) : null;
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
-            companion, sung, Lyrics.Place);
+            companion, sung, Lyrics.Place, _under);
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

@@ -53,6 +53,8 @@ public abstract class Page
         {
             IslandLayout.Media => new MediaPage(entry, view, input),
             IslandLayout.Summary => new SummaryPage(entry, view, input),
+            IslandLayout.Inbox when c.Rows is not null => new InboxPage(entry, view, input),
+            IslandLayout.Detail => new DetailPage(entry, view, input),
             IslandLayout.Choices when c.Actions is not null => new ChoicesPage(entry, view, input),
             _ when c.Sliders is not null => new LevelsPage(entry, view, input),
             _ when c.Rows is not null => new ListPage(entry, view, input),
@@ -63,10 +65,10 @@ public abstract class Page
     }
 
     private static string ShapeOf(IslandContent c) => string.Join('\n',
-        [$"{c.Layout} {c.Text is null} {c.Icon is null} {c.Progress is null} {c.Timeline?.Countdown} {c.Timeline?.CanSeek}",
+        [$"{c.Layout} {c.Title.Length == 0} {c.Text is null} {c.Icon is null} {c.Progress is null} {c.Timeline?.Countdown} {c.Timeline?.CanSeek}",
             .. (c.Sliders ?? []).Select(s => $"s{s.Id}\t{s.Action?.Id}"),
             .. (c.Actions ?? []).Select(a => $"a{a.Id}\t{a.Icon is null}"),
-            .. (c.Rows ?? []).Select(r => $"r{r.Id}\t{r.Value is null}")]);
+            .. (c.Layout == IslandLayout.Inbox ? [] : c.Rows ?? []).Select(r => $"r{r.Id}\t{r.Value is null}")]);
 
     protected void Top(FrameworkElement element, double bottom = 0)
     {

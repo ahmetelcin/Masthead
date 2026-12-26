@@ -1,0 +1,210 @@
+using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Notifications;
+using DynamicBaba.Core.State;
+
+namespace DynamicBaba.Tests;
+
+public class NoticeTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+    private static readonly NoticeApp Chat = new("chat", "Discord"), Mail = new("mail", "Posta");
+    private static readonly ContentKey InboxKey = new("notices", NoticeContent.InboxId);
+
+    private static AppNotice Notice(uint id, NoticeApp? app = null, string text = "naber") =>
+        new(id, app ?? Chat, "Ahmet", text, Now.AddSeconds(id - 100.0));
+
+    [Fact]
+    public void Only_notices_after_the_first_read_pop_up()
+    {
+        var inbox = new NoticeInbox();
+        Assert.Empty(inbox.Update([Notice(1), Notice(2)], NoticeSettings.Default, Now));
+        var burst = Assert.Single(inbox.Update([Notice(1), Notice(2), Notice(3)], NoticeSettings.Default, Now));
+        Assert.Equal(("n3", 3u, 1), (burst.ContentId, burst.Latest.Id, burst.Notices.Count));
+        Assert.Equal([3u, 2u, 1u], inbox.All.Select(n => n.Id));
+        Assert.Empty(inbox.Update(inbox.All, NoticeSettings.Default, Now));
+    }
+
+    [Fact]
+    public void Quick_notices_of_one_app_share_a_pill()
+    {
+        var inbox = new NoticeInbox();
+        inbox.Update([], NoticeSettings.Default, Now);
+        inbox.Update([Notice(1)], NoticeSettings.Default, Now);
+        var both = inbox.Update([Notice(1), Notice(2), Notice(3, Mail)], NoticeSettings.Default, Now.AddSeconds(3));
+        Assert.Equal([("n3", 1), ("n1", 2)], both.Select(b => (b.ContentId, b.Notices.Count)));
+        var pill = NoticeContent.Pill(both[1], NoticeSettings.Default);
+        Assert.Equal(("Discord · 2 yeni", "Ahmet: naber"), (pill.Title, pill.Text));
+        var later = Assert.Single(inbox.Update([Notice(1), Notice(2), Notice(4)], NoticeSettings.Default, Now.AddSeconds(30)));
+        Assert.Equal(("n4", 1), (later.ContentId, later.Notices.Count));
+    }
+
+    [Fact]
+    public void Muted_and_hidden_apps_stay_quiet()
+    {
+        var inbox = new NoticeInbox();
+        var settings = NoticeSettings.Default.Toggle(Mail);
+        inbox.Update([], settings, Now);
+        inbox.ToggleMute(Chat.Id, Now);
+        Assert.Empty(inbox.Update([Notice(1), Notice(2, Mail)], settings, Now));
+        Assert.Equal([1u], inbox.Visible(settings).Select(n => n.Id));
+        Assert.Single(inbox.Update([Notice(1), Notice(3)], settings, Now + NoticeInbox.MuteTime));
+        Assert.Empty(settings.Toggle(Mail).Hidden);
+    }
+
+    [Fact]
+    public void Notice_read_elsewhere_is_withdrawn_once()
+    {
+        var inbox = new NoticeInbox();
+        inbox.Update([], NoticeSettings.Default, Now);
+        inbox.Update([Notice(1)], NoticeSettings.Default, Now);
+        Assert.Empty(inbox.TakeGone());
+        inbox.Update([], NoticeSettings.Default, Now);
+        Assert.Equal(["n1"], inbox.TakeGone());
+        Assert.Empty(inbox.TakeGone());
+    }
+
+    [Theory]
+    [InlineData("Doğrulama kodunuz: 482913", "482913")]
+    [InlineData("Your code is 123-456.", "123456")]
+    [InlineData("G-Mail kodu 4821, kimseyle paylaşma", "4821")]
+    [InlineData("Şifreniz 551 204", "551204")]
+    [InlineData("Toplantı 1430 numaralı odada", null)]
+    [InlineData("İndirim kodu ile 1500 TL kazan", null)]
+    [InlineData("Kodu 0532 111 22 33 numarasından al", null)]
+    [InlineData("naber", null)]
+    public void Code_is_found_only_when_the_text_mentions_one(string text, string? expected) =>
+        Assert.Equal(expected, OneTimeCode.Find(text));
+
+    [Fact]
+    public void Hidden_text_leaks_nowhere()
+    {
+        var settings = NoticeSettings.Default with { HideText = true };
+        var notice = Notice(1, text: "gizli kod 1234") with { Title = "gizli" };
+        IslandContent[] all = [NoticeContent.Pill(new("n1", [notice, notice]), settings), NoticeContent.Pill(new("n1", [notice]), settings),
+            NoticeContent.Inbox([notice], settings, Now)!, NoticeContent.Detail(notice, InboxKey, settings, false)];
+        foreach (var c in all)
+        {
+            string shown = string.Join('|', [c.Title, c.Text ?? "", .. (c.Actions ?? []).Select(a => a.Label), .. (c.Rows ?? []).Select(r => r.Label + r.Note)]);
+            Assert.DoesNotContain("gizli", shown, StringComparison.Ordinal);
+            Assert.DoesNotContain("1234", shown, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Inbox_row_leads_back_to_its_notice()
+    {
+        var content = ContentRules.Normalize(NoticeContent.Inbox([.. Enumerable.Range(1, 20).Select(i => Notice((uint)i))], NoticeSettings.Default, Now))!;
+        Assert.Equal((8, "20"), (content.Rows!.Count, content.Text));
+        Assert.Equal((1u, 1u), (NoticeContent.Opened(content.Rows[0].Action!), NoticeContent.Peeked(content.Rows[0].Peek!)));
+        Assert.Null(NoticeContent.Opened("open"));
+    }
+
+    [Fact]
+    public void Toast_buttons_are_read_from_its_xml()
+    {
+        var toast = ToastXml.Parse("""
+            <toast launch="sohbet=5"><visual/><actions>
+              <action content="Okundu" arguments="oku" activationType="background"/>
+              <action content="Site" arguments="https://example.com" activationType="protocol"/>
+              <action content="Dosya" arguments="file:///C:/x.exe" activationType="protocol"/>
+              <action content="Ertele" arguments="snooze" activationType="system"/>
+              <action content="Ayar" arguments="a" placement="contextMenu"/>
+            </actions></toast>
+            """);
+        Assert.Equal(new("", ToastActivation.App, "sohbet=5"), toast.Launch);
+        Assert.Equal([new("Okundu", ToastActivation.App, "oku"), new("Site", ToastActivation.Uri, "https://example.com")], toast.Buttons);
+        // Yazı kutusu varsa düğmenin yazı bekleyip beklemediği bilinemez.
+        Assert.Empty(ToastXml.Parse("""<toast><actions><input id="t" type="text"/><action content="Gönder" arguments="g"/></actions></toast>""").Buttons);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<toast")]
+    [InlineData("<!DOCTYPE toast [<!ENTITY a 'b'>]><toast launch='&a;'/>")]
+    public void Broken_toast_is_empty(string xml) => Assert.Equal(ToastXml.Empty, ToastXml.Parse(xml));
+}
+
+public class UnderTests
+{
+    private static readonly ContentKey Song = new("spotify", "song");
+    private readonly IslandStateMachine _m = new(new ContentOrder([]));
+
+    private static NotificationEntry Entry(string id, string title = "") => new(new("m", id), new(id, title), TimeSpan.FromSeconds(2));
+    private (string?, string?) Shown => (_m.Current.Notification?.Key.ContentId, _m.Current.Under?.Key.ContentId);
+
+    [Fact]
+    public void Volume_moves_under_an_arriving_notice()
+    {
+        _m.Notify(Entry("volume"), transient: true);
+        Assert.Equal(("volume", null), Shown);
+        _m.Notify(Entry("chat"));
+        Assert.Equal(("chat", "volume"), Shown);
+        _m.Notify(Entry("volume", "%60"), transient: true);
+        Assert.Equal("%60", _m.Current.Under!.Content.Title);
+        _m.UnderExpired();
+        Assert.Equal(("chat", null), Shown);
+    }
+
+    [Fact]
+    public void Volume_shows_under_a_notice_at_once_and_outlives_it()
+    {
+        _m.Notify(Entry("chat"));
+        _m.Notify(Entry("volume"), transient: true);
+        Assert.Equal(("chat", "volume"), Shown);
+        _m.NotificationExpired();
+        Assert.Equal(("volume", null), Shown);
+        _m.NotificationExpired();
+        Assert.Equal(IslandMode.Closed, _m.Current.Mode);
+    }
+
+    [Fact]
+    public void Next_notice_keeps_the_volume_under_it()
+    {
+        _m.Notify(Entry("a"));
+        _m.Notify(Entry("b"));
+        _m.Notify(Entry("volume"), transient: true);
+        _m.NotificationExpired();
+        Assert.Equal(("b", "volume"), Shown);
+        _m.SetHovered(true);
+        Assert.Null(_m.Current.Under);
+        _m.SetHovered(false);
+        Assert.Equal((null, null), Shown);
+    }
+
+    [Fact]
+    public void Lyrics_below_give_way_to_the_volume()
+    {
+        _m.Publish(Song, new("song", "Şarkı", Layout: IslandLayout.Media, Playing: true, Timeline: new(TimeSpan.FromSeconds(9), TimeSpan.Zero),
+            Lyrics: DynamicBaba.Core.Media.Lyrics.Parse("[00:01]söz")));
+        _m.Notify(Entry("chat"));
+        Assert.NotNull(_m.Current.ClosedLyrics);
+        _m.Notify(Entry("volume"), transient: true);
+        Assert.Null(_m.Current.ClosedLyrics);
+        _m.UnderExpired();
+        Assert.NotNull(_m.Current.ClosedLyrics);
+    }
+
+    [Fact]
+    public void Message_during_a_game_does_not_pop_up_later()
+    {
+        _m.SetHidden(HideReasons.Fullscreen, true);
+        _m.Notify(Entry("chat"), dropWhenHidden: true);
+        _m.Notify(Entry("battery"));
+        _m.SetHidden(HideReasons.Fullscreen, false);
+        Assert.Equal(("battery", null), Shown);
+        _m.Remove(new("m", "battery"));
+        Assert.Equal((null, null), Shown);
+    }
+
+    [Fact]
+    public void Open_notice_shows_its_own_second_menu()
+    {
+        _m.Publish(Song, new("song", "Şarkı"));
+        _m.Publish(new("m", "buttons"), new("buttons", "", CompanionOf: new("m", "chat"), PanelOnly: true));
+        _m.Notify(Entry("chat"));
+        _m.SetHovered(true);
+        Assert.Equal("buttons", _m.Current.Companion?.Key.ContentId);
+        _m.ScrollPage(1);
+        Assert.Null(_m.Current.Companion);
+    }
+}

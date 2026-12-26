@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
+using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.Tests;
@@ -29,6 +30,17 @@ public class SettingsTests
         var read = IslandSettings.Parse("""{"closedIdle":{"left":"Yok","center":"99","right":"Cpu"}}""")!.Closed!;
         Assert.Equal(new ClosedLayout(ClosedSlot.Laptop, ClosedSlot.Time, ClosedSlot.Cpu), read.Idle);
         Assert.Equal(ClosedLayouts.Default.Music, read.Music);
+    }
+
+    [Fact]
+    public void Notice_choices_round_trip()
+    {
+        var read = IslandSettings.Parse(new IslandSettings([], null, [], Notices: new([new("chat", "Discord")], HideText: true)).Serialize())!.Notices!;
+        Assert.Equal([new NoticeApp("chat", "Discord")], read.Hidden);
+        Assert.True(read.HideText);
+        var old = IslandSettings.Parse("""{"hiddenNoticeApps":[null,{"name":"x"},{"id":"a"}]}""")!.Notices!;
+        Assert.Equal([new NoticeApp("a", "a")], old.Hidden);
+        Assert.False(old.HideText);
     }
 
     [Theory]

@@ -1,0 +1,36 @@
+namespace DynamicBaba.Core.Notifications;
+
+/// <param name="Hidden">Bildirimi adada hiç görünmeyen uygulamalar.</param>
+/// <param name="HideText">Gönderen ve metin yerine yalnızca uygulamanın adı.</param>
+public sealed record NoticeSettings(IReadOnlyList<NoticeApp> Hidden, bool HideText = false)
+{
+    public static NoticeSettings Default { get; } = new([]);
+
+    public bool Shows(string appId) => !Hidden.Any(a => a.Id == appId);
+
+    public NoticeSettings Toggle(NoticeApp app) =>
+        this with { Hidden = Shows(app.Id) ? [.. Hidden, app] : [.. Hidden.Where(a => a.Id != app.Id)] };
+}
+
+/// <summary>Tray menüsü ile bildirim modülünün ortak hâli. Her thread'den kullanılabilir.</summary>
+public sealed class NoticeOptions(NoticeSettings settings)
+{
+    private volatile NoticeSettings _settings = settings;
+    private volatile IReadOnlyList<NoticeApp> _seen = [];
+
+    public NoticeSettings Settings => _settings;
+
+    public event Action? Changed;
+
+    public void Set(NoticeSettings value)
+    {
+        _settings = value;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Menüde seçilebilecekler: bildirim göndermiş olanlar ve kapatılmış olanlar.</summary>
+    public IReadOnlyList<NoticeApp> Apps =>
+        [.. _seen.Concat(_settings.Hidden).DistinctBy(a => a.Id).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
+
+    public void Saw(IEnumerable<NoticeApp> apps) => _seen = [.. _seen.Concat(apps).DistinctBy(a => a.Id)];
+}

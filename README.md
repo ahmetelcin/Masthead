@@ -10,6 +10,7 @@ Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
 |---|---|
 | Saat | Saat ve tarih |
 | Müzik | Spotify, tarayıcı ve öteki oynatıcılar: şarkı, kapak, sarma, düğmeler; birden çoksa ikonlarıyla aralarında geçiş |
+| Bildirimler | Windows bildirimleri: gelen hapta, son sekizi sayfada; aç, kopyala, 1 saat sustur, sil ve uygulamanın kendi düğmeleri |
 | SteelSeries Sonar | Ana ses ve kullanılan kanallar, klavyeden değişen kanalın bildirimi, sustur, ChatMix, medya EQ favorileri (klasik mod) |
 | Ses | Ses tuşlarının değiştirdiği ses; Sonar açıkken ana ses Sonar sayfasındadır |
 | Uygulama sesleri | Ses çıkaran veya penceresi açık programların ayrı ayrı sesi, ses sayfasının altındaki ikinci menüde |
@@ -27,6 +28,20 @@ yukarı aşağı sürükle.
 Sol, orta ve sağ bölümde ne duracağı tray menüsündeki **Kapalı ada** altından seçilir; boştayken ve müzik
 çalarken ayrı ayrı. Bilgisi olmayan bölüm yer kaplamaz. Müzik çalarken bildirim gelirse ada ikiye bölünür.
 Müzik çubukları gerçek sesi ölçmez.
+
+## Bildirimler
+
+Bir uygulamanın peş peşe gelen bildirimleri tek hapta birleşir. Bildirim dururken ses değişirse göstergesi
+altındaki hapta çıkar. Mesajda doğrulama kodu varsa **Kopyala** yalnızca kodu alır. Sayfada bir satıra
+tıklamak uygulamayı açar, üstünde durmak tamamını ikinci menüde gösterir. Silinen veya açılan bildirim
+Windows'un listesinden de kalkar.
+
+Hangi uygulamaların görüneceği ve metnin gizlenmesi tray menüsündeki **Bildirimler** altındadır. Metinler
+yalnızca bellekte durur; dosyaya, günlüğe veya internete gitmez. Windows'un kendi balonu ayrıca çıkar,
+istenmiyorsa Windows'ta **Rahatsız etmeyin** açılır. Yazı bekleyen düğmeler ("Yanıtla") gösterilmez.
+
+Düğmeler ve yeni bildirimin hemen fark edilmesi, Windows'un belgelenmemiş bildirim veritabanı
+(`wpndatabase.db`, yalnızca okunur) ile çalışır. O okunamazsa liste iki saniyede bir okunur.
 
 ## Şarkı sözleri
 

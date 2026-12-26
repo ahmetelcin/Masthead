@@ -4,7 +4,7 @@ namespace DynamicBaba.App.Island;
 public sealed record IslandTheme
 {
     public double WindowWidth { get; init; } = 860;
-    public double WindowHeight { get; init; } = 268;
+    public double WindowHeight { get; init; } = 308;
     public double TopMargin { get; init; } = 8;
     public double PillGap { get; init; } = 10;
     public double ClosedHeight { get; init; } = 32;

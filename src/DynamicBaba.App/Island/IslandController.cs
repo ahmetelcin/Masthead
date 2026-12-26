@@ -15,9 +15,9 @@ public sealed class IslandController
     private readonly IslandStateMachine _state;
     private readonly IslandWindow _window;
     private readonly DispatcherTimer _hoverTimer = new(DispatcherPriority.Input);
-    private readonly DispatcherTimer _notificationTimer = new();
+    private readonly DispatcherTimer _notificationTimer = new(), _underTimer = new();
     private readonly DispatcherTimer _heldTimer = new() { Interval = HeldCheck };
-    private NotificationEntry? _timed;
+    private NotificationEntry? _timed, _timedUnder;
 
     public IslandController(IslandStateMachine state, IslandWindow window)
     {
@@ -32,6 +32,11 @@ public sealed class IslandController
         {
             _notificationTimer.Stop();
             _state.NotificationExpired();
+        };
+        _underTimer.Tick += (_, _) =>
+        {
+            _underTimer.Stop();
+            _state.UnderExpired();
         };
         _heldTimer.Tick += (_, _) =>
         {
@@ -51,20 +56,24 @@ public sealed class IslandController
         _hoverTimer.Start();
     }
 
+    private static void Restart(DispatcherTimer timer, ref NotificationEntry? timed, NotificationEntry? visible)
+    {
+        if (ReferenceEquals(visible, timed))
+            return;
+        timed = visible;
+        timer.Stop();
+        if (visible is null)
+            return;
+        timer.Interval = visible.Duration;
+        timer.Start();
+    }
+
     private void OnChanged(IslandSnapshot snapshot)
     {
         // Süre yalnızca bildirim gerçekten görünürken işler.
         var visible = snapshot.Mode == IslandMode.Notification ? snapshot.Notification : null;
-        if (!ReferenceEquals(visible, _timed))
-        {
-            _timed = visible;
-            _notificationTimer.Stop();
-            if (visible is not null)
-            {
-                _notificationTimer.Interval = visible.Duration;
-                _notificationTimer.Start();
-            }
-        }
+        Restart(_notificationTimer, ref _timed, visible);
+        Restart(_underTimer, ref _timedUnder, snapshot.Under);
         if (_state.HasHeldValues)
             _heldTimer.Start();
         _window.Apply(snapshot);

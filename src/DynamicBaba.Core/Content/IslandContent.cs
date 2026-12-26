@@ -42,11 +42,16 @@ public enum IslandLayout
     Summary,
     /// <summary>Düğmeler büyük seçenek kutularıdır.</summary>
     Choices,
+    /// <summary>Tıklanabilen satırlar; sığmayanlar sırayla gelir.</summary>
+    Inbox,
+    /// <summary>İkinci menüde uzun metin ve düğmeler.</summary>
+    Detail,
 }
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>
 /// <param name="Selected">Seçenekler arasında etkin olan; ör. geçerli EQ ayarı.</param>
-public sealed record IslandAction(string Id, string Label, IslandIcon? Icon = null, bool Selected = false);
+/// <param name="IconOnly">Adı yazılmaz, yalnızca simgesi görünür.</param>
+public sealed record IslandAction(string Id, string Label, IslandIcon? Icon = null, bool Selected = false, bool IconOnly = false);
 
 /// <param name="Id">Tıklanınca eylem olarak gönderilir.</param>
 /// <param name="Selected">Adada gösterilen.</param>
@@ -66,7 +71,10 @@ public readonly record struct ContentKey(string ModuleId, string ContentId);
 /// <param name="ReceivedAt">Modülün yayınladığı an (<see cref="TimeProvider.GetTimestamp"/>); süre buradan ilerler.</param>
 public sealed record ContentEntry(ContentKey Key, IslandContent Content, long ReceivedAt);
 
-/// <summary>Yalnızca gösterilen satır: solda ad, sağda değer.</summary>
+/// <summary>Satır: solda ad, sağda değer.</summary>
 /// <param name="Note">Adın yanında soluk açıklama.</param>
 /// <param name="Value">0 ile 1 arası; verilirse arada çubuk çizilir.</param>
-public sealed record IslandRow(string Id, string Label, string Text, double? Value = null, IslandIcon? Icon = null, string? Note = null);
+/// <param name="Action">Tıklanınca gönderilen eylem.</param>
+/// <param name="Peek">Fare üstünde durunca gönderilen eylem.</param>
+public sealed record IslandRow(string Id, string Label, string Text, double? Value = null, IslandIcon? Icon = null, string? Note = null,
+    string? Action = null, string? Peek = null);

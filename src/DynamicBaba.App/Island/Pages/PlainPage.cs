@@ -29,7 +29,7 @@ public sealed class PlainPage : Page
             _text.TextWrapping = TextWrapping.Wrap;
             _text.LineHeight = 16;
             _text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            _text.MaxHeight = c.Actions is null && c.Timeline is null && c.Progress is null ? 64 : 16;
+            _text.MaxHeight = c.Timeline is not null || c.Progress is not null ? 16 : c.Actions is null ? 64 : 32;
             _text.Margin = new Thickness(0, 2, 0, 0);
             lines.Children.Add(_text);
         }
@@ -42,9 +42,9 @@ public sealed class PlainPage : Page
         if (c.Actions is not null)
         {
             var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 0), MaxHeight = 28 };
-            foreach (var _ in c.Actions)
+            foreach (var action in c.Actions)
             {
-                var button = new ActionButton(view, "IslandButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(0, 4, 8, 0) };
+                var button = new ActionButton(view, "IslandButton", !action.IconOnly, id => input.Action(Key, id)) { Margin = new Thickness(0, 4, 8, 0) };
                 _actions.Add(button);
                 buttons.Children.Add(button);
             }

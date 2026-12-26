@@ -41,11 +41,13 @@ public interface IIslandContext
     /// <summary>İçeriği ekler; aynı kimlik varsa günceller. Nerede duracağına ada karar verir.</summary>
     void Publish(IslandContent content);
 
+    /// <summary>İçeriği ve aynı kimlikli bildirimi kaldırır.</summary>
     void Remove(string contentId);
 
     /// <summary>Aynı kimlikli bildirim eskisinin yerine geçer.</summary>
     /// <param name="transient">Ada o an gösteremiyorsa sıraya girmez, atılır.</param>
-    void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false);
+    /// <param name="dropWhenHidden">Ada tam ekran yüzünden gizliyse sıraya girmez.</param>
+    void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false, bool dropWhenHidden = false);
 
     void Log(string message, Exception? error = null);
 }

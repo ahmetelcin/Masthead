@@ -31,7 +31,7 @@ public sealed class IslandWindow : Window
     private readonly PanelView _panel;
     private readonly ShadowWindow _shadow;
     private Size _lineSize;
-    private NoticeView? _notice;
+    private NoticeView? _notice, _under;
     private ClosedView? _closed, _miniClosed;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
@@ -123,13 +123,19 @@ public sealed class IslandWindow : Window
     private void ShowSide(IslandSnapshot snapshot)
     {
         var companion = snapshot.Companion;
-        if (companion is { Content.Lyrics: null })
+        if (snapshot.Under is { } under)
+        {
+            if (_under?.TryUpdate(under.Content) != true)
+                _under = new NoticeView(_view, under.Content);
+            Attach(_side, _side.Content.Show((IslandMode.Notification, under.Key), _under.Root), LyricsPlace.Below);
+        }
+        else if (companion is { Content.Lyrics: null })
         {
             if (_sidePage?.TryUpdate(companion) != true)
             {
                 _sidePage = Pages.Page.Create(companion, _view, _input);
-                int count = companion.Content.Sliders?.Count ?? 0;
-                _sidePage.Root.Height = 32 * (count <= 2 ? count : (count + 1) / 2);
+                if (companion.Content.Sliders?.Count is { } count)
+                    _sidePage.Root.Height = 32 * (count <= 2 ? count : (count + 1) / 2);
                 // Sütunlar üstteki sayfayla aynı hizada dursun.
                 _sidePage.Root.Margin = new Thickness(_theme.PagePadding, 12, _theme.PanelWidth - _theme.PagePadding - _theme.PageWidth, 12);
             }
