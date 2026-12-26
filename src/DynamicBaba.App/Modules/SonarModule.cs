@@ -10,7 +10,7 @@ namespace DynamicBaba.App.Modules;
 
 /// <summary>
 /// SteelSeries Sonar'ın ses kanalları ve medya EQ'su. Sonar değişiklikleri haber vermediği için
-/// okunur, ama yalnızca panel açıkken. Panel kapalıyken kanal sesini, Sonar'ın sanal aygıtlarının sesi haber verir. GG kapalıysa sessizce bekler.
+/// okunur, ama yalnızca panel açıkken. Ses değişikliğini ise Sonar'ın sanal aygıtları her zaman haber verir. GG kapalıysa sessizce bekler.
 /// </summary>
 public sealed class SonarModule : IIslandModule
 {
@@ -55,11 +55,11 @@ public sealed class SonarModule : IIslandModule
                 _retry = 0;
             }
 
-            if (_volumeChanged && !_open && _state is { Mode: SonarMode.Classic })
+            if (_volumeChanged && _state is { Mode: SonarMode.Classic })
             {
                 _volumeChanged = false;
                 await FollowVolumesAsync(ct);
-                await _wake.WaitAsync(ct);
+                await _wake.WaitAsync(_open ? ReadInterval : Timeout.InfiniteTimeSpan, ct);
                 continue;
             }
             _volumeChanged = false;
@@ -131,12 +131,12 @@ public sealed class SonarModule : IIslandModule
         return false;
     }
 
-    /// <summary>Klavyeden veya GG'den değiştirilen kanal sesini gösterir.</summary>
+    /// <summary>Klavyeden veya GG'den değiştirilen sesi izler; panel açıkken sayfada, kapalıyken bildirimle görünür.</summary>
     private async Task FollowVolumesAsync(CancellationToken ct)
     {
         await Task.Delay(MasterDelay, ct);
         bool masterMoved = false;
-        for (long last = Stopwatch.GetTimestamp(); !_open && Stopwatch.GetElapsedTime(last) < FollowTime; await Task.Delay(FollowInterval, ct))
+        for (long last = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(last) < FollowTime; await Task.Delay(FollowInterval, ct))
         {
             await _gate.WaitAsync(ct);
             try
@@ -148,7 +148,7 @@ public sealed class SonarModule : IIslandModule
                     continue;
                 last = Stopwatch.GetTimestamp();
                 masterMoved |= SonarContent.MasterChanged(state.Channels, channels);
-                if (!masterMoved && SonarContent.Notice(state.Channels, channels) is { } notice)
+                if (!_open && !masterMoved && SonarContent.Notice(state.Channels, channels) is { } notice)
                     _context!.Notify(notice, NoticeTime, transient: true);
                 Publish(state with { Channels = channels });
             }
