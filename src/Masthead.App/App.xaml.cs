@@ -154,7 +154,8 @@ public partial class App : System.Windows.Application
         var drops = new FileDrops();
         void Attach(IslandController island) => drops.Attach(island.Window, state, ShelfContent.Page,
             (x, y, ctrl) => island.CheckKey(over: true, x, y, ctrl, held: true), () => screens.Activate(island));
-        Attach(controller);
+        foreach (var island in screens.Islands)
+            Attach(island);
         screens.Added += Attach;
 
         var calendar = new CalendarLink(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "calendar.bin") : Option("calendarfile="));

@@ -55,6 +55,8 @@ internal sealed class IslandScreens
 
     public IslandController Last => _islands[^1];
 
+    public IReadOnlyList<IslandController> Islands => _islands;
+
     /// <summary>Farenin son geldiği ada; açılınca yalnızca o açılır.</summary>
     public IslandController Active { get; private set; }
 
@@ -64,7 +66,7 @@ internal sealed class IslandScreens
     /// <summary>Bağlı ekranlar değişti.</summary>
     public event Action? AvailableChanged;
 
-    /// <summary>Yeni bir ekranda ada açıldı; ilk ada için verilmez.</summary>
+    /// <summary>Yeni bir ekranda ada açıldı; baştan açılanlar için verilmez, onlar <see cref="Islands"/> içindedir.</summary>
     public event Action<IslandController>? Added;
 
     public void Set(ScreenChoice choice)
@@ -178,7 +180,11 @@ internal sealed class IslandScreens
             for (int i = 0; i < _islands.Count; i++)
                 _islands[i].MoveTo(picked[i]);
             while (_islands.Count < picked.Count)
-                Added?.Invoke(Add(picked[_islands.Count]));
+            {
+                // Ayrı satırda: dinleyen yokken "?." içindeki Add çağrılmaz, döngü bitmezdi.
+                var island = Add(picked[_islands.Count]);
+                Added?.Invoke(island);
+            }
             UpdateHidden();
         }
         _next = null;
