@@ -102,3 +102,11 @@ düzeni, adresler, kısayol) bu projelerden öğrenildi; kodları kopyalanmadı 
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0): Arctis GameBuds pil sorgusu
 - [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0): ASUS ısı ve fan sensör numaraları, ayar dosyası alanları, mod kısayolu
 - [SteelSeries-NET-API](https://github.com/DataNext27/SteelSeries-NET-API): Sonar'ın yerel adresleri
+
+## Lisans
+
+[MIT](LICENSE). Kullanılan paketler [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyasındadır.
+Site: <https://ahmetelcin.github.io/Masthead/>, gizlilik: <https://ahmetelcin.github.io/Masthead/privacy.html>.
+
+Masthead; Spotify, SteelSeries, ASUS, Google, Apple veya Microsoft ile bağlantılı değildir. Adlar sahiplerinin
+markalarıdır.

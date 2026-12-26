@@ -1,0 +1,44 @@
+# Üçüncü taraf bildirimleri
+
+Masthead'in kaynak koduna başka bir projeden kod alınmadı. Bu depoda aşağıdaki paketlerin kendisi de yoktur;
+derlerken NuGet'ten veya .NET SDK'dan gelirler.
+
+## Uygulamayla birlikte dağıtılanlar
+
+| Bileşen | Lisans | Telif |
+|---|---|---|
+| [C#/WinRT](https://github.com/microsoft/CsWinRT) (`WinRT.Runtime.dll`) | MIT | Copyright (c) Microsoft Corporation |
+| [.NET ve WPF](https://github.com/dotnet) | MIT | Copyright (c) .NET Foundation and Contributors |
+| Windows SDK .NET projeksiyonu (`Microsoft.Windows.SDK.NET.dll`) | [Microsoft Windows SDK lisansı](https://aka.ms/WinSDKLicenseURL) | © Microsoft Corporation |
+
+## Yalnızca testlerde kullanılanlar
+
+| Paket | Lisans | Telif |
+|---|---|---|
+| [xunit](https://github.com/xunit/xunit) 2.9.3, xunit.runner.visualstudio 3.1.4 | [Apache-2.0](https://licenses.nuget.org/Apache-2.0) | Copyright (C) .NET Foundation |
+| [coverlet.collector](https://github.com/coverlet-coverage/coverlet) 6.0.4 | MIT | Copyright (c) 2018 Toni Solarin-Sodara |
+| [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) 17.14.1 | MIT | Copyright (c) Microsoft Corporation |
+| [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) 13.0.3 (test paketleriyle gelir) | MIT | Copyright (c) 2007 James Newton-King |
+
+## MIT lisansının metni
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Yalnızca bilgi alınanlar
+
+[HeadsetControl](https://github.com/Sapd/HeadsetControl) ve [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0) ile
+[SteelSeries-NET-API](https://github.com/DataNext27/SteelSeries-NET-API) (MIT) projelerinden yalnızca protokol bilgisi
+(aygıt numaraları, bayt sırası, adresler, kısayol) öğrenildi. Kodları kopyalanmadı veya çevrilmedi.
+
+Hava verisi [Open-Meteo](https://open-meteo.com)'dan (CC BY 4.0), şarkı sözleri [LRCLIB](https://lrclib.net)'den gelir.

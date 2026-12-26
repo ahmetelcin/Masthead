@@ -60,6 +60,7 @@ dd { max-width: 60ch; margin: 0 0 18px; color: var(--soft); }
 .page-title p { margin: 0; }
 .policy { max-width: 720px; padding: 44px 0 72px; }
 .policy h2 { margin: 42px 0 10px; font-size: 24px; }
+.policy h3 { margin: 26px 0 8px; font-size: 18px; }
 .policy .lead { margin-top: 0; font-size: 20px; }
 .policy li { margin-bottom: 7px; }
 code { padding: 1px 6px; border-radius: 6px; background: #dce5e2; font: .88em Consolas, monospace; overflow-wrap: anywhere; }
