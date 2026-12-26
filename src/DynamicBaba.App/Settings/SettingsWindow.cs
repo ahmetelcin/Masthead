@@ -153,8 +153,11 @@ public sealed class SettingsWindow : Window
     {
         var apps = _notices.Apps;
         return Stack(
+            Tiles(1, [new SettingsTile("Windows balonlarını gizle", "\uE7ED", _notices.Settings.HideBanners, on => _notices.Set(_notices.Settings with { HideBanners = on }))
+                { Note = "Bildirimi yalnızca ada gösterir; arama ve alarmlar yine çıkar" }]),
             Tiles(1, [new SettingsTile("Metni gizle", "\uED1A", _notices.Settings.HideText, on => _notices.Set(_notices.Settings with { HideText = on }))
                 { Note = "Gönderen ve mesaj yerine yalnızca uygulamanın adı görünür" }]),
+            Note("Windows'ta Rahatsız etmeyin açıkken ada da bildirim göstermez; gelenler Bildirimler sayfasında birikir."),
             Heading("Bildirimi görünecek uygulamalar"),
             apps.Count == 0 ? Note("Henüz bildirim gönderen uygulama yok; gönderdikçe burada listelenir.")
                 : Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>

@@ -19,7 +19,8 @@ public sealed record ToastTarget(string Label, ToastActivation Activation, strin
 public sealed record ToastReply(string InputId, string Placeholder, string Argument);
 
 /// <summary>Bildirimin kendi tanımındaki tıklama hedefi ve düğmeler.</summary>
-public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Buttons, ToastReply? Reply = null)
+/// <param name="Scenario">Uygulamanın seçtiği tür (ör. <c>reminder</c>); normal bildirimde boş.</param>
+public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Buttons, ToastReply? Reply = null, string Scenario = "")
 {
     public static ToastXml Empty { get; } = new(null, []);
 
@@ -58,7 +59,7 @@ public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Bu
         return new ToastXml(
             Target("", (string?)root.Attribute("activationType"), (string?)root.Attribute("launch") ?? ""),
             [.. actions.Where(a => a.Input is null && a.Target!.Label.Length > 0 && (clear || a.Target.Activation == ToastActivation.Uri)).Select(a => a.Target!)],
-            reply);
+            reply, (string?)root.Attribute("scenario") ?? "");
     }
 
     private static ToastTarget? Target(string? label, string? type, string? argument) => type switch

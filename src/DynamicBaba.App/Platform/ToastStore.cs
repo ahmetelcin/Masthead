@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using DynamicBaba.Core.Notifications;
 
 namespace DynamicBaba.App.Platform;
 
@@ -47,6 +48,24 @@ internal sealed partial class ToastStore : IDisposable
     public (string AppId, string Xml)? Read(uint id) => Query(
         $"SELECT h.PrimaryId, n.Payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Id = {id} AND n.Type = 'toast'",
         row => (Text(row, 0), Text(row, 1)));
+
+    /// <summary>Son <paramref name="age"/> içinde gelenler, en yenisi başta.</summary>
+    public IReadOnlyList<RecentToast> Recent(TimeSpan age)
+    {
+        var found = new List<RecentToast>();
+        long since = (DateTimeOffset.UtcNow - age).ToFileTime();
+        _ = Query($"SELECT Id, ArrivalTime, Payload FROM Notification WHERE Type = 'toast' AND ArrivalTime > {since} ORDER BY ArrivalTime DESC", row =>
+        {
+            do
+            {
+                found.Add(new RecentToast((uint)sqlite3_column_int64(row, 0), DateTimeOffset.FromFileTime(sqlite3_column_int64(row, 1)),
+                    ToastXml.Parse(Text(row, 2)).Scenario));
+            }
+            while (sqlite3_step(row) == HasRow);
+            return true;
+        });
+        return found;
+    }
 
     private long? Version() => Query("PRAGMA data_version", row => (long?)sqlite3_column_int64(row, 0));
 

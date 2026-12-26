@@ -55,8 +55,9 @@ Uygulama bildirimden yanıtlamayı destekliyorsa ikinci menüde yazı kutusu ç�
 Yazarken ada açık kalır. Metin gizliyken kutu gösterilmez, çünkü kime yazıldığı görünmez.
 
 Hangi uygulamaların görüneceği ve metnin gizlenmesi ayarlardaki **Bildirimler** bölümündedir. Metinler
-yalnızca bellekte durur; dosyaya, günlüğe veya internete gitmez. Windows'un kendi balonu ayrıca çıkar,
-istenmiyorsa Windows'ta **Rahatsız etmeyin** açılır.
+yalnızca bellekte durur; dosyaya, günlüğe veya internete gitmez. Windows'un kendi
+balonu gizlenir (aynı bölümden açılır); arama ve alarmlar yine çıkar. Windows'ta **Rahatsız etmeyin** açıkken ada da
+bildirim göstermez, gelenler sayfada birikir.
 
 Düğmeler ve yeni bildirimin hemen fark edilmesi, Windows'un belgelenmemiş bildirim veritabanı
 (`wpndatabase.db`, yalnızca okunur) ile çalışır. O okunamazsa liste iki saniyede bir okunur.

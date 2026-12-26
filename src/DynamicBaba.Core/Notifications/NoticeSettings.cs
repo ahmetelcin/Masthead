@@ -2,7 +2,8 @@ namespace DynamicBaba.Core.Notifications;
 
 /// <param name="Hidden">Bildirimi adada hiç görünmeyen uygulamalar.</param>
 /// <param name="HideText">Gönderen ve metin yerine yalnızca uygulamanın adı.</param>
-public sealed record NoticeSettings(IReadOnlyList<NoticeApp> Hidden, bool HideText = false)
+/// <param name="HideBanners">Windows'un kendi balonu görünmez, bildirimi yalnızca ada gösterir.</param>
+public sealed record NoticeSettings(IReadOnlyList<NoticeApp> Hidden, bool HideText = false, bool HideBanners = true)
 {
     public static NoticeSettings Default { get; } = new([]);
 

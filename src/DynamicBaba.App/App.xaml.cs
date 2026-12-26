@@ -76,7 +76,10 @@ public partial class App : System.Windows.Application
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         AppDomain.CurrentDomain.UnhandledException += (_, a) =>
+        {
+            WindowsBanner.Release();
             FileLog.Write("app", "Beklenmeyen hata", a.ExceptionObject as Exception);
+        };
         TaskScheduler.UnobservedTaskException += (_, a) =>
         {
             FileLog.Write("app", "Gözlenmeyen görev hatası", a.Exception);

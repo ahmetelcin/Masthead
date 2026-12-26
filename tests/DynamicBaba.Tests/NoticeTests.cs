@@ -278,4 +278,21 @@ public class UnderTests
         _m.ScrollPage(1);
         Assert.Null(_m.Current.Companion);
     }
+
+    [Theory]
+    [InlineData("", true, 5, false)]
+    [InlineData("reminder", true, 5, false)] // Rahatsız etmeyin'i delen tür.
+    [InlineData("urgent", true, 5, false)]
+    [InlineData("incomingCall", true, 0, true)]
+    [InlineData("alarm", true, 5, true)]
+    [InlineData("alarm", true, 90, false)]
+    [InlineData("", false, 0, false)] // Ada henüz okumamış olabilir.
+    [InlineData("", false, 5, true)]
+    public void Windows_banner_stays_only_when_the_island_cannot_replace_it(string scenario, bool readable, int age, bool needed)
+    {
+        var now = DateTimeOffset.UnixEpoch.AddDays(1);
+        Assert.Equal(needed, BannerRule.Needed([new(7, now.AddSeconds(-age), scenario)], new HashSet<uint>(readable ? [7] : []), now));
+        Assert.Equal(scenario, ToastXml.Parse($"<toast scenario='{scenario}'/>").Scenario);
+        Assert.Equal("", ToastXml.Parse("<toast/>").Scenario);
+    }
 }

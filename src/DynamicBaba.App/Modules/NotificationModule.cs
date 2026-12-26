@@ -24,6 +24,8 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
     private IIslandContext? _context;
     private uint? _peeked, _copied;
     private string? _error;
+    private IReadOnlyList<RecentToast> _recent = [];
+    private IReadOnlySet<uint> _readable = new HashSet<uint>();
 
     public string Id => ModuleId;
 
@@ -41,6 +43,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             context.Log("Bildirim veritabanı açılamadı; liste arada bir okunacak, uygulamaların düğmeleri görünmeyecek");
 
         options.Changed += OnOptions;
+        WindowsBanner.Reopen();
         try
         {
             using var timer = new PeriodicTimer(_reader.CanWatch ? Watch : Poll);
@@ -52,6 +55,8 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                 if (changed || again)
                     await RefreshAsync(ct);
                 again = changed;
+                // Okunamayan durumda aramalar da fark edilmez; o zaman balonlar yerinde kalır.
+                WindowsBanner.Set(hidden: _reader.CanWatch && options.Settings.HideBanners && !BannerRule.Needed(_recent, _readable, DateTimeOffset.Now));
             }
             while (await timer.WaitForNextTickAsync(ct));
         }
@@ -66,7 +71,9 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         await _gate.WaitAsync(ct);
         try
         {
-            var notices = await _reader!.ReadAsync();
+            _recent = _reader!.Recent(BannerRule.Lifetime);
+            var notices = await _reader.ReadAsync();
+            _readable = notices.Select(n => n.Id).ToHashSet();
             if (onlyApp is not null)
                 notices = [.. notices.Where(n => n.App.Id == onlyApp)];
             options.Saw(notices.Select(n => n.App));
@@ -74,7 +81,9 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             var fresh = _inbox.Update(notices, settings, DateTimeOffset.Now);
             foreach (string gone in _inbox.TakeGone())
                 Withdraw(gone);
-            foreach (var burst in fresh.Reverse())
+            // Rahatsız etmeyin açıkken gelenler yalnızca sayfada birikir.
+            bool quiet = fresh.Count > 0 && DoNotDisturb.IsOn;
+            foreach (var burst in quiet ? [] : fresh.Reverse())
             {
                 if (NoticeContent.Buttons(burst, new(ModuleId, burst.ContentId), settings) is { } buttons)
                     _context!.Publish(buttons);
@@ -280,6 +289,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
 
     public ValueTask DisposeAsync()
     {
+        WindowsBanner.Release();
         _reader?.Dispose();
         return ValueTask.CompletedTask;
     }

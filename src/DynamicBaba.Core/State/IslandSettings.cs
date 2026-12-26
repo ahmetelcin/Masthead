@@ -27,7 +27,8 @@ public sealed record IslandSettings(
     private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null,
         string? LyricsMode = null, string? LyricsPlace = null,
         App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
-        Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null);
+        Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null,
+        bool ShowWindowsBanners = false);
 
     private sealed record App(string? Id, string? Name);
 
@@ -58,7 +59,8 @@ public sealed record IslandSettings(
         [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music),
         Lyrics?.Mode.ToString(), Lyrics?.Place.ToString(),
         Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false,
-        Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []]), Format);
+        Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []],
+        ShowWindowsBanners: Notices is { HideBanners: false }), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -82,7 +84,7 @@ public sealed record IslandSettings(
                     saved.LyricsMode is null && saved.LyricsPlace is null ? null : new LyricsSettings(
                         ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)),
                     new NoticeSettings([.. (saved.HiddenNoticeApps ?? []).Where(a => !string.IsNullOrEmpty(a?.Id))
-                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText),
+                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText, !saved.ShowWindowsBanners),
                     new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins))
                 : null;
         }

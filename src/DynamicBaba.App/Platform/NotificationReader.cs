@@ -32,6 +32,8 @@ internal sealed class NotificationReader : IDisposable
 
     public bool Changed() => _store?.Changed() ?? true;
 
+    public IReadOnlyList<RecentToast> Recent(TimeSpan age) => _store?.Recent(age) ?? [];
+
     public async Task<bool> RequestAccessAsync()
     {
         if (_listener.GetAccessStatus() == UserNotificationListenerAccessStatus.Allowed)

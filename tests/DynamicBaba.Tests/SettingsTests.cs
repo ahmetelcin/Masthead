@@ -44,12 +44,12 @@ public class SettingsTests
     [Fact]
     public void Notice_choices_round_trip()
     {
-        var read = IslandSettings.Parse(new IslandSettings([], null, [], Notices: new([new("chat", "Discord")], HideText: true)).Serialize())!.Notices!;
+        var read = IslandSettings.Parse(new IslandSettings([], null, [], Notices: new([new("chat", "Discord")], HideText: true, HideBanners: false)).Serialize())!.Notices!;
         Assert.Equal([new NoticeApp("chat", "Discord")], read.Hidden);
-        Assert.True(read.HideText);
+        Assert.Equal((true, false), (read.HideText, read.HideBanners));
         var old = IslandSettings.Parse("""{"hiddenNoticeApps":[null,{"name":"x"},{"id":"a"}]}""")!.Notices!;
         Assert.Equal([new NoticeApp("a", "a")], old.Hidden);
-        Assert.False(old.HideText);
+        Assert.Equal((false, true), (old.HideText, old.HideBanners));
     }
 
     [Theory]
