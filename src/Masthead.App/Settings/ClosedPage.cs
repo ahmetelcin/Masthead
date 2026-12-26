@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Masthead.App.Island;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Settings;
@@ -12,7 +13,7 @@ namespace Masthead.App.Settings;
 /// <summary>Kapalı adanın bölümleri: önce hapta bölüme, sonra altında ne duracağına basılır.</summary>
 internal sealed class ClosedPage : StackPanel
 {
-    private static readonly string[] Places = ["Sol", "Orta", "Sağ"];
+    private static readonly string[] Places = [Texts.Get("closed.left"), Texts.Get("closed.center"), Texts.Get("closed.right")];
 
     private readonly IslandStateMachine _state;
     private readonly ContentView _view;
@@ -50,10 +51,10 @@ internal sealed class ClosedPage : StackPanel
             Padding = new Thickness(3),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var reset = new Button { Content = "Varsayılana dön", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+        var reset = new Button { Content = Texts.Get("closed.reset"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
         reset.SetResourceReference(StyleProperty, "PlainButton");
         reset.Click += (_, _) => _state.SetLayouts(ClosedLayouts.Default);
-        Children.Add(SettingsParts.Segments("Ne zaman", [(false, "Boşta"), (true, "Müzik çalarken")], _music, music =>
+        Children.Add(SettingsParts.Segments(Texts.Get("closed.when"), [(false, Texts.Get("closed.idle")), (true, Texts.Get("closed.playing"))], _music, music =>
         {
             _music = music;
             Refresh();
@@ -127,7 +128,7 @@ internal sealed class ClosedPage : StackPanel
     private void ShowChoices()
     {
         var layout = Layout;
-        _heading.Text = $"{Places[_place]} bölümde";
+        _heading.Text = _place switch { 0 => Texts.Get("closed.leftHeading"), 1 => Texts.Get("closed.centerHeading"), _ => Texts.Get("closed.rightHeading") };
         _choices.Content = SettingsParts.Chips(Places[_place],
             Enum.GetValues<ClosedSlot>().Where(s => _music || !ClosedSlots.NeedsMusic(s)).Select(s => (s, ClosedSlots.Name(s))),
             layout.All.ElementAt(_place), slot =>

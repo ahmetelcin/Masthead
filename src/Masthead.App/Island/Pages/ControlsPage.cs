@@ -1,9 +1,9 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island.Pages;
@@ -57,5 +57,5 @@ public sealed class ControlsPage : Page
         ContentView.SetText(_value!, Percent(_bar.Value));
     }
 
-    private static string Percent(double value) => string.Create(CultureInfo.InvariantCulture, $"%{Math.Round(value * 100)}");
+    private static string Percent(double value) => Phrases.Percent((int)Math.Round(value * 100));
 }

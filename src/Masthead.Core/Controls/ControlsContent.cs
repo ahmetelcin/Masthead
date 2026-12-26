@@ -1,4 +1,5 @@
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Controls;
 
@@ -27,12 +28,12 @@ public static class ControlsContent
         var actions = new List<IslandAction>();
         Toggle(Wifi, "Wi-Fi", state.Wifi, "\uE701", "\uEB5E");
         Toggle(Bluetooth, "Bluetooth", state.Bluetooth, "\uE702", "\uE702");
-        Toggle(Microphone, "Mikrofon", state.Microphone, "\uE720", "\uF781");
-        actions.Add(new(Output, "Ses çıkışı", new("\uE7F5")));
-        actions.Add(new(Capture, "Ekran al", new("\uE7A8")));
-        actions.Add(new(Lock, "Kilitle", new("\uE72E")));
-        return new IslandContent(ContentId, "Hızlı denetimler", Icon: new("\uE9E9"), PanelOnly: true, Layout: IslandLayout.Controls, Actions: actions,
-            Sliders: state.Brightness is { } level ? [new(Brightness, "Parlaklık", level / 100.0)] : null)
+        Toggle(Microphone, Texts.Get("controls.microphone"), state.Microphone, "\uE720", "\uF781");
+        actions.Add(new(Output, Texts.Get("controls.output"), new("\uE7F5")));
+        actions.Add(new(Capture, Texts.Get("controls.capture"), new("\uE7A8")));
+        actions.Add(new(Lock, Texts.Get("controls.lock"), new("\uE72E")));
+        return new IslandContent(ContentId, Texts.Get("page.controls"), Icon: new("\uE9E9"), PanelOnly: true, Layout: IslandLayout.Controls, Actions: actions,
+            Sliders: state.Brightness is { } level ? [new(Brightness, Texts.Get("controls.brightness"), level / 100.0)] : null)
         {
             Sensors = state.Microphone == false ? SensorUse.Muted : SensorUse.None,
         };
@@ -40,14 +41,14 @@ public static class ControlsContent
         void Toggle(string id, string name, bool? on, string glyph, string offGlyph)
         {
             if (on is { } value)
-                actions.Add(new(id, state.Confirm == id ? "Kapat?" : name, new(value ? glyph : offGlyph), Selected: value));
+                actions.Add(new(id, state.Confirm == id ? Texts.Get("controls.confirm") : name, new(value ? glyph : offGlyph), Selected: value));
         }
     }
 
     /// <summary>Kapatması başka şeyi koparır: kulaklık veya internet gider.</summary>
     public static bool NeedsConfirm(string id) => id is Wifi or Bluetooth;
 
-    public static IslandContent Outputs(IReadOnlyList<OutputDevice> devices) => new(OutputsId, "Ses çıkışı", PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: Page,
+    public static IslandContent Outputs(IReadOnlyList<OutputDevice> devices) => new(OutputsId, Texts.Get("volume.output"), PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: Page,
         Actions: [.. devices.Where(d => !IsInternal(d.Name)).Take(ContentRules.MaxActions).Select(d => new IslandAction(OutputPrefix + d.Id, ShortName(d.Name), Selected: d.Selected))]);
 
     public static string? Chosen(string action) => action.StartsWith(OutputPrefix, StringComparison.Ordinal) ? action[OutputPrefix.Length..] : null;

@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Masthead.App.Modules;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island;
@@ -42,7 +43,7 @@ public sealed class BigMenu
             input.OpenMenu(_menu!.Page?.Key); // Menünün boyu yeniden ölçülsün.
         }, 11);
         var gear = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ => input.OpenSettings(), 15);
-        gear.Set(new IslandAction("settings", "Ayarlar", new IslandIcon("\uE713")));
+        gear.Set(new IslandAction("settings", Texts.Get("menu.settings"), new IslandIcon("\uE713")));
         DockPanel.SetDock(gear, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Left);
         var top = new DockPanel { Height = 30, LastChildFill = false, Children = { gear, _bar, _arrow } };
@@ -111,7 +112,7 @@ public sealed class BigMenu
         // Açık sayfa gizlilerdense seçili simgesi görünsün.
         bool open = menu.Hidden.Count > 0 && (_hiddenOpen || menu.Hidden.Any(e => e.Key == menu.Page?.Key));
         _hidden.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        _arrow.Set(new IslandAction("hidden", open ? "Gizlileri kapat" : "Gizlileri göster", new IslandIcon(open ? "\uE70E" : "\uE70D")));
+        _arrow.Set(new IslandAction("hidden", open ? Texts.Get("menu.hideOff") : Texts.Get("menu.showOff"), new IslandIcon(open ? "\uE70E" : "\uE70D")));
     }
 
     /// <summary>Program düğmeleri; boş olan ana sayfadır.</summary>
@@ -135,7 +136,7 @@ public sealed class BigMenu
             }
             for (int i = 0; i < _tabs.Count; i++)
             {
-                var (name, glyph) = pages[i] is { } page && PageList.Describe(page) is var info ? (info.Name, info.Glyph) : ("Ana sayfa", "\uE80F");
+                var (name, glyph) = pages[i] is { } page && PageList.Describe(page) is var info ? (info.Name, info.Glyph) : (Texts.Get("menu.home"), "\uE80F");
                 _tabs[i].Button.Set(new IslandAction("page", name, new IslandIcon(glyph), _tabs[i].Key == selected));
             }
         }

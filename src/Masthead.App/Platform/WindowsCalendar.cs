@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Masthead.Core.Calendar;
+using Masthead.Core.Languages;
 using Windows.ApplicationModel.Appointments;
 
 namespace Masthead.App.Platform;
@@ -23,7 +24,7 @@ internal sealed class WindowsCalendar
                 options.FetchProperties.Add(property);
             var found = await _store.FindAppointmentsAsync(from, to - from, options).OnPool();
             return [.. found.Where(a => !a.IsCanceledMeeting).Select(a => new CalendarEvent($"{a.LocalId}@{a.StartTime.UtcTicks}",
-                string.IsNullOrWhiteSpace(a.Subject) ? "Adsız etkinlik" : a.Subject.Trim(), a.StartTime, a.StartTime + a.Duration, a.AllDay,
+                string.IsNullOrWhiteSpace(a.Subject) ? Texts.Get("calendar.untitled") : a.Subject.Trim(), a.StartTime, a.StartTime + a.Duration, a.AllDay,
                 string.IsNullOrWhiteSpace(a.Location) ? null : a.Location.Trim()))];
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or TimeoutException or InvalidOperationException)

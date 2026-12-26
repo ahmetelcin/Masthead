@@ -60,7 +60,7 @@ public sealed partial record TimerState(TimeSpan? Length, TimeSpan Elapsed, Date
         return seconds >= 1 && seconds <= MaxLength.TotalSeconds ? TimeSpan.FromSeconds(Math.Round(seconds)) : null;
     }
 
-    [GeneratedRegex(@"^(?:(?<cm>\d{1,4}):(?<cs>[0-5]\d)|(?=\d)(?:(?<h>\d{1,2}(?:[.,]\d+)?)\s*(?:saat|sa)\s*)?(?:(?<m>\d{1,4}(?:[.,]\d+)?)\s*(?:dakika|dk|$)\s*)?(?:(?<s>\d{1,5})\s*(?:saniye|sn))?)$",
+    [GeneratedRegex(@"^(?:(?<cm>\d{1,4}):(?<cs>[0-5]\d)|(?=\d)(?:(?<h>\d{1,2}(?:[.,]\d+)?)\s*(?:saat|sa|hours?|hrs?|h)\s*)?(?:(?<m>\d{1,4}(?:[.,]\d+)?)\s*(?:dakika|dk|minutes?|mins?|m|$)\s*)?(?:(?<s>\d{1,5})\s*(?:saniye|sn|seconds?|secs?|s))?)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Typed();
 }

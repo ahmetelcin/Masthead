@@ -1,5 +1,5 @@
-using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Audio;
 
@@ -14,10 +14,10 @@ public static class VolumeContent
     /// <summary>Ses tuşlarını kendisi yöneten eklentiler bu sayfanın yerine geçer (<see cref="IslandContent.Replaces"/>).</summary>
     public static ContentKey Page { get; } = new("volume", ContentId);
 
-    public static IslandContent Build(VolumeState state) => new(ContentId, "Ses", state.Device, Icon(state),
+    public static IslandContent Build(VolumeState state) => new(ContentId, Texts.Get("page.volume"), state.Device, Icon(state),
         PanelOnly: true,
-        Sliders: [new IslandSlider(SliderId, "Ana ses", state.Level, new IslandAction(MuteAction, "Ana sesi sustur", Icon(state), state.Muted))],
-        Facts: [new IslandFact(ClosedSlot.Volume, state.Muted ? "Sessiz" : PercentText(state), Icon(state))]);
+        Sliders: [new IslandSlider(SliderId, Texts.Get("volume.master"), state.Level, new IslandAction(MuteAction, Texts.Get("volume.muteMaster"), Icon(state), state.Muted))],
+        Facts: [new IslandFact(ClosedSlot.Volume, state.Muted ? Texts.Get("volume.silent") : PercentText(state), Icon(state))]);
 
     /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? Notice(VolumeState? before, VolumeState now)
@@ -26,17 +26,17 @@ public static class VolumeContent
             return null;
         // Aygıt değişince ses düzeyi de değişir; önemli olan yeni aygıttır.
         if (before.Device != now.Device)
-            return new IslandContent("device", "Ses çıkışı", now.Device, Icon(now));
+            return new IslandContent("device", Texts.Get("volume.output"), now.Device, Icon(now));
         if (Percent(before) == Percent(now) && before.Muted == now.Muted)
             return null;
         // Kimliği sayfanınkidir: sayfanın yerine geçen varsa bu gösterge de susar.
-        return new IslandContent(ContentId, now.Muted ? "Sessiz" : PercentText(now),
+        return new IslandContent(ContentId, now.Muted ? Texts.Get("volume.silent") : PercentText(now),
             now.Device, Icon(now), now.Muted ? 0 : now.Level);
     }
 
     private static int Percent(VolumeState state) => (int)Math.Round(state.Level * 100);
 
-    private static string PercentText(VolumeState state) => string.Create(CultureInfo.InvariantCulture, $"%{Percent(state)}");
+    private static string PercentText(VolumeState state) => Phrases.Percent(Percent(state));
 
     private static IslandIcon Icon(VolumeState state) => LevelIcon(state.Level, state.Muted);
 

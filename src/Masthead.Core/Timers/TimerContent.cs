@@ -1,5 +1,6 @@
 using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Timers;
 
@@ -16,32 +17,32 @@ public static class TimerContent
     private static readonly IslandIcon Icon = new("\uE916");
 
     /// <summary>Hiçbir şey çalışmıyorken: seçenekler. Kapalı adada yer kaplamaz.</summary>
-    public static IslandContent Idle { get; } = new(ContentId, "Zamanlayıcı", Icon: Icon, PanelOnly: true, Layout: IslandLayout.Choices,
-        Actions: [.. Minutes.Select(m => new IslandAction($"{MinutesPrefix}{m}", $"{m} dk")), new IslandAction(StopwatchAction, "Kronometre")]);
+    public static IslandContent Idle => new(ContentId, Texts.Get("page.timer"), Icon: Icon, PanelOnly: true, Layout: IslandLayout.Choices,
+        Actions: [.. Minutes.Select(m => new IslandAction($"{MinutesPrefix}{m}", Phrases.Minutes(m))), new IslandAction(StopwatchAction, Texts.Get("timer.stopwatch"))]);
 
     /// <param name="attempt">Her gönderişte değişir ki kutu boşalsın.</param>
     /// <param name="failed">Yazılan süre anlaşılmadı.</param>
-    public static IslandContent Custom(int attempt, bool failed) => new(CustomId, "", failed ? "Anlayamadım. Örnek: 20, 1:30, 45 sn, 2 sa" : null,
+    public static IslandContent Custom(int attempt, bool failed) => new(CustomId, "", failed ? Texts.Get("timer.unclear") : null,
         PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: Page,
-        Reply: new IslandReply(string.Create(CultureInfo.InvariantCulture, $"length{attempt}"), "Kaç dakika? Ör. 20 veya 1:30"));
+        Reply: new IslandReply(string.Create(CultureInfo.InvariantCulture, $"length{attempt}"), Texts.Get("timer.hint")));
 
     public static IslandContent Build(TimerState state, DateTimeOffset now)
     {
         var elapsed = state.ElapsedAt(now);
-        var toggle = state.IsPaused ? new IslandAction(ToggleAction, "Sürdür", new("\uE768")) : new IslandAction(ToggleAction, "Duraklat", new("\uE769"));
-        var stop = new IslandAction(StopAction, "Bitir", new("\uE71A"));
+        var toggle = state.IsPaused ? new IslandAction(ToggleAction, Texts.Get("timer.resume"), new("\uE768")) : new IslandAction(ToggleAction, Texts.Get("action.pause"), new("\uE769"));
+        var stop = new IslandAction(StopAction, Texts.Get("timer.stop"), new("\uE71A"));
         double rate = state.IsPaused ? 0 : 1;
-        string? note = state.IsPaused ? "Duraklatıldı" : null;
+        string? note = state.IsPaused ? Texts.Get("timer.paused") : null;
         return state.Length is { } length
-            ? new IslandContent(ContentId, "Zamanlayıcı", note ?? Describe(length), Icon, Actions: [toggle, new IslandAction(AddAction, "+1 dk"), stop],
+            ? new IslandContent(ContentId, Texts.Get("page.timer"), note ?? Describe(length), Icon, Actions: [toggle, new IslandAction(AddAction, $"+{Phrases.Minutes(1)}"), stop],
                 Timeline: new IslandTimeline(length, elapsed, rate, Countdown: true), Facts: [Fact(length - elapsed, up: true)])
-            : new IslandContent(ContentId, "Kronometre", note, Icon, Actions: [toggle, stop],
+            : new IslandContent(ContentId, Texts.Get("timer.stopwatch"), note, Icon, Actions: [toggle, stop],
                 Timeline: new IslandTimeline(ContentRules.MaxDuration, elapsed, rate) { Endless = true }, Facts: [Fact(elapsed, up: false)]);
     }
 
     /// <param name="late">Ada kapalıyken dolmuş.</param>
     public static IslandContent Finished(TimeSpan length, bool late) =>
-        new(FinishedId, "Süre doldu", Describe(length) + (late ? " · ada kapalıyken" : ""), new IslandIcon("\uEA8F"));
+        new(FinishedId, Texts.Get("timer.finished"), Describe(length) + (late ? " · " + Texts.Get("timer.late") : ""), new IslandIcon("\uEA8F"));
 
     /// <summary>Kapalı adadaki bilgi dakikada bir değişir; o ana kadar beklenebilir.</summary>
     public static TimeSpan NextChange(TimerState state, DateTimeOffset now)
@@ -60,13 +61,12 @@ public static class TimerContent
     private static IslandFact Fact(TimeSpan time, bool up)
     {
         int minutes = (int)(up ? Math.Ceiling(time.TotalMinutes) : Math.Floor(time.TotalMinutes));
-        return new(ClosedSlot.Timer, minutes < 60 ? $"{minutes} dk" : $"{minutes / 60} sa {minutes % 60} dk", Icon);
+        return new(ClosedSlot.Timer, Phrases.HoursAndMinutes(minutes), Icon);
     }
 
     public static string Describe(TimeSpan length)
     {
-        string[] parts = [Part((int)length.TotalHours, "sa"), Part(length.Minutes, "dk"), Part(length.Seconds, "sn")];
-        return string.Join(' ', parts.Where(p => p.Length > 0));
-        static string Part(int value, string unit) => value == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{value} {unit}");
+        int minutes = (int)length.TotalMinutes;
+        return string.Join(' ', new[] { minutes == 0 ? null : Phrases.HoursAndMinutes(minutes), length.Seconds == 0 ? null : Texts.Count("time.seconds", length.Seconds) }.OfType<string>());
     }
 }

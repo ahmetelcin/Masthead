@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island.Pages;
@@ -23,7 +24,7 @@ public sealed class TimelineBar : DockPanel
     {
         _view = view;
         _current = entry.Content.Timeline!;
-        _bar = new DragBar("Süre", _current.CanSeek ? input : null, new ControlRef(entry.Key)) { Ink = view.Accent, Thickness = 4, Margin = new Thickness(8, 0, 8, 0) };
+        _bar = new DragBar(Texts.Get("name.time"), _current.CanSeek ? input : null, new ControlRef(entry.Key)) { Ink = view.Accent, Thickness = 4, Margin = new Thickness(8, 0, 8, 0) };
         _label = view.Text(FontSize, ContentView.Secondary, FontWeights.Normal);
         Children.Add(_label);
         if (!_current.Countdown)

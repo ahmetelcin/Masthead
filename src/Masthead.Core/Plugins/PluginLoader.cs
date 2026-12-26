@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 
 namespace Masthead.Core.Plugins;
@@ -46,18 +47,20 @@ public static class PluginLoader
         {
             var file = new FileInfo(Path.Combine(folder, PluginManifest.FileName));
             if (!file.Exists)
-                return new PluginInfo(name, null, "plugin.json yok");
+                return new PluginInfo(name, null, Missing(PluginManifest.FileName));
             if (file.Length > MaxManifest)
-                return new PluginInfo(name, null, "plugin.json çok büyük");
+                return new PluginInfo(name, null, Texts.Get("plugin.tooBig"));
             var manifest = PluginManifest.Parse(File.ReadAllText(file.FullName), name);
-            return new PluginInfo(name, manifest, taken.Contains(manifest.Id) ? "Bu kimlik adanın kendi programına ait"
-                : File.Exists(Path.Combine(folder, manifest.File)) ? null : $"{manifest.File} yok");
+            return new PluginInfo(name, manifest, taken.Contains(manifest.Id) ? Texts.Get("plugin.idTaken")
+                : File.Exists(Path.Combine(folder, manifest.File)) ? null : Missing(manifest.File));
         }
         catch (Exception e) when (e is PluginException or IOException or UnauthorizedAccessException)
         {
             return new PluginInfo(name, null, e.Message);
         }
     }
+
+    private static string Missing(string file) => Texts.Format("plugin.missing", ("file", file));
 
     /// <summary>DLL, modül başlatılınca yüklenir; yüklenemezse yalnızca o modül kapanır.</summary>
     public static IIslandModule Create(string root, PluginManifest manifest) =>
@@ -70,13 +73,13 @@ public static class PluginLoader
             var types = new Context(path).LoadFromAssemblyPath(path).GetExportedTypes()
                 .Where(t => t is { IsClass: true, IsAbstract: false } && t.IsAssignableTo(typeof(IIslandModule))).ToArray();
             if (types.Length != 1)
-                throw new PluginException($"DLL'de tek bir IIslandModule olmalı, {types.Length} tane var");
+                throw new PluginException(Texts.Format("plugin.oneModule", ("count", types.Length)));
             var module = (IIslandModule)Activator.CreateInstance(types[0])!;
-            return module.Id == id ? module : throw new PluginException($"Modülün kimliği {module.Id}, plugin.json'daki {id}");
+            return module.Id == id ? module : throw new PluginException(Texts.Format("plugin.idDiffers", ("module", module.Id), ("id", id)));
         }
         catch (Exception e) when (e is not PluginException)
         {
-            throw new PluginException("DLL yüklenemedi", e is TargetInvocationException { InnerException: { } inner } ? inner : e);
+            throw new PluginException(Texts.Get("plugin.dllFailed"), e is TargetInvocationException { InnerException: { } inner } ? inner : e);
         }
     }
 

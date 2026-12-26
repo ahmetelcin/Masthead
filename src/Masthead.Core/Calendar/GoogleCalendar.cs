@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Calendar;
 
@@ -39,7 +40,7 @@ public static class GoogleCalendar
             || At(Child(item, "start")) is not { } start || At(Child(item, "end")) is not { } end)
             return null;
         bool ours = Child(item, "extendedProperties") is { } extended && Child(extended, "private") is { } own && Text(own, Mark) is not null;
-        return new(new CalendarEvent(IdPrefix + id, Text(item, "summary") is { Length: > 0 } title ? title : "(Adsız)", start.At, end.At, start.AllDay,
+        return new(new CalendarEvent(IdPrefix + id, Text(item, "summary") is { Length: > 0 } title ? title : Texts.Get("calendar.untitled"), start.At, end.At, start.AllDay,
             Text(item, "location") is { Length: > 0 } place ? place : null), ours);
     }
 

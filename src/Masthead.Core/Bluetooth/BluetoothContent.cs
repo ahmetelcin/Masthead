@@ -1,5 +1,5 @@
-using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Power;
 
 namespace Masthead.Core.Bluetooth;
@@ -14,22 +14,20 @@ public static class BluetoothContent
 
     /// <returns>Bağlı aygıt yoksa <c>null</c>.</returns>
     public static IslandContent? Build(IReadOnlyCollection<BluetoothPeer> peers) => peers.Count == 0 ? null
-        : new IslandContent(ContentId, "Bluetooth", $"{peers.Count} aygıt bağlı", Icon, PanelOnly: true,
-            Rows: [.. peers.Select(p => new IslandRow(p.Id, p.Name, p.Battery is { } b ? Percent(b) : "Bağlı", p.Battery / 100.0, Icon))],
+        : new IslandContent(ContentId, "Bluetooth", Texts.Count("bluetooth.count", peers.Count), Icon, PanelOnly: true,
+            Rows: [.. peers.Select(p => new IslandRow(p.Id, p.Name, p.Battery is { } b ? Phrases.Percent(b) : Texts.Get("bluetooth.connected"), p.Battery / 100.0, Icon))],
             JoinTo: BatteryContent.Page);
 
     /// <summary>İki durum arasında bağlanan ve kopan aygıtların bildirimleri.</summary>
     public static IEnumerable<IslandContent> Notices(IReadOnlyCollection<BluetoothPeer> before, IReadOnlyCollection<BluetoothPeer> now)
     {
         foreach (var peer in now.ExceptBy(before.Select(p => p.Id), p => p.Id))
-            yield return Notice(peer, peer.Battery is { } b ? $"Bağlandı · {Percent(b)}" : "Bağlandı");
+            yield return Notice(peer, peer.Battery is { } b ? $"{Texts.Get("bluetooth.joined")} · {Phrases.Percent(b)}" : Texts.Get("bluetooth.joined"));
         foreach (var peer in before.ExceptBy(now.Select(p => p.Id), p => p.Id))
-            yield return Notice(peer, "Bağlantı kesildi");
+            yield return Notice(peer, Texts.Get("bluetooth.left"));
     }
 
     private static IslandContent Notice(BluetoothPeer peer, string text) => new(peer.Id, peer.Name, text, Icon);
 
     private static IslandIcon Icon => new("\uE702");
-
-    private static string Percent(int value) => string.Create(CultureInfo.InvariantCulture, $"%{value}");
 }

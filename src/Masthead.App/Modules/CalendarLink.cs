@@ -1,4 +1,5 @@
 using Masthead.App.Platform;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Modules;
 
@@ -20,7 +21,7 @@ public sealed class CalendarLink
     public Uri? Address { get; private set; }
 
     /// <summary>Ayarlarda görünen durum.</summary>
-    public string Status { get; private set; } = "Bağlanıyor…";
+    public string Status { get; private set; } = Texts.Get("calendar.connecting");
 
     public event Action? Changed;
 
@@ -31,10 +32,10 @@ public sealed class CalendarLink
     public string? Set(string text)
     {
         if (Parse(text) is not { } address)
-            return "Bu bir takvim bağlantısı değil. https:// ile başlamalı.";
+            return Texts.Get("calendar.notLink");
         if (!_file.Write(address.AbsoluteUri))
-            return "Bağlantı bu bilgisayara kaydedilemedi.";
-        (Address, Status) = (address, "Bağlanıyor…");
+            return Texts.Get("calendar.linkNotSaved");
+        (Address, Status) = (address, Texts.Get("calendar.connecting"));
         Changed?.Invoke();
         return null;
     }

@@ -1,4 +1,5 @@
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Audio;
 
@@ -17,9 +18,9 @@ public static class AppVolumeContent
 
     /// <returns>Ses açan uygulama yoksa <c>null</c>.</returns>
     public static IslandContent? Build(IReadOnlyList<AppVolume> apps) => apps.Count == 0 ? null
-        : new IslandContent(ContentId, "Uygulamalar", Icon: new IslandIcon("\uE71D"), PanelOnly: true, CompanionOf: new("volume", VolumeContent.ContentId),
+        : new IslandContent(ContentId, Texts.Get("volume.apps"), Icon: new IslandIcon("\uE71D"), PanelOnly: true, CompanionOf: new("volume", VolumeContent.ContentId),
             Sliders: [.. apps.OrderByDescending(a => a.Active).Take(MaxApps).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(a => new IslandSlider(a.Id, a.Name, a.Level, new IslandAction(MutePrefix + a.Id, $"{a.Name} sustur",
+                .Select(a => new IslandSlider(a.Id, a.Name, a.Level, new IslandAction(MutePrefix + a.Id, Texts.Format("volume.muteApp", ("name", a.Name)),
                     a.Muted ? new IslandIcon("\uE74F") : a.Icon is { } png ? new IslandIcon(Png: png) : new IslandIcon("\uE767"), a.Muted)))]);
 
     /// <returns>Sustur düğmesi değilse <c>null</c>.</returns>

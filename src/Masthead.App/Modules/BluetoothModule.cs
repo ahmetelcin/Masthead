@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Masthead.App.Platform;
 using Masthead.Core.Bluetooth;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
@@ -97,7 +98,7 @@ public sealed class BluetoothModule : IIslandModule
     {
         string container = device.Properties.TryGetValue(ContainerId, out object? value) && value is Guid id ? id.ToString()
             : device.Id[^Math.Min(device.Id.Length, ContentRules.MaxId)..];
-        _links[device.Id] = (container, device.Name is { Length: > 0 } name ? name : "Bluetooth aygıtı");
+        _links[device.Id] = (container, device.Name is { Length: > 0 } name ? name : Texts.Get("bluetooth.device"));
         Changed();
     }
 

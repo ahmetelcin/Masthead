@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Web;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Platform;
 
@@ -80,9 +81,9 @@ internal sealed class LoopbackAnswer : IDisposable
             string[] line = Encoding.ASCII.GetString(buffer, 0, length).Split("\r\n", 2)[0].Split(' ');
             if (line is ["GET", var path, ..] && path.StartsWith("/?", StringComparison.Ordinal) && HttpUtility.ParseQueryString(path[2..]) is var query && query["state"] == state)
                 found = query;
-            string text = found is null ? "Bu sayfa bir Masthead girişine ait değil."
-                : found["code"] is null ? "İzin verilmedi. Bu sekmeyi kapatabilirsin." : "Tamam, Masthead'e dönebilirsin. Bu sekmeyi kapatabilirsin.";
-            byte[] body = Encoding.UTF8.GetBytes($"<!doctype html><html lang=\"tr\"><meta charset=\"utf-8\"><title>Masthead</title>"
+            string text = found is null ? Texts.Get("signInPage.unknown")
+                : found["code"] is null ? Texts.Get("signInPage.denied") : Texts.Get("signInPage.done");
+            byte[] body = Encoding.UTF8.GetBytes($"<!doctype html><html lang=\"{Language.Code}\"><meta charset=\"utf-8\"><title>Masthead</title>"
                 + $"<body style=\"font:18px 'Segoe UI',sans-serif;background:#c9d6d3;color:#14201e;display:grid;place-items:center;height:90vh\"><p>{text}</p></body></html>");
             string head = $"HTTP/1.1 {(found is null ? "404 Not Found" : "200 OK")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\n"
                 + "Referrer-Policy: no-referrer\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island;
 
@@ -51,7 +52,7 @@ public sealed class ReplyBox : Border
         };
         AutomationProperties.SetName(_text, reply.Placeholder);
         _send = new ActionButton(view, "IslandSmallButton", showLabel: false, _ => Send(), 12) { Margin = new Thickness(0, 0, 5, 0), Visibility = Visibility.Collapsed };
-        _send.Set(new IslandAction("send", "Gönder", new IslandIcon("\uE724")));
+        _send.Set(new IslandAction("send", Texts.Get("action.send"), new IslandIcon("\uE724")));
         DockPanel.SetDock(_send, Dock.Right);
         Child = new DockPanel { Children = { _send, new Grid { Background = Brushes.Transparent, Children = { _hint, _text } } } };
 

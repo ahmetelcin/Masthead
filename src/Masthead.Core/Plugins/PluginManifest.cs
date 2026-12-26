@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Plugins;
 
@@ -29,19 +30,19 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
         }
         catch (JsonException e)
         {
-            throw new PluginException("plugin.json okunamadı", e);
+            throw new PluginException(Texts.Get("plugin.unreadable"), e);
         }
         if (saved is null)
-            throw new PluginException("plugin.json boş");
+            throw new PluginException(Texts.Get("plugin.empty"));
         if (saved.Api != CurrentApi)
-            throw new PluginException($"Eklenti sürümü uymuyor: api {saved.Api}, adanınki {CurrentApi}");
+            throw new PluginException(Texts.Format("plugin.api", ("api", saved.Api), ("own", CurrentApi)));
         if (saved.Id is not { Length: > 0 and <= MaxId } id || !id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
-            throw new PluginException("id yalnızca küçük harf, rakam ve tire içerebilir");
+            throw new PluginException(Texts.Get("plugin.idLetters"));
         if (id != folder)
-            throw new PluginException($"id ({id}) klasörün adıyla aynı olmalı");
+            throw new PluginException(Texts.Format("plugin.idFolder", ("id", id)));
         // Klasörün dışındaki bir dosya gösterilemesin.
         if (saved.File is not { } file || file != Path.GetFileName(file) || !file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            throw new PluginException("file, aynı klasördeki bir DLL'in adı olmalı");
+            throw new PluginException(Texts.Get("plugin.file"));
         var pages = (saved.Pages ?? []).OfType<SavedPage>().Where(p => !string.IsNullOrWhiteSpace(p.Id)).DistinctBy(p => p.Id).Take(MaxPages);
         string name = Text(saved.Name) ?? id;
         return new PluginManifest(id, name, Text(saved.Version) ?? "?", file,

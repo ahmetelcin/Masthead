@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island;
 
@@ -85,7 +86,7 @@ public sealed class SourceStrip : Border
             return;
         var more = _view.Text(10.5, ContentView.Secondary, FontWeights.SemiBold, $"+{_sources.Count - shown.Length}");
         more.HorizontalAlignment = HorizontalAlignment.Center;
-        Add(more, "Diğer kaynaklar", () =>
+        Add(more, Texts.Get("media.sources"), () =>
         {
             _group = (_group + 1) % SourceGroups.Count(_sources.Count);
             Build();

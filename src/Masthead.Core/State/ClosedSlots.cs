@@ -1,4 +1,5 @@
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.State;
 
@@ -31,23 +32,7 @@ public static class ClosedSlots
     /// <summary>Bir şarkı çalmadan anlamı olmayan bölümler.</summary>
     public static bool NeedsMusic(ClosedSlot slot) => slot is ClosedSlot.Cover or ClosedSlot.Title or ClosedSlot.Bars;
 
-    public static string Name(ClosedSlot slot) => slot switch
-    {
-        ClosedSlot.Time => "Saat",
-        ClosedSlot.Date => "Tarih",
-        ClosedSlot.Laptop => "Laptop pili",
-        ClosedSlot.Earbuds => "Kulaklık pili",
-        ClosedSlot.Volume => "Ses",
-        ClosedSlot.Mode => "Güç modu",
-        ClosedSlot.Cpu => "İşlemci ısısı",
-        ClosedSlot.Timer => "Zamanlayıcı",
-        ClosedSlot.Event => "Sıradaki etkinlik",
-        ClosedSlot.Weather => "Hava",
-        ClosedSlot.Cover => "Kapak",
-        ClosedSlot.Title => "Şarkı adı",
-        ClosedSlot.Bars => "Müzik çubukları",
-        _ => "Boş",
-    };
+    public static string Name(ClosedSlot slot) => Texts.Get($"slot.{slot}");
 
     /// <param name="song">Çalan veya duraklatılmış müzik; yoksa <c>null</c>.</param>
     public static ClosedFace Build(ClosedLayout layout, IReadOnlyList<ContentEntry> contents, IslandContent? song)

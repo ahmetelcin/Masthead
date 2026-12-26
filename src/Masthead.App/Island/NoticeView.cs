@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island;
 
@@ -35,7 +36,7 @@ public sealed class NoticeView
                 _text.MaxWidth = 130;
                 head.Children.Add(_text);
             }
-            _bar = new DragBar("Düzey") { Ink = view.Accent, Smooth = true, Thickness = 4, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
+            _bar = new DragBar(Texts.Get("name.level")) { Ink = view.Accent, Smooth = true, Thickness = 4, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
             lines = new StackPanel { Width = 180, Children = { head, _bar } };
         }
         else

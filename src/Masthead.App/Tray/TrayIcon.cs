@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Masthead.App.Modules;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Tray;
@@ -14,11 +15,11 @@ public sealed class TrayIcon : IDisposable
 
     public TrayIcon(IslandStateMachine state, TestModule test, Action openSettings, Action exit)
     {
-        var show = new ToolStripMenuItem("Adayı göster", null,
+        var show = new ToolStripMenuItem(Texts.Get("general.show"), null,
             (_, _) => state.SetHidden(HideReasons.User, !state.Hidden.HasFlag(HideReasons.User)));
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([show, new ToolStripMenuItem("Ayarlar", null, (_, _) => openSettings()), new ToolStripSeparator(),
-            new ToolStripMenuItem("Çıkış", null, (_, _) => exit())]);
+        _menu.Items.AddRange([show, new ToolStripMenuItem(Texts.Get("menu.settings"), null, (_, _) => openSettings()), new ToolStripSeparator(),
+            new ToolStripMenuItem(Texts.Get("tray.exit"), null, (_, _) => exit())]);
         _menu.Opening += (_, _) => show.Checked = !state.Hidden.HasFlag(HideReasons.User);
         AddTests(state, test);
 

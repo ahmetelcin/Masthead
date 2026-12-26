@@ -10,6 +10,7 @@ using System.Text.Json;
 using Masthead.App.Logging;
 using Masthead.App.Platform;
 using Masthead.Core.Calendar;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Modules;
 
@@ -83,7 +84,7 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
         if (client is null || SignedIn || SigningIn)
             return;
         using var stop = _signingIn = new CancellationTokenSource(SignInTime);
-        Report("Tarayıcıda Google hesabını seç ve izin ver.");
+        Report(Texts.Get("google.choose"));
         string result;
         try
         {
@@ -91,15 +92,15 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
             string state = Random(), verifier = Random();
             openPage(new Uri(_signInPage + GoogleCalendar.SignInQuery(client.Id, answer.Address, state, Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))))));
             var query = await answer.WaitAsync(state, stop.Token);
-            result = query["code"] is { } code ? await ExchangeAsync(code, verifier, answer.Address, stop.Token) : "İzin verilmedi.";
+            result = query["code"] is { } code ? await ExchangeAsync(code, verifier, answer.Address, stop.Token) : Texts.Get("google.denied");
         }
         catch (OperationCanceledException)
         {
-            result = "Giriş tamamlanmadı.";
+            result = Texts.Get("google.unfinished");
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or SocketException or Win32Exception)
         {
-            result = "Google'a şu an ulaşılamıyor, biraz sonra yeniden dene.";
+            result = Texts.Get("google.tryLater");
             FileLog.Write("google", $"Giriş yapılamadı: {Reason(e)}");
         }
         _signingIn = null;
@@ -118,22 +119,22 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
         if (status != HttpStatusCode.OK || Text(doc, "refresh_token") is not { } refresh)
         {
             FileLog.Write("google", $"Giriş reddedildi: {(int)status} {Text(doc, "error")}");
-            return "Google girişi kabul etmedi, yeniden dene.";
+            return Texts.Get("google.rejected");
         }
         // İzin sayfasındaki kutu işaretlenmeden de devam edilebiliyor.
         if (Text(doc, "scope")?.Split(' ').Contains(GoogleCalendar.Scope, StringComparer.Ordinal) != true)
         {
             await RevokeAsync(refresh);
-            return "Takvim izni verilmedi. Yeniden girip izin sayfasındaki takvim kutusunu işaretle.";
+            return Texts.Get("google.noCalendar");
         }
         if (!_file.Write(refresh))
         {
             await RevokeAsync(refresh);
-            return "Giriş bu bilgisayara kaydedilemedi.";
+            return Texts.Get("google.notSaved");
         }
         Keep(doc);
         _refresh = refresh;
-        return "Bağlı";
+        return Texts.Get("general.connected");
     }
 
     /// <summary>Google'daki izni de kaldırır; internet yoksa yalnızca buradaki anahtar silinir.</summary>
@@ -142,7 +143,7 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
         string? refresh = _refresh;
         Forget("");
         if (refresh is not null && !await RevokeAsync(refresh))
-            Report("Çıkış yapıldı, ama Google'a ulaşılamadı. İzni myaccount.google.com/permissions sayfasından da kaldırabilirsin.");
+            Report(Texts.Get("google.revokeFailed"));
     }
 
     private async Task<bool> RevokeAsync(string token)
@@ -207,7 +208,7 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
             {
                 // Beklerken çıkış yapılmış olabilir.
                 if (_refresh == refresh)
-                    Forget("Google oturumu kapanmış, yeniden giriş yap.");
+                    Forget(Texts.Get("google.expired"));
                 return null;
             }
             if (status != HttpStatusCode.OK)

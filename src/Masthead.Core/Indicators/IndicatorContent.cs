@@ -1,5 +1,5 @@
-using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Indicators;
 
@@ -26,8 +26,8 @@ public static class IndicatorContent
     /// <param name="before">Önceki yüzde; ilk okumada <c>null</c>.</param>
     /// <returns>Değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? Brightness(int? before, int now) => before is null || before == now ? null
-        : new IslandContent("brightness", string.Create(CultureInfo.InvariantCulture, $"%{now}"), "Parlaklık",
+        : new IslandContent("brightness", Phrases.Percent(now), Texts.Get("controls.brightness"),
             new IslandIcon(now <= 33 ? "\uEC8A" : "\uE706"), now / 100.0);
 
-    private static IslandContent Lock(string id, string name, bool on, string glyph) => new(id, name, on ? "Açık" : "Kapalı", new IslandIcon(glyph));
+    private static IslandContent Lock(string id, string name, bool on, string glyph) => new(id, name, on ? Texts.Get("indicator.on") : Texts.Get("indicator.off"), new IslandIcon(glyph));
 }

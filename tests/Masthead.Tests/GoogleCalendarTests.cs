@@ -20,7 +20,7 @@ public class GoogleCalendarTests
         Assert.Equal("p2", next);
         Assert.Equal([true, false], events.Select(e => e.Ours));
         Assert.Equal(new CalendarEvent("google:a", "Maç", Start, Start.AddHours(1), Place: "Salon"), events[0].Event);
-        Assert.Equal(("(Adsız)", true), (events[1].Event.Title, events[1].Event.AllDay));
+        Assert.Equal(("Adsız etkinlik", true), (events[1].Event.Title, events[1].Event.AllDay));
         Assert.True(events[1].Event.IsOn(new DateOnly(2026, 12, 28)));
         Assert.False(events[1].Event.IsOn(new DateOnly(2026, 12, 29)));
     }

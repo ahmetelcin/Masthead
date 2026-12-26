@@ -1,5 +1,6 @@
 using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Weather;
 
@@ -9,12 +10,11 @@ public static class WeatherContent
     public const string ModuleId = "weather", ContentId = "now";
     public const int HourCount = 8, DayCount = 5;
 
-    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     public static ContentKey Page { get; } = new(ModuleId, ContentId);
 
     /// <summary>Şehir seçilmemişken veya hava alınamamışken.</summary>
-    public static IslandContent Empty(string reason) => new(ContentId, "Hava durumu", reason, new IslandIcon("\uE753"), PanelOnly: true);
+    public static IslandContent Empty(string reason) => new(ContentId, Texts.Get("page.weather"), reason, new IslandIcon("\uE753"), PanelOnly: true);
 
     public static IslandContent Build(WeatherPlace place, WeatherReport report, DateTimeOffset now)
     {
@@ -24,11 +24,11 @@ public static class WeatherContent
         var hours = report.Hours.Where(h => h.At > now).Take(HourCount)
             .Select((h, i) => new IslandRow($"h{i}", h.At.ToString("HH:mm", CultureInfo.InvariantCulture), Degrees(h.Degrees), Icon: Icon(h.Code, h.IsDay)));
         var days = report.Days.Where(d => d.Date >= today).Take(DayCount)
-            .Select((d, i) => new IslandRow($"d{i}", d.Date == today ? "Bugün" : d.Date.ToString("dddd", Turkish), $"{Degrees(d.High)} / {Degrees(d.Low)}", Icon: Icon(d.Code, true), Note: Name(d.Code)));
+            .Select((d, i) => new IslandRow($"d{i}", d.Date == today ? Texts.Get("date.today") : d.Date.ToString("dddd", Language.Culture), $"{Degrees(d.High)} / {Degrees(d.Low)}", Icon: Icon(d.Code, true), Note: Name(d.Code)));
         return new IslandContent(ContentId, Degrees(report.Degrees), Name(report.Code), icon, PanelOnly: true, Layout: IslandLayout.Weather,
             Facts: [new(ClosedSlot.Weather, Degrees(report.Degrees), icon)])
         {
-            Weather = new IslandWeather(place.Name, $"Hissedilen {Degrees(report.Feels)}", [.. hours], [.. days]),
+            Weather = new IslandWeather(place.Name, Texts.Format("weather.feels", ("degrees", Degrees(report.Feels))), [.. hours], [.. days]),
         };
     }
 
@@ -37,23 +37,23 @@ public static class WeatherContent
 
     public static string Name(int code) => code switch
     {
-        0 => "Açık",
-        1 => "Az bulutlu",
-        2 => "Parçalı bulutlu",
-        3 => "Bulutlu",
-        45 or 48 => "Sisli",
-        51 or 53 or 55 => "Çisenti",
-        56 or 57 or 66 or 67 => "Dondurucu yağmur",
-        61 => "Hafif yağmur",
-        63 => "Yağmurlu",
-        65 => "Kuvvetli yağmur",
-        71 => "Hafif kar",
-        73 or 77 => "Karlı",
-        75 => "Yoğun kar",
-        80 or 81 or 82 => "Sağanak yağış",
-        85 or 86 => "Kar sağanağı",
-        95 or 96 or 99 => "Gök gürültülü",
-        _ => "Bilinmiyor",
+        0 => Texts.Get("weather.clear"),
+        1 => Texts.Get("weather.mostlyClear"),
+        2 => Texts.Get("weather.partlyCloudy"),
+        3 => Texts.Get("weather.cloudy"),
+        45 or 48 => Texts.Get("weather.fog"),
+        51 or 53 or 55 => Texts.Get("weather.drizzle"),
+        56 or 57 or 66 or 67 => Texts.Get("weather.freezingRain"),
+        61 => Texts.Get("weather.lightRain"),
+        63 => Texts.Get("weather.rain"),
+        65 => Texts.Get("weather.heavyRain"),
+        71 => Texts.Get("weather.lightSnow"),
+        73 or 77 => Texts.Get("weather.snow"),
+        75 => Texts.Get("weather.heavySnow"),
+        80 or 81 or 82 => Texts.Get("weather.showers"),
+        85 or 86 => Texts.Get("weather.snowShowers"),
+        95 or 96 or 99 => Texts.Get("weather.thunder"),
+        _ => Texts.Get("weather.unknown"),
     };
 
     /// <summary>Simge yazı tipinde kar tanesi yok; karın yerini soğuk termometre tutar.</summary>

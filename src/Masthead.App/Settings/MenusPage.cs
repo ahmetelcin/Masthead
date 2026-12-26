@@ -4,6 +4,7 @@ using System.Windows.Media;
 using Masthead.App.Island;
 using Masthead.App.Modules;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.State;
 
@@ -28,7 +29,7 @@ internal sealed class MenusPage : StackPanel
         (_state, _switches) = (state, switches);
         _preview = new IslandPreview(view, tint);
         _grid = new SortableTiles(3, Move);
-        Children.Add(SettingsParts.Segments("Menü", [(PageMenu.Small, "Küçük ada"), (PageMenu.Big, "Büyük menü")], _menu, menu =>
+        Children.Add(SettingsParts.Segments(Texts.Get("menus.menu"), [(PageMenu.Small, Texts.Get("menus.small")), (PageMenu.Big, Texts.Get("menu.big"))], _menu, menu =>
         {
             _menu = menu;
             RefreshTiles();
@@ -82,17 +83,17 @@ internal sealed class MenusPage : StackPanel
             if (!_tiles.TryGetValue(key, out var tile))
                 _tiles[key] = tile = new SettingsTile(known[key].Name, known[key].Glyph, Lit(key), on => Set(key, on));
             tile.IsChecked = Lit(key);
-            tile.Note = !_switches.IsOn(key.ModuleId) ? "Program kapalı, basınca açılır"
+            tile.Note = !_switches.IsOn(key.ModuleId) ? Texts.Get("menus.programOff")
                 : _state.Available.Any(e => e.Key == key) ? null
-                : _state.Available.FirstOrDefault(e => e.Content.Replaces == key) is { } page ? $"{PageList.Describe(page).Name} sayfasında" : known[key].Note;
+                : _state.Available.FirstOrDefault(e => e.Content.Replaces == key) is { } page ? Texts.Format("menus.onPage", ("name", PageList.Describe(page).Name)) : known[key].Note;
         }
         if (!keys.SequenceEqual(_keys))
         {
             _keys = keys;
             _grid.Set(keys.Select(k => _tiles[k]));
         }
-        _note.Text = "Basınca açılır veya kapanır, sürükleyince sırası değişir. Sıra iki menüde de aynıdır."
-            + (_menu == PageMenu.Big ? " Kapalı olanlar büyük menüde ok tuşunun arkasında durur." : "");
+        _note.Text = Texts.Get("menus.note")
+            + (_menu == PageMenu.Big ? " " + Texts.Get("menus.noteBig") : "");
     }
 
     /// <summary>Açılmamış eklentinin sayfası burada yer kaplamaz.</summary>

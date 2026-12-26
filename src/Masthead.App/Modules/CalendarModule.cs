@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Masthead.App.Platform;
 using Masthead.Core.Calendar;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Microsoft.Win32;
 
@@ -84,13 +85,13 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             var online = IcalReader.Parse(Encoding.UTF8.GetString(await _http.GetByteArrayAsync(address, ct)));
             // Bozuk yanıt, eldeki takvimi silmesin.
             _online = online ?? _online;
-            (status, _readAgain) = (online is null ? "Bağlantı bir takvim vermiyor. iCal biçimindeki gizli adresi yapıştırdığından emin ol." : "Bağlı", Refresh);
+            (status, _readAgain) = (online is null ? Texts.Get("calendar.notCalendar") : Texts.Get("general.connected"), Refresh);
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
         {
             var code = (e as HttpRequestException)?.StatusCode;
             bool refused = code is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.Gone;
-            (status, _readAgain) = (refused ? "Takvim bu bağlantıyı kabul etmiyor; adresi yenilenmiş olabilir." : "Takvime şu an ulaşılamıyor, yeniden denenecek.", refused ? Refresh : Retry);
+            (status, _readAgain) = (refused ? Texts.Get("calendar.refused") : Texts.Get("calendar.unreachable"), refused ? Refresh : Retry);
             _context!.Log($"Takvim okunamadı: {code?.ToString() ?? e.GetType().Name}"); // İleti adresi taşıyabilir, yazılmaz.
         }
         _readAt = Stopwatch.GetTimestamp();
@@ -130,12 +131,12 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
                 events = await FetchAsync(shown, ct);
                 if (events is null)
                     return; // İzin kaldırılmış; hesap bunu söyledi.
-                (status, again) = ("Bağlı", Refresh);
+                (status, again) = (Texts.Get("general.connected"), Refresh);
             }
             catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
             {
                 bool refused = (e as HttpRequestException)?.StatusCode == HttpStatusCode.Forbidden;
-                (status, again) = (refused ? "Google Takvim isteği kabul etmiyor." : "Google Takvim'e şu an ulaşılamıyor, yeniden denenecek.", refused ? Refresh : Retry);
+                (status, again) = (refused ? Texts.Get("google.refused") : Texts.Get("google.unreachable"), refused ? Refresh : Retry);
                 _context!.Log($"Google Takvim okunamadı: {GoogleAccount.Reason(e)}");
             }
             lock (_gate)
@@ -199,7 +200,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             reason = GoogleAccount.Reason(e);
         }
         _context!.Log($"Google'a eklenemedi: {reason}");
-        ShowFailure("Google'a eklenemedi", $"{added.Title} adada duruyor");
+        ShowFailure(Texts.Get("google.notAdded"), Texts.Format("calendar.kept", ("name", added.Title)));
     }
 
     private async Task RemoveFromGoogleAsync(string googleId, CancellationToken ct)
@@ -232,7 +233,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             reason = GoogleAccount.Reason(e);
         }
         _context!.Log($"Google'dan silinemedi: {reason}");
-        ShowFailure("Google'dan silinemedi", removed.Event.Title);
+        ShowFailure(Texts.Get("google.notDeleted"), removed.Event.Title);
     }
 
     /// <summary>Menü açıkken hap görünmez; sorun yazı kutusunda da yazar.</summary>
@@ -284,9 +285,9 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
         // Aynı etkinlik birkaç yerden gelebilir. Google'dan gelen önce: Masthead'in eklediği oradan silinebilir. Takvimden gelen,
         // adadakinden önce: adadan silinse de orada kalacağı için silme düğmesi olmaz.
         _events = [.. _google.Select(e => e.Event).Concat(_read.Where(e => !_deleted.Contains(Same(e)))).Concat(_own.All).DistinctBy(Same)];
-        string empty = _events.Length > 0 || _online is not null || google.SignedIn && _googleMonth is not null ? "Etkinlik yok"
-            : google.SignedIn ? "Google Takvim okunuyor…"
-            : link.Address is null ? "Etkinlik yok. Google Takvim'i Ayarlar › Genel'den bağlayabilirsin."
+        string empty = _events.Length > 0 || _online is not null || google.SignedIn && _googleMonth is not null ? Texts.Get("calendar.none")
+            : google.SignedIn ? Texts.Get("google.reading")
+            : link.Address is null ? Texts.Get("calendar.connectHint")
             : link.Status;
         var own = _own.All.Select(e => e.Id).Concat(_google.Where(e => e.Ours).Select(e => e.Event.Id)).ToHashSet(StringComparer.Ordinal);
         _context!.Publish(CalendarContent.Build(_events, _selected, _selected, DateTimeOffset.Now, empty, own, _attempt, _problem));

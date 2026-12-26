@@ -1,3 +1,4 @@
+using Masthead.Core.Languages;
 using Masthead.Core.Plugins;
 
 namespace Masthead.Core.Modules;
@@ -27,7 +28,7 @@ public sealed class ModuleSwitches
         _plugins = new(plugins ?? [], StringComparer.Ordinal);
         host.Faulted += (id, e) =>
         {
-            _faults[id] = e is PluginException ? e.Message : "Hata verip kapandı";
+            _faults[id] = e is PluginException ? e.Message : Texts.Get("module.failed");
             Faulted?.Invoke();
         };
     }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island.Pages;
 
@@ -38,7 +39,7 @@ public sealed class PlainPage : Page
         if (c.Timeline is not null)
             stack.Children.Add(_timeline = new TimelineBar(view, input, entry) { Margin = new Thickness(0, 8, 0, 0) });
         else if (c.Progress is not null)
-            stack.Children.Add(_progress = new DragBar("İlerleme") { Ink = view.Accent, Thickness = 4, Margin = new Thickness(0, 8, 0, 0) });
+            stack.Children.Add(_progress = new DragBar(Texts.Get("name.progress")) { Ink = view.Accent, Thickness = 4, Margin = new Thickness(0, 8, 0, 0) });
         if (c.Actions is not null)
         {
             _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id), singleRow: true) { Margin = new Thickness(0, 8, 0, 0) };

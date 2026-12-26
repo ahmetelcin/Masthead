@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Xml;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Calendar;
 
@@ -106,7 +107,7 @@ public sealed class IcalReader
         var skipped = lines.Where(l => l.Name == "EXDATE")
             .SelectMany(l => l.Value.Split(',').Select(v => When(l with { Value = v }, start.Zone)))
             .Where(t => t is not null).Select(t => ToOffset(t!.Value.Local, t.Value.Zone));
-        return new Entry(Find("UID")?.Value ?? $"{startLine.Value} {Find("SUMMARY")?.Value}", Clean(Find("SUMMARY")?.Value) ?? "Adsız etkinlik", Clean(Find("LOCATION")?.Value),
+        return new Entry(Find("UID")?.Value ?? $"{startLine.Value} {Find("SUMMARY")?.Value}", Clean(Find("SUMMARY")?.Value) ?? Texts.Get("calendar.untitled"), Clean(Find("LOCATION")?.Value),
             start.Local, length > TimeSpan.Zero ? length : TimeSpan.Zero, allDay, start.Zone,
             Find("RRULE") is { } rule ? RecurrenceRule.Parse(rule.Value) : null, [.. skipped],
             Find("RECURRENCE-ID") is { } replaces && When(replaces, start.Zone) is { } at ? ToOffset(at.Local, at.Zone) : null,

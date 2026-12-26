@@ -2,8 +2,14 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Masthead.Core.Audio;
+using Masthead.Core.Calendar;
+using Masthead.Core.Content;
 using Masthead.Core.Languages;
+using Masthead.Core.Notifications;
+using Masthead.Core.Power;
 using Masthead.Core.State;
+using Masthead.Core.Timers;
 
 namespace Masthead.Tests;
 
@@ -78,6 +84,47 @@ public sealed partial class LanguageTests : IDisposable
         Assert.Empty(english.Keys.Except(used));
     }
 
+    /// <summary>Türkçe harfli metin kodda kalmasın. Log satırları, etkinlik yazısının sözcükleri ve deneme araçları hariç.</summary>
+    [Fact]
+    public void No_interface_text_is_left_in_code()
+    {
+        string[] skipped = ["EventEntry.cs", "OneTimeCode.cs", "WeatherReport.cs", "TestModule.cs"];
+        var left = new[] { "../../Masthead.Core", "../../Masthead.App" }.SelectMany(d => Directory.GetFiles(Path.Combine(Languages(), d), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !skipped.Contains(Path.GetFileName(f)))
+            .SelectMany(f => File.ReadLines(f).Select(line => (File: Path.GetFileName(f), Line: Comment().Replace(line, ""))))
+            .Where(l => TurkishText().IsMatch(l.Line) && !LogLine().IsMatch(l.Line));
+        Assert.Empty(left.Select(l => $"{l.File}: {l.Line.Trim()}"));
+    }
+
+    /// <summary>Anahtarı bir kimlikten kurulanların hepsinin metni olmalı.</summary>
+    [Fact]
+    public void Every_slot_and_tone_has_a_name()
+    {
+        Assert.All(Enum.GetValues<ClosedSlot>(), s => Assert.DoesNotContain("slot.", ClosedSlots.Name(s), StringComparison.Ordinal));
+        Assert.All(NoticeTone.All, t => Assert.DoesNotContain("tone.", t.Name, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Island_speaks_English()
+    {
+        var evening = new DateTimeOffset(new DateTime(2026, 12, 26, 19, 0, 0, DateTimeKind.Local));
+        Assert.Equal("80%", VolumeContent.Build(new VolumeState("Speakers", 0.8, false)).Facts![0].Text);
+        Assert.Equal("On battery, 2 h 5 min left", BatteryContent.Describe(new LaptopBattery(50, PowerState.OnBattery, new TimeSpan(2, 5, 0))));
+        Assert.Equal("1 h 30 min", TimerContent.Describe(TimeSpan.FromMinutes(90)));
+        Assert.Equal("2 min 5 sec", TimerContent.Describe(new TimeSpan(0, 2, 5)));
+        Assert.Equal(["now", "5 min", "3 h", "1 day", "2 days"], new[] { 0.5, 5, 180, 1500, 2900 }.Select(m => Phrases.Ago(TimeSpan.FromMinutes(m))));
+        // İpucundaki örnekler anlaşılmalı.
+        Assert.Equal(TimeSpan.FromSeconds(45), TimerState.ParseLength("45 sec"));
+        Assert.Equal(TimeSpan.FromHours(2), TimerState.ParseLength("2 h"));
+        Assert.Equal(TimeSpan.FromMinutes(75), TimerState.ParseLength("1 hour 15 minutes"));
+
+        Language.Use("en", CultureInfo.GetCultureInfo("en-US"), CultureInfo.GetCultureInfo("en-US"));
+        var today = DateOnly.FromDateTime(evening.LocalDateTime);
+        var calendar = CalendarContent.Build([], today, today, evening).Calendar!;
+        Assert.Equal(("December 2026", "Today · Saturday, December 26", "No events"), (calendar.Month, calendar.DayTitle, calendar.Empty));
+        Assert.Equal("In 1 minute · 19:01", CalendarContent.Soon(new CalendarEvent("a", "Match", evening.AddMinutes(1), evening.AddMinutes(90), false), 1, evening).Text);
+    }
+
     [Theory]
     [InlineData(null, "tr-TR", "tr")]
     [InlineData(null, "de-DE", "en")]
@@ -107,7 +154,7 @@ public sealed partial class LanguageTests : IDisposable
         var texts = new TextSet(typeof(LanguageTests).Assembly);
         Assert.Equal("{b} ile 1.5", texts.Format("test.two", ("a", "{b}"), ("b", 1.5)));
         Assert.Equal("1 dosya", texts.Count("test.files", 1));
-        Assert.Equal("2000 dosyalar", texts.Count("test.files", 2000));
+        Assert.Equal("2,000 dosyalar", texts.Count("test.files", 2000));
         Assert.Equal("olmayan.metin", texts.Get("olmayan.metin"));
         Language.Use("tr", Turkish, Turkish);
         Assert.Equal("{b} - 1,5", texts.Format("test.two", ("a", "{b}"), ("b", 1.5)));
@@ -124,6 +171,15 @@ public sealed partial class LanguageTests : IDisposable
 
     [GeneratedRegex(@"\{(\w+)\}")]
     private static partial Regex Placeholder();
+
+    [GeneratedRegex(@"^\s*//.*|\s//\s.*")]
+    private static partial Regex Comment();
+
+    [GeneratedRegex(@"""[^""]*[çğıöşüÇĞİÖŞÜ][^""]*""")]
+    private static partial Regex TurkishText();
+
+    [GeneratedRegex(@"\b_?[lL]og\(|FileLog\.Write|reason = |DropDownItems")]
+    private static partial Regex LogLine();
 
     [GeneratedRegex(@"\bTexts\.(Get|Format|Count)\((\$?)""([^""]+)""")]
     private static partial Regex Call();

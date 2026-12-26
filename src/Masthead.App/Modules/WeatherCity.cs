@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Masthead.Core.Languages;
 using Masthead.Core.Weather;
 
 namespace Masthead.App.Modules;
@@ -35,7 +36,7 @@ public sealed class WeatherCity
     public WeatherPlace? Place => _saved?.Place;
 
     /// <summary>Ayarlarda görünen durum.</summary>
-    public string Status { get; private set; } = "Aranıyor…";
+    public string Status { get; private set; } = Texts.Get("weather.searching");
 
     public event Action? Changed;
 
@@ -47,8 +48,8 @@ public sealed class WeatherCity
     {
         text = text.Trim();
         if (text.Length is < 2 or > MaxLength)
-            return "Şehrin adını yaz, ör. İzmir.";
-        Status = "Aranıyor…";
+            return Texts.Get("weather.writeCity");
+        Status = Texts.Get("weather.searching");
         Save(new Saved(text, null));
         Changed?.Invoke();
         return null;

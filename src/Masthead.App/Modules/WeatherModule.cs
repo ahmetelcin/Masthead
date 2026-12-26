@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Weather;
 
@@ -63,7 +64,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
                 if (place is null)
                 {
                     (_again, _triedAt) = (TimeSpan.FromDays(1), Stopwatch.GetTimestamp());
-                    Report(query, "Bu adla bir şehir bulunamadı.");
+                    Report(query, Texts.Get("weather.noCity"));
                     return;
                 }
                 city.Found(query, place);
@@ -74,7 +75,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
         {
-            (status, _again) = ("Hava durumuna şu an ulaşılamıyor, yeniden denenecek.", Retry);
+            (status, _again) = (Texts.Get("weather.unreachable"), Retry);
             _context!.Log($"Hava alınamadı: {(e as HttpRequestException)?.StatusCode?.ToString() ?? e.GetType().Name}");
         }
         _triedAt = Stopwatch.GetTimestamp();
@@ -92,7 +93,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
         if (_report is not null && Stopwatch.GetElapsedTime(_readAt) > TooOld)
             _report = null;
         _context!.Publish(_report is { } report && city.Place is { } place ? WeatherContent.Build(place, report, DateTimeOffset.UtcNow)
-            : WeatherContent.Empty(_query is null ? "Şehrini Ayarlar › Genel'den yaz" : city.Status));
+            : WeatherContent.Empty(_query is null ? Texts.Get("weather.chooseCity") : city.Status));
     }
 
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;

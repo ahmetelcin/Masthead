@@ -32,7 +32,7 @@ public sealed class TextSet(Assembly assembly)
 
     /// <summary><c>{count}</c> yerini doldurur. Tekili ayrı olan dilde 1 için <c>anahtar.one</c> kullanılır.</summary>
     public string Count(string key, int count) =>
-        Fill((count == 1 && (Read(Language.Code).ContainsKey(key) ? Read(Language.Code) : Read(Language.Fallback)).TryGetValue(key + One, out var one) ? one : null) ?? Get(key), [("count", count)]);
+        Fill((count == 1 && (Read(Language.Code).ContainsKey(key) ? Read(Language.Code) : Read(Language.Fallback)).TryGetValue(key + One, out var one) ? one : null) ?? Get(key), [("count", count.ToString("N0", Language.Culture))]);
 
     private string? Find(string key) => Read(Language.Code).TryGetValue(key, out var text) || Read(Language.Fallback).TryGetValue(key, out text) ? text : null;
 

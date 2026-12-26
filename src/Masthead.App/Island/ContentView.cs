@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -9,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Masthead.App.Logging;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island;
@@ -67,7 +67,7 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
         else if (content.Progress is { } progress)
         {
             row.MinWidth = title.MinWidth = 0;
-            var percent = Text(12.5, Secondary, FontWeights.SemiBold, string.Create(CultureInfo.InvariantCulture, $"%{Math.Round(progress * 100)}"));
+            var percent = Text(12.5, Secondary, FontWeights.SemiBold, Phrases.Percent((int)Math.Round(progress * 100)));
             percent.Margin = new Thickness(8, 0, 0, 0);
             row.Children.Add(percent);
         }

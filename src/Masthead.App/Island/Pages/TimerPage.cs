@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island.Pages;
 
@@ -31,7 +32,7 @@ public sealed class TimerPage : Page
         top.Children.Add(_time);
         stack.Children.Add(top);
         if (!c.Timeline!.Endless)
-            stack.Children.Add(_bar = new DragBar("Süre") { Ink = view.Accent, Thickness = 4, Margin = new Thickness(0, 5, 0, 0) });
+            stack.Children.Add(_bar = new DragBar(Texts.Get("name.time")) { Ink = view.Accent, Thickness = 4, Margin = new Thickness(0, 5, 0, 0) });
         if (c.Actions is not null)
             stack.Children.Add(_buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id), singleRow: true) { Margin = new Thickness(0, 7, 0, 0) });
         Body.Children.Add(stack);

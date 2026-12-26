@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Media;
 
 namespace Masthead.App.Island;
@@ -31,7 +32,7 @@ public sealed class LyricsScroll : Border
         (Width, Height) = (width, height);
         CornerRadius = new CornerRadius(16);
         Background = ContentView.Tile;
-        AutomationProperties.SetName(this, "Şarkı sözleri");
+        AutomationProperties.SetName(this, Texts.Get("name.lyrics"));
         _clock = new LyricClock(Show);
     }
 

@@ -17,7 +17,7 @@ public sealed class ShadowWindow : Window
     /// <param name="lyric">Fareyi hiç engellememesi için burada duran söz hapı.</param>
     public ShadowWindow(IslandTheme theme, PillView lyric)
     {
-        Title = "Masthead gölge";
+        Title = "Masthead shadow";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

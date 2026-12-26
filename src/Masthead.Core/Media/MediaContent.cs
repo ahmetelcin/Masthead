@@ -1,4 +1,5 @@
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Media;
 
@@ -30,9 +31,9 @@ public sealed class MediaContent(string contentId)
         var position = Follow(media, now);
         IslandAction?[] actions =
         [
-            media.CanPrevious ? new(PreviousAction, "Önceki", new("\uE892")) : null,
-            media.CanToggle ? media.IsPlaying ? new(ToggleAction, "Duraklat", new("\uE769")) : new(ToggleAction, "Oynat", new("\uE768")) : null,
-            media.CanNext ? new(NextAction, "Sonraki", new("\uE893")) : null,
+            media.CanPrevious ? new(PreviousAction, Texts.Get("media.previous"), new("\uE892")) : null,
+            media.CanToggle ? media.IsPlaying ? new(ToggleAction, Texts.Get("action.pause"), new("\uE769")) : new(ToggleAction, Texts.Get("media.play"), new("\uE768")) : null,
+            media.CanNext ? new(NextAction, Texts.Get("media.next"), new("\uE893")) : null,
         ];
         var next = new IslandContent(contentId, media.Track.Title, media.Track.Artist,
             cover is null ? new IslandIcon("\uE8D6") : new IslandIcon(Png: cover),

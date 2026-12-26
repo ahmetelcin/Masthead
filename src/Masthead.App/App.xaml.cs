@@ -39,21 +39,21 @@ public partial class App : System.Windows.Application
 {
     private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather) =>
     [
-        new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
-        new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
-        new(NotificationModule.ModuleId, "Bildirimler", () => new NotificationModule(notices, noticeApp)),
-        new(TimerContent.ModuleId, "Zamanlayıcı", () => new TimerModule(timerFile)),
-        new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
-        new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
-        new(AppVolumeModule.ModuleId, "Uygulama sesleri", () => new AppVolumeModule()),
+        new(ClockModule.ModuleId, Texts.Get("page.clock"), () => new ClockModule()),
+        new(MediaModule.ModuleId, Texts.Get("page.music"), () => new MediaModule(wantsLyrics)),
+        new(NotificationModule.ModuleId, Texts.Get("page.notifications"), () => new NotificationModule(notices, noticeApp)),
+        new(TimerContent.ModuleId, Texts.Get("page.timer"), () => new TimerModule(timerFile)),
+        new(BatteryModule.ModuleId, Texts.Get("page.battery"), () => new BatteryModule()),
+        new(VolumeModule.ModuleId, Texts.Get("page.volume"), () => new VolumeModule()),
+        new(AppVolumeModule.ModuleId, Texts.Get("page.appVolume"), () => new AppVolumeModule()),
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
-        new(PrivacyContent.ModuleId, "Mikrofon ve kamera", () => new PrivacyModule(microphones)),
-        new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
-        new(ControlsContent.ModuleId, "Hızlı denetimler", () => new ControlsModule(microphones, closePanel)),
-        new(ShelfContent.ModuleId, "Dosya rafı", () => new ShelfModule(drops)),
-        new(CalendarContent.ModuleId, "Takvim", calendar),
-        new(WeatherContent.ModuleId, "Hava durumu", weather, StartsOff: true),
-        new(ClipContent.ModuleId, "Pano geçmişi", () => new ClipboardModule(), StartsOff: true),
+        new(PrivacyContent.ModuleId, Texts.Get("page.sensors"), () => new PrivacyModule(microphones)),
+        new(IndicatorContent.ModuleId, Texts.Get("page.indicators"), () => new IndicatorModule()),
+        new(ControlsContent.ModuleId, Texts.Get("page.controls"), () => new ControlsModule(microphones, closePanel)),
+        new(ShelfContent.ModuleId, Texts.Get("page.shelf"), () => new ShelfModule(drops)),
+        new(CalendarContent.ModuleId, Texts.Get("page.calendar"), calendar),
+        new(WeatherContent.ModuleId, Texts.Get("page.weather"), weather, StartsOff: true),
+        new(ClipContent.ModuleId, Texts.Get("page.clipboard"), () => new ClipboardModule(), StartsOff: true),
     ];
 
     /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>

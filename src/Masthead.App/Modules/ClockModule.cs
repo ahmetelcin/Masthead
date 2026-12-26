@@ -1,5 +1,6 @@
 using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Microsoft.Win32;
 
@@ -22,9 +23,9 @@ public sealed class ClockModule : IIslandModule
         {
             var now = DateTime.Now;
             string time = now.ToString("t", CultureInfo.CurrentCulture);
-            context.Publish(new IslandContent(ContentId, time, now.ToString("d MMMM dddd", CultureInfo.CurrentCulture), new IslandIcon("\uE823"),
+            context.Publish(new IslandContent(ContentId, time, now.ToString(Texts.Get("date.day"), Language.Culture), new IslandIcon("\uE823"),
                 Layout: IslandLayout.Summary,
-                Facts: [new(ClosedSlot.Time, time), new(ClosedSlot.Date, now.ToString("d MMM ddd", CultureInfo.CurrentCulture))]));
+                Facts: [new(ClosedSlot.Time, time), new(ClosedSlot.Date, now.ToString(Texts.Get("date.short"), Language.Culture))]));
             // Zamanlayıcı birkaç ms erken uyanabilir; küçük pay eski dakikayı yazmayı önler.
             var untilNextMinute = TimeSpan.FromMinutes(1) - TimeSpan.FromTicks(now.Ticks % TimeSpan.TicksPerMinute)
                 + TimeSpan.FromMilliseconds(20);

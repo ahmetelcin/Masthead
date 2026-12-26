@@ -1,5 +1,6 @@
 using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Shelf;
 
@@ -9,7 +10,6 @@ public static class ShelfContent
     public const string ModuleId = "shelf", ListId = "files", DetailId = "file";
     public const string OpenAction = "open", FolderAction = "folder", RemoveAction = "remove", ClearAction = "clear";
     private const string PeekPrefix = "peek:";
-    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
     private static readonly IslandIcon Box = new("\uE7B8"), Many = new("\uE8B3"), Folder = new("\uE8B7"), File = new("\uE7C3");
 
     public static ContentKey Page { get; } = new(ModuleId, ListId);
@@ -19,12 +19,12 @@ public static class ShelfContent
     public static IslandContent? List(IReadOnlyList<ShelfFile> files, int leftOut, bool dropping)
     {
         if (files.Count == 0)
-            return dropping ? new IslandContent(ListId, "Buraya bırak", "Dosyan yerinde kalır, raf yalnızca yerini hatırlar.", Box, PanelOnly: true) : null;
-        var rows = files.Select(f => new IslandRow($"{f.Id}", f.Name, f.Size is { } size ? Size(size) : "Klasör", Icon: Icon(f), Peek: $"{PeekPrefix}{f.Id}") { Files = [f.Path] });
+            return dropping ? new IslandContent(ListId, Texts.Get("shelf.drop"), Texts.Get("shelf.dropText"), Box, PanelOnly: true) : null;
+        var rows = files.Select(f => new IslandRow($"{f.Id}", f.Name, f.Size is { } size ? Size(size) : Texts.Get("shelf.folder"), Icon: Icon(f), Peek: $"{PeekPrefix}{f.Id}") { Files = [f.Path] });
         if (files.Count > 1)
-            rows = rows.Prepend(new IslandRow("all", "Hepsini birden sürükle", "", Icon: Many) { Files = [.. files.Select(f => f.Path)] });
-        return new IslandContent(ListId, "Dosya rafı", dropping ? "Buraya bırak" : leftOut > 0 ? $"{files.Count} · {leftOut} dosya sığmadı" : $"{files.Count}", Box,
-            PanelOnly: true, Layout: IslandLayout.Inbox, Actions: [new(ClearAction, "Rafı temizle")], Rows: [.. rows]);
+            rows = rows.Prepend(new IslandRow("all", Texts.Get("shelf.all"), "", Icon: Many) { Files = [.. files.Select(f => f.Path)] });
+        return new IslandContent(ListId, Texts.Get("page.shelf"), dropping ? Texts.Get("shelf.drop") : leftOut > 0 ? $"{files.Count} · {Texts.Count("shelf.leftOut", leftOut)}" : $"{files.Count}", Box,
+            PanelOnly: true, Layout: IslandLayout.Inbox, Actions: [new(ClearAction, Texts.Get("shelf.clear"))], Rows: [.. rows]);
     }
 
     /// <param name="preview">Resmin veya belgenin büyük önizlemesi (PNG).</param>
@@ -32,9 +32,9 @@ public static class ShelfContent
         preview is null ? null : new(Png: preview), PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: Page, OfRow: $"{file.Id}",
         Actions:
         [
-            new(OpenAction, "Aç"),
-            new(FolderAction, "Klasörde göster"),
-            new(RemoveAction, "Raftan çıkar", new("\uE711"), IconOnly: true),
+            new(OpenAction, Texts.Get("action.open")),
+            new(FolderAction, Texts.Get("shelf.show")),
+            new(RemoveAction, Texts.Get("shelf.remove"), new("\uE711"), IconOnly: true),
         ]);
 
     public static int? Peeked(string action) => action.StartsWith(PeekPrefix, StringComparison.Ordinal)
@@ -42,12 +42,12 @@ public static class ShelfContent
 
     public static string Size(long bytes)
     {
-        string[] units = ["bayt", "KB", "MB", "GB", "TB"];
+        string[] units = [Texts.Get("shelf.bytes"), "KB", "MB", "GB", "TB"];
         double value = bytes;
         int unit = 0;
         for (; value >= 1000 && unit < units.Length - 1; unit++)
             value /= 1024;
-        return value.ToString(unit < 2 || value >= 10 ? "0" : "0.#", Turkish) + " " + units[unit];
+        return value.ToString(unit < 2 || value >= 10 ? "0" : "0.#", Language.Culture) + " " + units[unit];
     }
 
     private static IslandIcon Icon(ShelfFile file) => file.Icon is { } png ? new(Png: png) : file.Size is null ? Folder : File;

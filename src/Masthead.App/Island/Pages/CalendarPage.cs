@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Masthead.Core.Calendar;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island.Pages;
 
@@ -14,7 +15,7 @@ public sealed class CalendarPage : Page
 {
     private const int Week = 7;
     private const double MonthWidth = 214;
-    private static readonly string[] DayNames = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
+    private static string[] DayNames => Texts.Get("date.days").Split(' ');
 
     private readonly List<(Button Button, TextBlock Label, Ellipse Dot)> _days = [];
     private readonly List<(FrameworkElement Root, TextBlock Time, TextBlock Title, TextBlock Place, ActionButton? Remove)> _events = [];
@@ -55,9 +56,9 @@ public sealed class CalendarPage : Page
             return;
         }
         _month = view.Text(13, Brushes.White, FontWeights.SemiBold);
-        _today = Tool(new(CalendarContent.TodayAction, "Bugün"), label: true);
+        _today = Tool(new(CalendarContent.TodayAction, Texts.Get("date.today")), label: true);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Children = { _today,
-            Tool(new(CalendarContent.PreviousAction, "Önceki ay", new("\uE76B"))), Tool(new(CalendarContent.NextAction, "Sonraki ay", new("\uE76C"))) } };
+            Tool(new(CalendarContent.PreviousAction, Texts.Get("calendar.previous"), new("\uE76B"))), Tool(new(CalendarContent.NextAction, Texts.Get("calendar.next"), new("\uE76C"))) } };
         DockPanel.SetDock(tools, Dock.Right);
         var month = new StackPanel { Width = MonthWidth, Children = { new DockPanel { Height = 28, Margin = new Thickness(6, 0, 0, 4), Children = { tools, _month } }, grid } };
         DockPanel.SetDock(month, Dock.Left);
@@ -66,7 +67,7 @@ public sealed class CalendarPage : Page
         if (entry.Content.Reply is { } reply)
         {
             var box = Reply = new ReplyBox(view, input, Key, reply, showSend: false);
-            var send = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { Send("Adaya ekle", null), Send("Google'a ekle", CalendarContent.GoogleReply) } };
+            var send = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { Send(Texts.Get("calendar.addHere"), null), Send(Texts.Get("calendar.addGoogle"), CalendarContent.GoogleReply) } };
             var add = new StackPanel { Margin = new Thickness(18, 8, 4, 2), Children = { box, send } };
             DockPanel.SetDock(add, Dock.Bottom);
             Body.Children.Add(add);
@@ -149,7 +150,7 @@ public sealed class CalendarPage : Page
             else
                 button.ClearValue(Control.BackgroundProperty);
             AutomationProperties.SetName(button, day.Name);
-            AutomationProperties.SetItemStatus(button, day.Selected ? "Seçili" : "");
+            AutomationProperties.SetItemStatus(button, day.Selected ? Texts.Get("name.selected") : "");
         }
         if (_month is not null)
             ContentView.SetText(_month, c.Month);
@@ -157,7 +158,7 @@ public sealed class CalendarPage : Page
             _today.Visibility = c.IsCurrent ? Visibility.Collapsed : Visibility.Visible;
 
         int hidden = c.Events.Count - _events.Count;
-        ContentView.SetText(_dayTitle, hidden > 0 ? $"{c.DayTitle} · {hidden} etkinlik daha" : c.DayTitle);
+        ContentView.SetText(_dayTitle, hidden > 0 ? $"{c.DayTitle} · {Texts.Count("calendar.more", hidden)}" : c.DayTitle);
         ContentView.SetText(_empty, c.Empty);
         _empty.Visibility = c.Events.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         for (int i = 0; i < _events.Count; i++)
@@ -173,7 +174,7 @@ public sealed class CalendarPage : Page
                 continue;
             remove.Visibility = c.Events[i].Action is null ? Visibility.Collapsed : Visibility.Visible;
             if (c.Events[i].Action is { } action)
-                remove.Set(new(action, $"{c.Events[i].Label} etkinliğini sil", new("\uE711")));
+                remove.Set(new(action, Texts.Format("calendar.delete", ("name", c.Events[i].Label)), new("\uE711")));
         }
     }
 }

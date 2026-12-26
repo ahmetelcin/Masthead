@@ -1,17 +1,21 @@
+using Masthead.Core.Languages;
+
 namespace Masthead.Core.Notifications;
 
 public enum NoticeVolume { Low, Medium, High }
 
 /// <summary>Adanın kendi bildirim sesleri. Kimlikler ses dosyasının adıdır ve ayarlara yazılır, değiştirilmemeli.</summary>
-public sealed record NoticeTone(string Id, string Name)
+public sealed record NoticeTone(string Id)
 {
+    public string Name => Texts.Get($"tone.{Id}");
+
     /// <summary>Art arda gelen bildirimler bu süre içinde bir kez çalar.</summary>
     public static readonly TimeSpan Gap = TimeSpan.FromSeconds(2);
 
     public static IReadOnlyList<NoticeTone> All { get; } =
     [
-        new("uclu-pes", "Üçlü pes"), new("uclu-kavis", "Üçlü kavis"), new("kapi-tiklat", "Kapı tıklat"), new("cift-pop", "Çift pop"),
-        new("cam-akor", "Cam akor"), new("jeton", "Jeton"), new("toplandi", "Toplandı"), new("isinlan", "Işınlan"), new("kase", "Kâse"), new("ninni", "Ninni"),
+        new("uclu-pes"), new("uclu-kavis"), new("kapi-tiklat"), new("cift-pop"), new("cam-akor"),
+        new("jeton"), new("toplandi"), new("isinlan"), new("kase"), new("ninni"),
     ];
 
     /// <summary>Kaydın kaçla çarpılacağı.</summary>

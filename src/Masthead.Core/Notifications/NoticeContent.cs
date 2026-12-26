@@ -1,5 +1,6 @@
 using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Notifications;
 
@@ -9,7 +10,7 @@ public static class NoticeContent
     public const string InboxId = "inbox", DetailId = "detail";
     public const string OpenAction = "open", CopyAction = "copy", MuteAction = "mute", DismissAction = "dismiss", ClearAction = "clear";
     private const string OpenPrefix = "open:", PeekPrefix = "peek:", ButtonPrefix = "app:", ReplyPrefix = "reply:", ButtonsPrefix = "buttons-";
-    private const string HiddenText = "Yeni bildirim";
+    private static string HiddenText => Texts.Get("notice.new");
     /// <summary>Windows da bir bildirimde en fazla bu kadarına izin verir.</summary>
     public const int MaxButtons = 5;
 
@@ -23,7 +24,7 @@ public static class NoticeContent
         string title = settings.HideText ? latest.App.Name : Title(latest);
         string text = settings.HideText ? HiddenText : latest.Text;
         if (count > 1)
-            (title, text) = ($"{latest.App.Name} · {count} yeni", settings.HideText ? $"{count} yeni bildirim" : Join(latest));
+            (title, text) = ($"{latest.App.Name} · {Texts.Count("notice.fresh", count)}", settings.HideText ? Texts.Count("notice.count", count) : Join(latest));
         return new IslandContent(burst.ContentId, title, text.Length == 0 ? null : text, latest.Icon ?? Bell,
             Actions: [.. Actions(latest, settings, muted: false), .. Fits(latest) ? AppButtons(latest) : []]);
     }
@@ -43,16 +44,16 @@ public static class NoticeContent
     /// <summary>Kutunun kimliği bildirimi taşır: yazı, arada gelen başka mesaja gitmez.</summary>
     private static IslandReply? Reply(AppNotice notice, NoticeSettings settings) =>
         notice.Reply is null || settings.HideText ? null // Kime yazıldığı görünmüyor.
-            : new IslandReply($"{ReplyPrefix}{notice.Id}", notice.Reply.Length > 0 ? notice.Reply : "Yanıtla…");
+            : new IslandReply($"{ReplyPrefix}{notice.Id}", notice.Reply.Length > 0 ? notice.Reply : Texts.Get("notice.reply"));
 
     public static uint? Replied(string replyId) => Number(replyId, ReplyPrefix);
 
     /// <returns>Gösterilecek bildirim yoksa <c>null</c>.</returns>
     public static IslandContent? Inbox(IReadOnlyList<AppNotice> notices, NoticeSettings settings, DateTimeOffset now) => notices.Count == 0 ? null
-        : new IslandContent(InboxId, "Bildirimler", notices.Count.ToString(CultureInfo.InvariantCulture), Bell, PanelOnly: true,
-            Layout: IslandLayout.Inbox, Actions: [new(ClearAction, "Temizle")],
+        : new IslandContent(InboxId, Texts.Get("page.notifications"), notices.Count.ToString(CultureInfo.InvariantCulture), Bell, PanelOnly: true,
+            Layout: IslandLayout.Inbox, Actions: [new(ClearAction, Texts.Get("action.clear"))],
             Rows: [.. notices.Take(ContentRules.MaxRows).Select(n => new IslandRow($"{n.Id}",
-                settings.HideText ? n.App.Name : Title(n), Ago(now - n.At), Icon: n.Icon ?? Bell,
+                settings.HideText ? n.App.Name : Title(n), Phrases.Ago(now - n.At), Icon: n.Icon ?? Bell,
                 Note: settings.HideText ? HiddenText : n.Text, Action: $"{OpenPrefix}{n.Id}", Peek: $"{PeekPrefix}{n.Id}"))]);
 
     /// <summary>Üstüne gelinen satırın tamamı.</summary>
@@ -82,15 +83,15 @@ public static class NoticeContent
     {
         var result = new List<IslandAction>(4);
         if (notice.CanOpen)
-            result.Add(new(OpenAction, "Aç"));
+            result.Add(new(OpenAction, Texts.Get("action.open")));
         if (!settings.HideText)
         {
             // Kod varsa asıl istenen odur, adıyla görünür; yoksa kopyalama küçük bir simgedir.
-            result.Add(Code(notice) is { } code ? new(CopyAction, copied ? "Kopyalandı" : $"Kopyala: {code}")
-                : new(CopyAction, copied ? "Kopyalandı" : "Kopyala", new(copied ? "\uE73E" : "\uE8C8"), IconOnly: true));
+            result.Add(Code(notice) is { } code ? new(CopyAction, copied ? Texts.Get("action.copied") : Texts.Format("notice.copyCode", ("code", code)))
+                : new(CopyAction, copied ? Texts.Get("action.copied") : Texts.Get("action.copy"), new(copied ? "\uE73E" : "\uE8C8"), IconOnly: true));
         }
-        result.Add(new(MuteAction, muted ? "Sesini aç" : "1 saat sustur", new("\uE7ED"), Selected: muted, IconOnly: true));
-        result.Add(new(DismissAction, "Bildirimi sil", new("\uE711"), IconOnly: true));
+        result.Add(new(MuteAction, muted ? Texts.Get("notice.unmute") : Texts.Get("notice.mute"), new("\uE7ED"), Selected: muted, IconOnly: true));
+        result.Add(new(DismissAction, Texts.Get("notice.delete"), new("\uE711"), IconOnly: true));
         return [.. result];
     }
 
@@ -101,10 +102,6 @@ public static class NoticeContent
 
     private static string Join(AppNotice notice) => notice.Text.Length == 0 ? notice.Title
         : notice.Title.Length == 0 ? notice.Text : $"{notice.Title}: {notice.Text}";
-
-    private static string Ago(TimeSpan age) => age.TotalMinutes < 1 ? "şimdi"
-        : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} dk"
-        : age.TotalDays < 1 ? $"{(int)age.TotalHours} sa" : $"{(int)age.TotalDays} gün";
 
     private static uint? Number(string action, string prefix) => action.StartsWith(prefix, StringComparison.Ordinal)
         && uint.TryParse(action.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out uint id) ? id : null;

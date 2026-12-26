@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island;
 
@@ -80,6 +81,6 @@ public sealed class ActionButton : Button
             ClearValue(BackgroundProperty);
         // İçeriği panel olduğu için buton adını kendisi çıkaramaz.
         AutomationProperties.SetName(this, action.Label);
-        AutomationProperties.SetItemStatus(this, action.Selected ? "Seçili" : "");
+        AutomationProperties.SetItemStatus(this, action.Selected ? Texts.Get("name.selected") : "");
     }
 }

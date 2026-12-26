@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island.Pages;
 
@@ -63,7 +64,7 @@ public sealed class CardsPage : Page
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { line } };
         DragBar? bar = null;
         if (hasBar)
-            stack.Children.Add(bar = new DragBar("Düzey") { Ink = view.Accent, Thickness = 4, Height = 8, Margin = new Thickness(0, 6, 0, 0) });
+            stack.Children.Add(bar = new DragBar(Texts.Get("name.level")) { Ink = view.Accent, Thickness = 4, Height = 8, Margin = new Thickness(0, 6, 0, 0) });
         _cards.Add((icon, label, note, text, bar));
         return stack;
     }

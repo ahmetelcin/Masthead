@@ -176,29 +176,29 @@ public sealed class SettingsWindow : Window
     private void Rebuild() => _page.Content = _build();
 
     private StackPanel Music() => Stack(
-        Heading("Şarkı sözü"),
-        Chips("Şarkı sözü", [(LyricsMode.Off, "Kapalı"), (LyricsMode.PanelOnly, "Yalnızca ada açıkken"), (LyricsMode.WhenClear, "Orada pencere yokken"), (LyricsMode.Always, "Her zaman")],
+        Heading(Texts.Get("lyrics.mode")),
+        Chips(Texts.Get("lyrics.mode"), [(LyricsMode.Off, Texts.Get("lyrics.off")), (LyricsMode.PanelOnly, Texts.Get("lyrics.panelOnly")), (LyricsMode.WhenClear, Texts.Get("lyrics.whenClear")), (LyricsMode.Always, Texts.Get("lyrics.always"))],
             _state.Lyrics.Mode, v => _state.SetLyrics(_state.Lyrics with { Mode = v })),
-        Heading("Sözün yeri"),
-        Chips("Sözün yeri", [(LyricsPlace.Left, "Solda"), (LyricsPlace.Below, "Altta"), (LyricsPlace.Right, "Sağda")],
+        Heading(Texts.Get("lyrics.place")),
+        Chips(Texts.Get("lyrics.place"), [(LyricsPlace.Left, Texts.Get("lyrics.left")), (LyricsPlace.Below, Texts.Get("lyrics.below")), (LyricsPlace.Right, Texts.Get("lyrics.right"))],
             _state.Lyrics.Place, v => _state.SetLyrics(_state.Lyrics with { Place = v })));
 
     private StackPanel Notices()
     {
         var apps = _notices.Apps;
         return Stack(
-            Tiles(1, [new SettingsTile("Windows balonlarını gizle", "\uE7ED", _notices.Settings.HideBanners, on => _notices.Set(_notices.Settings with { HideBanners = on }))
-                { Note = "Bildirimi yalnızca ada gösterir; arama ve alarmlar yine çıkar" }]),
-            Tiles(1, [new SettingsTile("Metni gizle", "\uED1A", _notices.Settings.HideText, on => _notices.Set(_notices.Settings with { HideText = on }))
-                { Note = "Gönderen ve mesaj yerine yalnızca uygulamanın adı görünür" }]),
-            Note("Windows'ta Rahatsız etmeyin açıkken ada da bildirim göstermez; gelenler Bildirimler sayfasında birikir."),
-            Heading("Bildirim sesi"),
-            Chips("Bildirim sesi", [(null, "Windows'un sesi"), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v => SetTone(_notices.Settings with { Tone = v })),
-            Heading("Ses düzeyi"),
-            Chips("Ses düzeyi", [(NoticeVolume.Low, "Kısık"), (NoticeVolume.Medium, "Orta"), (NoticeVolume.High, "Yüksek")], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })),
-            Note("Seçince duyarsın. Yalnızca Windows'un standart bildirim sesinin yerine geçer; kendi sesini çalan uygulamalar, aramalar ve alarmlar değişmez."),
-            Heading("Bildirimi görünecek uygulamalar"),
-            apps.Count == 0 ? Note("Henüz bildirim gönderen uygulama yok; gönderdikçe burada listelenir.")
+            Tiles(1, [new SettingsTile(Texts.Get("notices.hideBanners"), "\uE7ED", _notices.Settings.HideBanners, on => _notices.Set(_notices.Settings with { HideBanners = on }))
+                { Note = Texts.Get("notices.hideBannersNote") }]),
+            Tiles(1, [new SettingsTile(Texts.Get("notices.hideText"), "\uED1A", _notices.Settings.HideText, on => _notices.Set(_notices.Settings with { HideText = on }))
+                { Note = Texts.Get("notices.hideTextNote") }]),
+            Note(Texts.Get("notices.quietNote")),
+            Heading(Texts.Get("notices.tone")),
+            Chips(Texts.Get("notices.tone"), [(null, Texts.Get("notices.toneWindows")), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v => SetTone(_notices.Settings with { Tone = v })),
+            Heading(Texts.Get("notices.volume")),
+            Chips(Texts.Get("notices.volume"), [(NoticeVolume.Low, Texts.Get("notices.low")), (NoticeVolume.Medium, Texts.Get("notices.medium")), (NoticeVolume.High, Texts.Get("notices.high"))], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })),
+            Note(Texts.Get("notices.toneNote")),
+            Heading(Texts.Get("notices.apps")),
+            apps.Count == 0 ? Note(Texts.Get("notices.noApps"))
                 : Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>
                 {
                     if (on != _notices.Settings.Shows(app.Id))
@@ -215,25 +215,25 @@ public sealed class SettingsWindow : Window
 
     private StackPanel Programs() => Stack(
         Tiles(3, _switches.Choices.Where(c => !c.IsPlugin).Select(ProgramTile)),
-        Note("Kapatılan program hiç çalışmaz: ne sayfası görünür ne de uyarısı gelir."),
-        Heading("Eklentiler"),
+        Note(Texts.Get("programs.note")),
+        Heading(Texts.Get("programs.plugins")),
         Tiles(3, _switches.Choices.Where(c => c.IsPlugin).Select(ProgramTile)),
         BrokenPlugins(),
-        Note((_plugins.Found.Count == 0 ? "Henüz eklenti yok. " : "Yeni eklenti, sen açana kadar çalışmaz. ")
-            + "Eklenti adanın yapabildiği her şeyi yapabilir; yalnızca güvendiğini ekle. Klasöre eklediğin, ada yeniden açılınca burada görünür."),
-        TextButton("Eklenti klasörünü aç", OpenPluginFolder));
+        Note((_plugins.Found.Count == 0 ? Texts.Get("programs.noPlugins") : Texts.Get("programs.newPlugin")) + " "
+            + Texts.Get("programs.pluginNote")),
+        TextButton(Texts.Get("programs.openFolder"), OpenPluginFolder));
 
     private SettingsTile ProgramTile(ModuleChoice choice) =>
         new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on => _switches.Set(choice.Id, on))
         {
-            Note = _switches.FaultOf(choice.Id) ?? (_plugins.Usable.FirstOrDefault(p => p.Id == choice.Id) is { } plugin ? $"Sürüm {plugin.Version}" : null),
+            Note = _switches.FaultOf(choice.Id) ?? (_plugins.Usable.FirstOrDefault(p => p.Id == choice.Id) is { } plugin ? Texts.Format("programs.version", ("version", plugin.Version)) : null),
         };
 
     private StackPanel BrokenPlugins()
     {
         var stack = new StackPanel();
         foreach (var plugin in _plugins.Found.Where(p => p.Error is not null))
-            stack.Children.Add(Note($"{plugin.Manifest?.Name ?? plugin.Folder} kullanılamıyor: {plugin.Error}"));
+            stack.Children.Add(Note(Texts.Format("programs.broken", ("name", plugin.Manifest?.Name ?? plugin.Folder), ("reason", plugin.Error))));
         return stack;
     }
 

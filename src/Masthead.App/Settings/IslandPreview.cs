@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.App.Island;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Settings;
@@ -27,7 +28,7 @@ internal sealed class IslandPreview : Border
         CornerRadius = new CornerRadius(view.Theme.MaxRadius);
         IsHitTestVisible = false;
         Unloaded += (_, _) => _big.Stop();
-        AutomationProperties.SetName(this, "Önizleme");
+        AutomationProperties.SetName(this, Texts.Get("name.preview"));
     }
 
     /// <param name="page">Küçük adada görünecek sayfa; yoksa çalan şarkı veya ilk sayfa.</param>

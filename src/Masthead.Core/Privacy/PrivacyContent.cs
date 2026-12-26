@@ -1,4 +1,5 @@
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Privacy;
 
@@ -25,13 +26,13 @@ public static class PrivacyContent
         var all = apps.Aggregate(SensorUse.None, (sum, a) => sum | a.Uses);
         if (apps.Count == 0)
         {
-            return !muted ? null : new IslandContent(ContentId, "Mikrofon susturuldu", "Hiçbir program ses alamaz.", MutedIcon, PanelOnly: true, Actions: Actions(all, muted))
+            return !muted ? null : new IslandContent(ContentId, Texts.Get("sensor.microphoneMuted"), Texts.Get("sensor.mutedText"), MutedIcon, PanelOnly: true, Actions: Actions(all, muted))
             {
                 Sensors = SensorUse.Muted,
             };
         }
-        return new IslandContent(ContentId, Name(all), muted ? "susturuldu" : "kullanılıyor", muted ? MutedIcon : Icon(all), PanelOnly: true, Actions: Actions(all, muted),
-            Rows: [.. apps.Select(a => new IslandRow(a.Id, a.Name, Name(a.Uses), Icon: a.Icon is { } png ? new IslandIcon(Png: png) : Icon(a.Uses)))])
+        return new IslandContent(ContentId, Name(all), muted ? Texts.Get("sensor.muted") : Texts.Get("sensor.inUse"), muted ? MutedIcon : Icon(all), PanelOnly: true, Actions: Actions(all, muted),
+            Rows: [.. apps.Select(a => new IslandRow(a.Id, a.Name, "", Icon: a.Icon is { } png ? new IslandIcon(Png: png) : Icon(a.Uses), Note: Name(a.Uses)))])
         {
             Sensors = muted ? all | SensorUse.Muted : all,
         };
@@ -43,28 +44,28 @@ public static class PrivacyContent
         var all = apps.Aggregate(SensorUse.None, (sum, a) => sum | a.Uses);
         string what = all switch
         {
-            SensorUse.Microphone => "Mikrofonu",
-            SensorUse.Camera => "Kamerayı",
-            _ => "Mikrofonu ve kamerayı",
+            SensorUse.Microphone => Texts.Get("sensor.usingMicrophone"),
+            SensorUse.Camera => Texts.Get("sensor.usingCamera"),
+            _ => Texts.Get("sensor.usingBoth"),
         };
         return new IslandContent(StartedId, string.Join(", ", apps.Select(a => a.Name)),
-            $"{what} kullanıyor" + (muted && all.HasFlag(SensorUse.Microphone) ? " · susturulmuş" : ""), Icon(all), Actions: Actions(all, muted));
+            what + (muted && all.HasFlag(SensorUse.Microphone) ? " · " + Texts.Get("sensor.mutedNote") : ""), Icon(all), Actions: Actions(all, muted));
     }
 
     /// <summary>Kamera susturulamaz; onun için Windows'un izin sayfası açılır.</summary>
     private static IslandAction[] Actions(SensorUse uses, bool muted) =>
     [
-        .. muted ? [new IslandAction(UnmuteAction, "Mikrofonu aç")] : uses.HasFlag(SensorUse.Microphone) ? [new IslandAction(MuteAction, "Sustur")] : Array.Empty<IslandAction>(),
-        new(uses.HasFlag(SensorUse.Camera) ? CameraAccess : MicrophoneAccess, "İzinler"),
+        .. muted ? [new IslandAction(UnmuteAction, Texts.Get("sensor.unmute"))] : uses.HasFlag(SensorUse.Microphone) ? [new IslandAction(MuteAction, Texts.Get("sensor.mute"))] : Array.Empty<IslandAction>(),
+        new(uses.HasFlag(SensorUse.Camera) ? CameraAccess : MicrophoneAccess, Texts.Get("sensor.access")),
     ];
 
     private static IslandIcon MutedIcon => new("\uF781");
 
     private static string Name(SensorUse uses) => uses switch
     {
-        SensorUse.Microphone => "Mikrofon",
-        SensorUse.Camera => "Kamera",
-        _ => "Mikrofon ve kamera",
+        SensorUse.Microphone => Texts.Get("sensor.microphone"),
+        SensorUse.Camera => Texts.Get("sensor.camera"),
+        _ => Texts.Get("sensor.both"),
     };
 
     private static IslandIcon Icon(SensorUse uses) => new(uses.HasFlag(SensorUse.Camera) ? "\uE714" : "\uE720");

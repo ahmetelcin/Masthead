@@ -1,5 +1,6 @@
 using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Core.Clipboard;
 
@@ -18,23 +19,23 @@ public static class ClipContent
 
     /// <param name="copied">Az önce adadan yeniden kopyalanan.</param>
     public static IslandContent List(IReadOnlyList<Clip> clips, int? copied, DateTimeOffset now) => clips.Count == 0
-        ? new IslandContent(ListId, "Pano", "Kopyaladıkların burada görünür.", Board, PanelOnly: true)
-        : new IslandContent(ListId, "Pano", clips.Count.ToString(CultureInfo.InvariantCulture), Board, PanelOnly: true, Layout: IslandLayout.Inbox,
-            Actions: [new(ClearAction, "Temizle")],
-            Rows: [.. clips.Select(c => new IslandRow($"{c.Id}", c.Text is null ? "Resim" : Start(c.Text),
-                c.Id == copied ? "Kopyalandı" : c.Pinned ? "Sabit" : Ago(now - c.At), Icon: Icon(c),
+        ? new IslandContent(ListId, Texts.Get("clip.title"), Texts.Get("clip.empty"), Board, PanelOnly: true)
+        : new IslandContent(ListId, Texts.Get("clip.title"), clips.Count.ToString(CultureInfo.InvariantCulture), Board, PanelOnly: true, Layout: IslandLayout.Inbox,
+            Actions: [new(ClearAction, Texts.Get("action.clear"))],
+            Rows: [.. clips.Select(c => new IslandRow($"{c.Id}", c.Text is null ? Texts.Get("clip.image") : Start(c.Text),
+                c.Id == copied ? Texts.Get("action.copied") : c.Pinned ? Texts.Get("clip.pinned") : Phrases.Ago(now - c.At), Icon: Icon(c),
                 Action: $"{CopyPrefix}{c.Id}", Peek: $"{PeekPrefix}{c.Id}"))]);
 
     /// <summary>Üstüne gelinen satır: metnin devamı veya resmin büyüğü.</summary>
     public static IslandContent Detail(Clip clip, bool copied) => new(DetailId,
-        clip.Image is { } image ? $"Resim · {image.Width} × {image.Height}" : string.Create(CultureInfo.GetCultureInfo("tr-TR"), $"Metin · {clip.Text!.Length:N0} karakter"),
+        clip.Image is { } image ? $"{Texts.Get("clip.image")} · {image.Width} × {image.Height}" : Texts.Count("clip.text", clip.Text!.Length),
         clip.Text is null ? null : Start(clip.Text), clip.Image is null ? null : Icon(clip),
         PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: Page, OfRow: $"{clip.Id}",
         Actions:
         [
-            new(CopyAction, copied ? "Kopyalandı" : "Kopyala"),
-            new(PinAction, clip.Pinned ? "Sabitlemeyi kaldır" : "Sabitle", new("\uE718"), Selected: clip.Pinned, IconOnly: true),
-            new(DeleteAction, "Geçmişten sil", new("\uE711"), IconOnly: true),
+            new(CopyAction, copied ? Texts.Get("action.copied") : Texts.Get("action.copy")),
+            new(PinAction, clip.Pinned ? Texts.Get("clip.unpin") : Texts.Get("clip.pin"), new("\uE718"), Selected: clip.Pinned, IconOnly: true),
+            new(DeleteAction, Texts.Get("clip.delete"), new("\uE711"), IconOnly: true),
         ]);
 
     public static int? Copied(string action) => Number(action, CopyPrefix);
@@ -48,10 +49,6 @@ public static class ClipContent
         var start = text.AsSpan().TrimStart();
         return start[..Math.Min(start.Length, Preview)].ToString();
     }
-
-    private static string Ago(TimeSpan age) => age.TotalMinutes < 1 ? "şimdi"
-        : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} dk"
-        : age.TotalDays < 1 ? $"{(int)age.TotalHours} sa" : $"{(int)age.TotalDays} gün";
 
     private static int? Number(string action, string prefix) => action.StartsWith(prefix, StringComparison.Ordinal)
         && int.TryParse(action.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : null;

@@ -13,7 +13,7 @@ public class PrivacyTests
     public void App_using_both_is_one_row()
     {
         var content = PrivacyContent.Build(PrivacyContent.Merge([Zoom, Mic, Cam]))!;
-        Assert.Equal([("Discord", "Mikrofon ve kamera"), ("Zoom", "Kamera")], content.Rows!.Select(r => (r.Label, r.Text)));
+        Assert.Equal([("Discord", "Mikrofon ve kamera"), ("Zoom", "Kamera")], content.Rows!.Select(r => (r.Label, r.Note)));
         Assert.Equal(SensorUse.Microphone | SensorUse.Camera, content.Sensors);
     }
 

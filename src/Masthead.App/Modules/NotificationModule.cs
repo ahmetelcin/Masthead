@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using Masthead.App.Platform;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Notifications;
 
@@ -38,7 +39,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         _reader = new NotificationReader();
         while (!await _reader.RequestAccessAsync())
         {
-            context.Publish(new IslandContent(NoticeContent.InboxId, "Bildirimler", "Windows ayarlarında bildirimlere erişim kapalı.",
+            context.Publish(new IslandContent(NoticeContent.InboxId, Texts.Get("page.notifications"), Texts.Get("notice.noAccess"),
                 new IslandIcon("\uEA8F"), PanelOnly: true));
             await Task.Delay(AccessRetry, ct);
         }
@@ -228,7 +229,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             }
             if (!sent)
             {
-                _context!.Notify(new IslandContent("unsent", "Yanıt gönderilemedi", "Uygulama yazıyı almadı, oradan yazman gerekiyor.", new IslandIcon("\uE783")), NoticeTime);
+                _context!.Notify(new IslandContent("unsent", Texts.Get("notice.unsent"), Texts.Get("notice.unsentText"), new IslandIcon("\uE783")), NoticeTime);
                 return;
             }
             _reader!.Remove(id);

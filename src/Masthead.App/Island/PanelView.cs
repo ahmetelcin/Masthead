@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.App.Island.Pages;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island;
@@ -34,7 +35,7 @@ public sealed class PanelView
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, HomeTop, 4, 0),
         };
-        home.Set(new IslandAction("menu", "Büyük menü", new IslandIcon("\uE80F")));
+        home.Set(new IslandAction("menu", Texts.Get("menu.big"), new IslandIcon("\uE80F")));
         double railTop = HomeTop + HomeSize + 2;
         _rail = new PageRail(input, theme.PanelHeight - railTop - 8, view.Accent)
         {

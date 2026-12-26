@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Masthead.App.Island.Pages;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.App.Island;
 
@@ -33,7 +34,7 @@ public sealed class WidePage
         _lyrics = new LyricsScroll(view, width, LyricsHeight);
         _heading = view.Text(13, Brushes.White, FontWeights.SemiBold);
         _heading.Margin = new Thickness(0, 0, 0, 6);
-        _hint = view.Text(12, ContentView.Secondary, FontWeights.Normal, "Bir bildirimin üstüne gel");
+        _hint = view.Text(12, ContentView.Secondary, FontWeights.Normal, Texts.Get("notice.hover"));
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         if (_isInbox)
         {
