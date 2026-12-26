@@ -48,6 +48,9 @@ internal sealed class StoreAccount(string? path, Action<Uri> openPage, string? h
 
     public event Action? Changed;
 
+    /// <summary>Tarayıcıdaki giriş bitti; ayarlar onun arkasında kalmasın.</summary>
+    public event Action? Returned;
+
     /// <param name="provider"><c>discord</c> veya <c>github</c>.</param>
     public async Task SignInAsync(string provider)
     {
@@ -78,6 +81,8 @@ internal sealed class StoreAccount(string? path, Action<Uri> openPage, string? h
         }
         _signingIn = null;
         Report(result);
+        if (SignedIn)
+            Returned?.Invoke();
         if (SignedIn)
             await LoadProfileAsync();
     }

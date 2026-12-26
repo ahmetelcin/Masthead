@@ -28,6 +28,8 @@ internal sealed record StoreLinks(PluginStore Store, StoreAccount Account, Plugi
 /// <summary>Yüklü eklentiler veya mağaza; birine girilince ayarları, mağazada puanları ve yorumları da.</summary>
 internal sealed class StorePage : StackPanel
 {
+    private enum Shelf { Masthead, Community, Account }
+
     private readonly StoreLinks _links;
     /// <summary>Yüklü olanlar; bu görünüm internete bağlanmaz.</summary>
     private readonly bool _installed;
@@ -40,6 +42,7 @@ internal sealed class StorePage : StackPanel
     private bool _more, _busy, _naming;
     private string _problem = "";
     private string? _asking;
+    private Shelf _shelf;
     /// <summary>Yazılmakta olan; sayfa yenilenince kaybolmaz.</summary>
     private int _stars;
     private string? _text;
@@ -92,8 +95,13 @@ internal sealed class StorePage : StackPanel
         var found = _links.Plugins.Found;
         if (_store.Status.Length > 0)
             Children.Add(Note(_store.Status));
-        foreach (var plugin in found.OrderBy(p => p.Manifest?.Name ?? p.Folder, StringComparer.CurrentCultureIgnoreCase))
-            Children.Add(Card(plugin.Folder, details: false));
+        // Mağazadan gelenler ile kullanıcının klasöre kendi ekledikleri.
+        foreach (var group in found.OrderBy(p => p.Manifest?.Name ?? p.Folder, StringComparer.CurrentCultureIgnoreCase).GroupBy(p => _store.State.Installed.Contains(p.Folder)).OrderByDescending(g => g.Key))
+        {
+            Children.Add(Heading(group.Key ? Texts.Get("plugins.fromStore") : Texts.Get("plugins.fromFolder")));
+            foreach (var plugin in group)
+                Children.Add(Card(plugin.Folder, details: false));
+        }
         Children.Add(Note((found.Count == 0 ? Texts.Get("programs.noPlugins") : Texts.Get("programs.newPlugin")) + " " + Texts.Get("programs.pluginNote")));
         Children.Add(TextButton(Texts.Get("programs.openFolder"), OpenFolder));
     }
@@ -131,31 +139,33 @@ internal sealed class StorePage : StackPanel
 
     private void ShowList()
     {
+        Children.Add(Segments(Texts.Get("store.title"), [(Shelf.Masthead, Texts.Get("store.own")), (Shelf.Community, Texts.Get("store.community")), (Shelf.Account, Texts.Get("store.account"))], _shelf, shelf =>
+        {
+            (_shelf, _asking, _problem) = (shelf, null, "");
+            Refresh();
+        }));
+        if (_shelf == Shelf.Account)
+        {
+            Children.Add(Account(_links));
+            if (_account.SignedIn)
+                Children.Add(OwnAccount());
+            return;
+        }
+        if (_shelf == Shelf.Community)
+        {
+            Children.Add(Heading(Texts.Get("store.soonTitle")));
+            Children.Add(Note(Texts.Get("store.soon")));
+            return;
+        }
         Children.Add(Note(Texts.Get("store.about")));
         if (_store.Status.Length > 0)
             Children.Add(Note(_store.Status));
         if (_store.Loading)
             Children.Add(Note(Texts.Get("store.loading")));
-        var entries = _store.Catalog?.Plugins ?? [];
-        foreach (var entry in entries)
+        foreach (var entry in _store.Catalog?.Plugins ?? [])
             Children.Add(Card(entry.Id, details: false));
         if (_store.Catalog is null && !_store.Loading)
             Children.Add(TextButton(Texts.Get("store.retry"), () => _ = _store.LoadAsync(force: true)));
-
-        // Mağazada olmayan veya liste alınamayınca görünmeyen, klasördeki eklentiler.
-        var others = _links.Plugins.Found.Where(p => PluginManifest.IsId(p.Folder) && entries.All(e => e.Id != p.Folder)).ToArray();
-        if (others.Length > 0)
-        {
-            Children.Add(Heading(Texts.Get("store.others")));
-            foreach (var plugin in others)
-                Children.Add(Card(plugin.Folder, details: false));
-        }
-        Children.Add(Heading(Texts.Get("store.soonTitle")));
-        Children.Add(Note(Texts.Get("store.soon")));
-        Children.Add(Heading(Texts.Get("store.account")));
-        Children.Add(Account(_links));
-        if (_account.SignedIn)
-            Children.Add(OwnAccount());
     }
 
     private Border Card(string id, bool details)
@@ -286,6 +296,7 @@ internal sealed class StorePage : StackPanel
         {
             section.Children.Add(Note(account.Profile is { } me && (me.Name ?? me.Suggested) is { } name ? Texts.Format("store.signedInAs", ("name", name)) : Texts.Get("store.signedIn")));
             section.Children.Add(TextButton(Texts.Get("store.signOut"), () => _ = account.SignOutAsync()));
+            section.Children.Add(Note(Texts.Get("store.otherAccount")));
             return section;
         }
         if (account.SigningIn)

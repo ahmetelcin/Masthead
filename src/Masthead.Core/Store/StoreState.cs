@@ -9,11 +9,14 @@ namespace Masthead.Core.Store;
 /// <param name="Counted">İndirme sayısına bir kez eklenenler; yeniden kurmak sayıyı şişirmesin.</param>
 public sealed record StoreState(long Serial, IReadOnlyDictionary<string, string> Waiting, IReadOnlyList<string> Counted)
 {
+    /// <summary>Mağazadan kurulu olanlar; kullanıcının klasöre kendi eklediklerinden ayrı gösterilir.</summary>
+    public IReadOnlyList<string> Installed { get; init; } = [];
+
     public static StoreState Empty { get; } = new(0, new Dictionary<string, string>(), []);
 
-    private sealed record Saved(long Serial, Dictionary<string, string?>? Waiting, string?[]? Counted);
+    private sealed record Saved(long Serial, Dictionary<string, string?>? Waiting, string?[]? Counted, string?[]? Installed);
 
-    public string Serialize() => JsonSerializer.Serialize(new Saved(Serial, Waiting.ToDictionary(p => p.Key, p => (string?)p.Value), [.. Counted]), JsonSerializerOptions.Web);
+    public string Serialize() => JsonSerializer.Serialize(new Saved(Serial, Waiting.ToDictionary(p => p.Key, p => (string?)p.Value), [.. Counted], [.. Installed]), JsonSerializerOptions.Web);
 
     public static StoreState Parse(string? json)
     {
@@ -22,7 +25,7 @@ public sealed record StoreState(long Serial, IReadOnlyDictionary<string, string>
             return json is not null && JsonSerializer.Deserialize<Saved>(json, JsonSerializerOptions.Web) is { } saved
                 ? new StoreState(Math.Max(0, saved.Serial),
                     (saved.Waiting ?? []).Where(p => PluginManifest.IsId(p.Key) && p.Value is not null).ToDictionary(p => p.Key, p => p.Value!),
-                    [.. (saved.Counted ?? []).OfType<string>().Where(PluginManifest.IsId).Distinct()])
+                    Ids(saved.Counted)) { Installed = Ids(saved.Installed) }
                 : Empty;
         }
         catch (JsonException)
@@ -31,6 +34,8 @@ public sealed record StoreState(long Serial, IReadOnlyDictionary<string, string>
         }
     }
 
+    private static string[] Ids(string?[]? ids) => [.. (ids ?? []).OfType<string>().Where(PluginManifest.IsId).Distinct()];
+
     public StoreState Wait(string id, string? hash)
     {
         var next = Waiting.Where(p => p.Key != id).ToDictionary(p => p.Key, p => p.Value);
@@ -38,6 +43,8 @@ public sealed record StoreState(long Serial, IReadOnlyDictionary<string, string>
             next[id] = hash;
         return this with { Waiting = next };
     }
+
+    public StoreState Own(string id, bool installed) => this with { Installed = installed ? [.. Installed.Union([id])] : [.. Installed.Where(i => i != id)] };
 
     public StoreState Count(string id) => Counted.Contains(id) ? this : this with { Counted = [.. Counted, id] };
 }

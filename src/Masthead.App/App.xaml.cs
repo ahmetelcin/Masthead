@@ -265,6 +265,11 @@ public partial class App : System.Windows.Application
         };
         account = new StoreAccount(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "account.bin") : Option("accountfile="),
             page => { if (test is null || storeHost is null) OpenPage(page); else _ = new HttpClient().GetAsync(page); }, test is null ? null : storeHost ?? "http://127.0.0.1:9");
+        account.Returned += () =>
+        {
+            if (_settingsWindow is not null)
+                OpenSettings();
+        };
         trust.Refused += id => Dispatcher.BeginInvoke(() =>
         {
             FileLog.Write("plugins", $"{id} didn't start: its files changed since it was approved");

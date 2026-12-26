@@ -222,10 +222,11 @@ public sealed class StoreTests : IDisposable
     public void Store_remembers_the_newest_list_and_what_waits()
     {
         var state = StoreState.Empty with { Serial = 4 };
-        state = state.Wait("a", "x").Wait("b", "y").Wait("a", null).Count("b").Count("b");
+        state = state.Own("a", true).Own("b", true).Own("b", true).Own("a", false).Wait("a", "x").Wait("b", "y").Wait("a", null).Count("b").Count("b");
         var read = StoreState.Parse(state.Serialize());
         Assert.Equal((4, "y"), (read.Serial, Assert.Single(read.Waiting).Value));
         Assert.Equal(["b"], read.Counted);
+        Assert.Equal(["b"], read.Installed);
         Assert.Equal(StoreState.Empty, StoreState.Parse("bozuk"));
         Assert.Equal(0, StoreState.Parse("""{"serial":-3,"waiting":{"../a":"x"},"counted":["../a",null]}""") is var odd ? odd.Serial + odd.Waiting.Count + odd.Counted.Count : -1);
     }

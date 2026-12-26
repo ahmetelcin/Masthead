@@ -134,7 +134,7 @@ internal sealed class PluginStore
                 // Kapalı duran eklentinin dosyaları kilitli değildir, hemen yenilenir.
                 return done.Ready ? done : (done.Hash, _folder.Apply(new Dictionary<string, string> { [entry.Id] = done.Hash }, _ => { }).Contains(entry.Id));
             }, CancellationToken.None);
-            Save(State.Wait(entry.Id, ready ? null : hash));
+            Save(State.Wait(entry.Id, ready ? null : hash).Own(entry.Id, installed: true));
             if (ready)
             {
                 Approve(entry.Id, hash);
@@ -167,7 +167,7 @@ internal sealed class PluginStore
         try
         {
             Removing(id);
-            Save(State.Wait(id, null));
+            Save(State.Wait(id, null).Own(id, installed: false));
             _folder.Remove(id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
