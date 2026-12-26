@@ -24,6 +24,7 @@ public sealed class FullscreenWatcher : IDisposable
     ];
 
     private readonly Action<bool> _changed, _coveredChanged;
+    private readonly Action _windowsMoved;
     private readonly Func<PixelRect, double, PixelRect> _area;
     private readonly NativeMethods.WinEventProc _callback;
     private readonly DispatcherTimer _settle = new() { Interval = SettleDelay };
@@ -33,11 +34,13 @@ public sealed class FullscreenWatcher : IDisposable
 
     /// <param name="area">Monitör ve ölçeğinden, sözün duracağı yer.</param>
     /// <param name="coveredChanged">O yerde bir pencere var mı.</param>
-    public FullscreenWatcher(Action<bool> changed, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged)
+    /// <param name="windowsMoved">Öndeki pencere değişti veya oynadı.</param>
+    public FullscreenWatcher(Action<bool> changed, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged, Action windowsMoved)
     {
         _changed = changed;
         _area = area;
         _coveredChanged = coveredChanged;
+        _windowsMoved = windowsMoved;
         _callback = OnEvent;
         _settle.Tick += (_, _) => { _settle.Stop(); Evaluate(); };
         _recheck.Tick += (_, _) => { _recheck.Stop(); Evaluate(); };
@@ -64,6 +67,7 @@ public sealed class FullscreenWatcher : IDisposable
 
     private void Evaluate()
     {
+        _windowsMoved();
         nint monitor = NativeMethods.PrimaryMonitor();
         var (bounds, scale) = NativeMethods.Describe(monitor);
         _coveredChanged(IsCovered(_area(bounds, scale)));

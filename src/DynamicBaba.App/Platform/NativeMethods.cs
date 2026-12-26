@@ -12,9 +12,11 @@ internal static partial class NativeMethods
     public const int GWL_EXSTYLE = -20;
     public const nint WS_CAPTION = 0x00C00000;
     public const nint WS_THICKFRAME = 0x00040000;
+    public const nint WS_EX_TOPMOST = 0x8;
     public const nint WS_EX_TRANSPARENT = 0x20;
     public const nint WS_EX_TOOLWINDOW = 0x80;
     public const uint GW_HWNDNEXT = 2;
+    public const uint GW_HWNDPREV = 3;
     public const nint WS_EX_NOACTIVATE = 0x08000000;
 
     public const int WM_MOUSEACTIVATE = 0x0021;
@@ -23,6 +25,8 @@ internal static partial class NativeMethods
     public const int MA_NOACTIVATE = 3;
 
     public const nint HWND_TOPMOST = -1;
+    public const uint SWP_NOSIZE = 0x1;
+    public const uint SWP_NOMOVE = 0x2;
     public const uint SWP_NOACTIVATE = 0x10;
 
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
@@ -139,6 +143,22 @@ internal static partial class NativeMethods
                 found.Add((int)pid);
         }
         return found;
+    }
+
+    /// <summary>
+    /// Windows bazen etkinleşen sıradan bir pencereyi "her zaman üstte" olanların üstüne koyuyor.
+    /// Yalnızca bu bozulmuşsa sırayı düzeltir; öteki üstte duranlarla yarışılmaz.
+    /// </summary>
+    public static void KeepOnTop(nint hwnd)
+    {
+        nint above = GetWindow(hwnd, GW_HWNDPREV);
+        for (int i = 0; above != 0 && i < 2000; i++, above = GetWindow(above, GW_HWNDPREV))
+        {
+            if ((GetWindowLongPtr(above, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 || !IsWindowVisible(above) || IsCloaked(above))
+                continue;
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            return;
+        }
     }
 
     public static bool IsCloaked(nint hwnd) =>

@@ -126,12 +126,12 @@ public partial class App : System.Windows.Application
             });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
             if (test.Contains("covered"))
-                _fullscreen = Watch(state);
+                _fullscreen = Watch(state, window);
             if (test.Contains("open"))
                 state.TogglePinned();
             return;
         }
-        _fullscreen = Watch(state);
+        _fullscreen = Watch(state, window);
         _tray = new TrayIcon(state, testModule, OpenSettings, Shutdown);
         FileLog.Write("app", "Başladı");
     }
@@ -150,10 +150,10 @@ public partial class App : System.Windows.Application
         _settingsWindow.Activate();
     }
 
-    private static FullscreenWatcher Watch(IslandStateMachine state) =>
+    private static FullscreenWatcher Watch(IslandStateMachine state, IslandWindow window) =>
         new(hidden => state.SetHidden(HideReasons.Fullscreen, hidden),
             // Sözün durabileceği bant: üst orta, kapalı adanın altı ve iki yanı.
-            (bounds, scale) => IslandPlacement.TopCenter(bounds, scale, 700, 76), state.SetCovered);
+            (bounds, scale) => IslandPlacement.TopCenter(bounds, scale, 700, 76), state.SetCovered, window.KeepOnTop);
 
     /// <summary>Modüller, kapalı adada görünmeyen bilgi için boşuna çalışmasın.</summary>
     private void SendSlots() => _modules!.SetSlots([.. _state!.Layouts.Idle.All.Concat(_state.Layouts.Music.All).Distinct()]);

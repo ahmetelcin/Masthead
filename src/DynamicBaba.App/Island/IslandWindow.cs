@@ -75,6 +75,8 @@ public sealed class IslandWindow : Window
     public void Apply(IslandSnapshot snapshot)
     {
         bool wasDragging = _snapshot?.Drag is not null, wasTyping = _snapshot?.Typing == true;
+        if (snapshot.Mode != _snapshot?.Mode)
+            KeepOnTop();
         _snapshot = snapshot;
         if (snapshot.Typing != wasTyping)
             TakeKeyboard(snapshot.Typing);
@@ -329,6 +331,12 @@ public sealed class IslandWindow : Window
             style | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
         source.AddHook(WndProc);
         Place(source.Handle);
+    }
+
+    public void KeepOnTop()
+    {
+        if (IsVisible)
+            NativeMethods.KeepOnTop(new WindowInteropHelper(this).Handle);
     }
 
     private void Place(nint hwnd)
