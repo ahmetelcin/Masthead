@@ -9,8 +9,6 @@ namespace DynamicBaba.App.Island.Pages;
 /// <summary>Kapak, yanında ad, sanatçı ve düğmeler; altta süre.</summary>
 public sealed class MediaPage : Page
 {
-    private const double Cover = 66;
-
     private readonly IconBox _cover;
     private readonly TextBlock _title, _artist;
     private readonly SourceStrip _sources;
@@ -19,10 +17,11 @@ public sealed class MediaPage : Page
 
     public MediaPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
-        _title = view.Text(15, Brushes.White, FontWeights.SemiBold);
-        _title.LineHeight = 19;
+        double size = view.Theme.Wide ? 84 : 66;
+        _title = view.Text(view.Theme.Wide ? 17 : 15, Brushes.White, FontWeights.SemiBold);
+        _title.LineHeight = view.Theme.Wide ? 22 : 19;
         _artist = view.Text(12.5, ContentView.Secondary, FontWeights.Normal);
-        _title.MaxWidth = _artist.MaxWidth = view.Theme.PageWidth - Cover - 13;
+        _title.MaxWidth = _artist.MaxWidth = view.Theme.PageWidth - size - 13;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-7, 0, 0, 0) };
         _sources = new SourceStrip(view, id => input.Action(Key, id));
         DockPanel.SetDock(_sources, Dock.Right);
@@ -34,8 +33,8 @@ public sealed class MediaPage : Page
             _actions.Add(button);
             buttons.Children.Add(button);
         }
-        var top = new DockPanel { Height = Cover };
-        top.Children.Add(_cover = new IconBox(view, Cover, 12, 26) { Margin = new Thickness(0, 0, 13, 0) });
+        var top = new DockPanel { Height = size };
+        top.Children.Add(_cover = new IconBox(view, size, 12, 26) { Margin = new Thickness(0, 0, 13, 0) });
         top.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _title, _artist, controls } });
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { top } };
         if (entry.Content.Timeline is not null)

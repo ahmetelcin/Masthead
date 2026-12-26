@@ -57,6 +57,7 @@ public abstract class Page
             IslandLayout.Detail => new DetailPage(entry, view, input),
             IslandLayout.Choices when c.Actions is not null => new ChoicesPage(entry, view, input),
             _ when c.Sliders is not null => new LevelsPage(entry, view, input),
+            _ when c.Rows is not null && view.Theme.Wide => new CardsPage(entry, view, input),
             _ when c.Rows is not null => new ListPage(entry, view, input),
             _ => new PlainPage(entry, view, input),
         };

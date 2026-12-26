@@ -145,6 +145,7 @@ public class NoticeTests
         var notice = Notice(7) with { Reply = "" };
         var detail = NoticeContent.Detail(notice, InboxKey, NoticeSettings.Default, false);
         Assert.Equal((7u, "Yanıtla…"), (NoticeContent.Replied(detail.Reply!.Id), detail.Reply.Placeholder));
+        Assert.Contains(NoticeContent.Inbox([notice], NoticeSettings.Default, Now)!.Rows!, r => r.Id == detail.OfRow);
         var burst = new NoticeBurst("n1", [notice, Notice(1)]);
         Assert.Equal(detail.Reply, NoticeContent.Buttons(burst, InboxKey, NoticeSettings.Default)!.Reply);
         Assert.Null(NoticeContent.Buttons(burst, InboxKey, NoticeSettings.Default with { HideText = true }));

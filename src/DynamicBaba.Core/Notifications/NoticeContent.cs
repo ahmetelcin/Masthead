@@ -60,7 +60,7 @@ public static class NoticeContent
         new(DetailId, settings.HideText ? notice.App.Name : Title(notice), settings.HideText ? HiddenText : notice.Text.Length == 0 ? null : notice.Text,
             PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: inbox,
             Actions: [.. Actions(notice, settings, muted, copied), .. AppButtons(notice)],
-            Reply: Reply(notice, settings));
+            Reply: Reply(notice, settings), OfRow: $"{notice.Id}");
 
     /// <summary>Bir bildirimin ikinci menüsünün kimliği.</summary>
     public static string ButtonsId(string notice) => ButtonsPrefix + notice;

@@ -472,6 +472,9 @@ public sealed class IslandStateMachine(
         var companion = shown is null ? null
             : Lyrics.Mode != LyricsMode.Off && shown.Content is { Lyrics: not null, Timeline: not null } ? shown
             : Companion(sorted, shown.Key);
+        // Büyük menüde ek içerik ayrı menüde değil, sayfanın içindedir.
+        if (menu is not null)
+            (menu, companion) = (menu with { Extra = companion }, null);
         bool closedLyrics = mode is IslandMode.Closed or IslandMode.Split or IslandMode.Notification
             && (Lyrics.Mode == LyricsMode.Always || (Lyrics.Mode == LyricsMode.WhenClear && !_covered));
         // Altta tek hap durur; ses değişirken söz kısa süre yerini ona bırakır.
@@ -480,7 +483,7 @@ public sealed class IslandStateMachine(
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
-            companion, sung, menu is null ? Lyrics.Place : LyricsPlace.Below, _under, _typing, menu,
+            companion, sung, Lyrics.Place, _under, _typing, menu,
             Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault());
         Changed?.Invoke(Current);
 

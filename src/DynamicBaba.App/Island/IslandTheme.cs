@@ -16,6 +16,8 @@ public sealed record IslandTheme
     public double PageWidth { get; init; } = 290;
     public double PageHeight { get; init; } = 98;
     public double PagePadding { get; init; } = 17;
+    /// <summary>Büyük menünün sayfaları: daha çok bilgi gösterir, boyları içeriklerine göredir.</summary>
+    public bool Wide { get; init; }
     public double MenuWidth { get; init; } = 512;
     public double MenuPadding { get; init; } = 12;
     /// <summary>İkinci menü ile ada arası.</summary>

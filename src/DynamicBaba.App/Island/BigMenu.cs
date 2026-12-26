@@ -24,7 +24,7 @@ public sealed class BigMenu
     private bool _hiddenOpen;
     private IslandMenu? _menu;
     private readonly HomePage _home;
-    private Pages.Page? _page;
+    private WidePage? _page;
 
     public BigMenu(ContentView view, IslandInput input)
     {
@@ -32,7 +32,7 @@ public sealed class BigMenu
         double width = theme.MenuWidth - 2 * theme.MenuPadding;
         _input = input;
         _home = new HomePage(view, input, width);
-        _view = view.Resized(theme with { PageWidth = width - 8, MaxTextWidth = 380 });
+        _view = view.Resized(theme with { Wide = true, PageWidth = width - 8, PageHeight = double.NaN, MaxTextWidth = 380 });
         _bar = new Tabs(_view, input, named: false);
         _hidden = new Tabs(_view, input, named: true) { Margin = new Thickness(0, 6, 0, -5) };
         _arrow = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
@@ -53,28 +53,46 @@ public sealed class BigMenu
 
     public Border Root { get; }
 
+    public ReplyBox? Reply => _page?.Reply;
+
     public void Update(IslandSnapshot snapshot)
     {
+        // Yazılan kutu, arada gelen mesajla veya silinen bildirimle kaybolmasın.
+        if (snapshot.Typing)
+            return;
         var menu = _menu = snapshot.Menu!;
         UpdateBar(menu);
         if (menu.Page is not { } page)
         {
-            _page = null;
+            LeavePage();
             _home.Update(menu.Cards);
             Show(_home.Root);
             return;
         }
-        if (_page?.TryUpdate(page) != true)
-            _page = Pages.Page.Create(page, _view, _input);
-        _page.Root.Margin = new Thickness(4, 0, 4, 2);
+        _home.Stop();
+        if (_page?.Key != page.Key)
+        {
+            LeavePage();
+            _page = new WidePage(page, _view, _input);
+        }
+        _page!.Update(page, menu.Extra);
         Show(_page.Root);
+        // Derindeki değişiklik üst öğelere ancak yerleşimle ulaşır; yoksa menü eski boyuyla ölçülür.
+        Root.UpdateLayout();
     }
 
     /// <summary>Menü kapandı: söz saati boşuna çalışmasın, gizliler yeniden toplansın.</summary>
     public void Stop()
     {
         _home.Stop();
+        LeavePage();
         _hiddenOpen = false;
+    }
+
+    private void LeavePage()
+    {
+        _page?.Stop();
+        _page = null;
     }
 
     private void Show(FrameworkElement view)

@@ -77,6 +77,19 @@ public class PageTests
     }
 
     [Fact]
+    public void Extra_content_moves_into_the_big_menu_page()
+    {
+        ContentKey apps = new("volume", "apps");
+        _m.Publish(new ContentEntry(apps, new IslandContent("apps", "Uygulamalar", PanelOnly: true, CompanionOf: Sonar), 0));
+        _m.SetHovered(true);
+        _m.OpenMenu(Sonar);
+        Assert.Equal(apps, _m.Current.Menu!.Extra!.Key);
+        Assert.Null(_m.Current.Companion);
+        _m.OpenMenu();
+        Assert.Null(_m.Current.Menu!.Extra);
+    }
+
+    [Fact]
     public void Home_cards_fill_their_rows()
     {
         static ContentEntry Entry(string id, IslandLayout layout = IslandLayout.Auto) => new(new("m", id), new(id, id, Layout: layout), 0);

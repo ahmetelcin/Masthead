@@ -14,7 +14,8 @@ public sealed record HomeCard(ContentEntry Entry, bool Lyrics = false, bool Wide
 /// <param name="Cards">Ana sayfanın kartları.</param>
 /// <param name="Pages">Üst çubuktaki programlar.</param>
 /// <param name="Hidden">Ok tuşunun arkasındakiler.</param>
-public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Cards, IReadOnlyList<ContentEntry> Pages, IReadOnlyList<ContentEntry> Hidden)
+/// <param name="Extra">Sayfaya eşlik eden içerik: sözler, uygulama sesleri veya bildirimin metni. Aynı sayfada durur.</param>
+public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Cards, IReadOnlyList<ContentEntry> Pages, IReadOnlyList<ContentEntry> Hidden, ContentEntry? Extra = null)
 {
     /// <param name="all">Sayfası olan bütün içerikler, sıralı.</param>
     public static IslandMenu Create(IReadOnlyList<ContentEntry> all, PageChoices choices, ContentKey? page = null)

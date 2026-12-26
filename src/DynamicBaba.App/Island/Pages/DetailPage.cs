@@ -19,7 +19,10 @@ public sealed class DetailPage : Page
         var c = entry.Content;
         var stack = new StackPanel();
         if (c.Title.Length > 0)
+        {
             stack.Children.Add(_title = view.Text(13, Brushes.White, FontWeights.SemiBold));
+            _title.MaxWidth = view.Theme.PageWidth;
+        }
         if (c.Text is not null)
         {
             _text = view.Text(12, ContentView.Secondary, FontWeights.Normal);
@@ -28,13 +31,14 @@ public sealed class DetailPage : Page
             _text.LineHeight = 16;
             _text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             // Çok düğme varken metin kısalır, menü pencereye sığar.
-            _text.MaxHeight = c.Actions?.Count(a => !a.IconOnly) > (c.Reply is null ? 4 : 2) ? 32 : 64;
+            bool many = c.Actions?.Count(a => !a.IconOnly) > (c.Reply is null ? 4 : 2);
+            _text.MaxHeight = view.Theme.Wide ? many ? c.Reply is null ? 64 : 32 : 112 : many ? 32 : 64;
             _text.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(_text);
         }
         if (c.Actions is not null)
         {
-            _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id)) { Margin = new Thickness(0, stack.Children.Count > 0 ? 8 : 0, 0, 0) };
+            _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id), maxRows: view.Theme.Wide ? int.MaxValue : 3) { Margin = new Thickness(0, stack.Children.Count > 0 ? 8 : 0, 0, 0) };
             stack.Children.Add(_buttons);
         }
         if (c.Reply is not null)

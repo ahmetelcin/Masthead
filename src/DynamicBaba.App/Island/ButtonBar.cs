@@ -12,12 +12,11 @@ public sealed class ButtonBar : StackPanel
 {
     private const double Side = 26, Gap = 6, LabelPadding = 22, IconWidth = 18, FontSize = 12;
 
-    private const int MaxRows = 3;
-
     private readonly List<ActionButton> _buttons = [];
 
+    /// <param name="maxRows">Bundan çok satır gerekirse düğmeler ikişer dizilir, uzun adlar kısalır.</param>
     /// <param name="singleRow">Yer yoksa yeni satır açılmaz, uzun adlar kısalır.</param>
-    public ButtonBar(ContentView view, IReadOnlyList<IslandAction> actions, double width, Action<string> onClick, bool singleRow = false)
+    public ButtonBar(ContentView view, IReadOnlyList<IslandAction> actions, double width, Action<string> onClick, bool singleRow = false, int maxRows = 3)
     {
         // Eylemlerle aynı sırada tutulur; Set onları sırayla yazar.
         foreach (var action in actions)
@@ -27,7 +26,7 @@ public sealed class ButtonBar : StackPanel
         (int Index, double Width)[] named = [.. Enumerable.Range(0, actions.Count).Except(icons).Select(i =>
             (i, view.Measure(actions[i].Label, FontSize) + LabelPadding + (actions[i].Icon is null ? 0 : IconWidth)))];
         double first = width - icons.Length * (Side + Gap);
-        var rows = singleRow ? [named] : Split(named, first, width);
+        var rows = singleRow ? [named] : Split(named, first, width, maxRows);
         for (int r = 0; r < Math.Max(1, rows.Count); r++)
         {
             var row = new Grid { Margin = new Thickness(0, r > 0 ? Gap : 0, 0, 0) };
@@ -40,7 +39,7 @@ public sealed class ButtonBar : StackPanel
     }
 
     /// <summary>Sığdığı kadarını yan yana koyar; bu çok satır tutarsa ilk satırdan sonrasını ikişer dizer.</summary>
-    private static List<(int Index, double Width)[]> Split((int Index, double Width)[] buttons, double first, double width)
+    private static List<(int Index, double Width)[]> Split((int Index, double Width)[] buttons, double first, double width, int maxRows)
     {
         var rows = new List<(int, double)[]>();
         for (int start = 0; start < buttons.Length;)
@@ -52,7 +51,7 @@ public sealed class ButtonBar : StackPanel
             rows.Add(buttons[start..(start + count)]);
             start += count;
         }
-        return rows.Count <= MaxRows ? rows : [rows[0], .. buttons[rows[0].Length..].Chunk(2)];
+        return rows.Count <= maxRows ? rows : [rows[0], .. buttons[rows[0].Length..].Chunk(2)];
     }
 
     private static void Add(Grid row, ActionButton button, GridLength width)

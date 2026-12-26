@@ -22,7 +22,7 @@ public sealed class ChoicesPage : Page
         };
         foreach (var _ in entry.Content.Actions)
         {
-            var button = new ActionButton(view, "IslandTileButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(3), Height = 27 };
+            var button = new ActionButton(view, "IslandTileButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(3), Height = view.Theme.Wide ? 36 : 27 };
             _choices.Add(button);
             tiles.Children.Add(button);
         }

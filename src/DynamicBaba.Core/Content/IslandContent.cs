@@ -14,6 +14,7 @@ namespace DynamicBaba.Core.Content;
 /// <param name="Lyrics">Zamanı <paramref name="Timeline"/> ile işleyen sözler.</param>
 /// <param name="Sources">Ses çalabilen uygulamalar; birden çoksa ikonlarıyla aralarında geçilir.</param>
 /// <param name="Reply">Yalnızca ikinci menüde: kullanıcının yazabileceği kutu.</param>
+/// <param name="OfRow">Eşlik ettiği sayfanın hangi satırını anlattığı; o satır işaretli görünür.</param>
 /// <param name="Facts">Kapalı adanın bölümlerinde durabilecek kısa bilgiler.</param>
 public sealed record IslandContent(
     string Id,
@@ -33,7 +34,8 @@ public sealed record IslandContent(
     ContentKey? CompanionOf = null,
     Lyrics? Lyrics = null,
     IReadOnlyList<IslandSource>? Sources = null,
-    IslandReply? Reply = null);
+    IslandReply? Reply = null,
+    string? OfRow = null);
 
 public enum IslandLayout
 {

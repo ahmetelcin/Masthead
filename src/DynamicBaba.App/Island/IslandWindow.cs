@@ -182,7 +182,7 @@ public sealed class IslandWindow : Window
     }
 
     /// <summary>Deneme kipi: yanıt kutusuna tıklanmış gibi.</summary>
-    public void FocusReply() => (_sidePage as Pages.DetailPage)?.Reply?.Focus();
+    public void FocusReply() => (_snapshot?.Menu is null ? (_sidePage as Pages.DetailPage)?.Reply : _menu.Reply)?.Focus();
 
     private void ShowLine(int index)
     {

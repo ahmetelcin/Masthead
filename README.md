@@ -28,6 +28,9 @@ yukarı aşağı sürükle.
 Açık adanın köşesindeki ev simgesi adayı büyük menüye çevirir: üstte programların simgeleri, altta müzik, söz,
 ses ve pil kartları. Simgeye basınca o programın sayfası açılır. Fare çekilince menü kapanır.
 
+Bu sayfalar küçük adadakilerden geniştir: müzikte sözler kayar, seste uygulamaların sesi de durur, bildirimlerde
+sekiz satır ve yanında seçilenin tamamı görünür. Yazarken sayfa yenilenmez.
+
 ## Ayarlar
 
 Büyük menüdeki çark, tray simgesine sol tık ya da sağ tık menüsündeki **Ayarlar** açar. **Menüler** bölümünde her

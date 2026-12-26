@@ -42,7 +42,7 @@ public static class LyricsView
         return root;
     }
 
-    private static string TextAt(Lyrics lyrics, int index) =>
+    internal static string TextAt(Lyrics lyrics, int index) =>
         index >= 0 && lyrics.Lines[index].Text is { Length: > 0 } text ? text : Music;
 
     private static TextBlock Line(ContentView view, string text, double size, Brush ink, FontWeight weight, double maxWidth)
