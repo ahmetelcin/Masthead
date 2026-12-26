@@ -15,14 +15,14 @@ internal static unsafe partial class TestDrop
     /// <param name="step">0 üstüne gel, 1 bırak, 2 vazgeç.</param>
     /// <param name="at">Ekran konumu, piksel (x alt, y üst 32 bit).</param>
     /// <returns>Adanın kabul ettiği işlem (<see cref="DragDropEffects"/>).</returns>
-    public static int Run(nint hwnd, int step, long at, string[] files)
+    public static int Run(nint hwnd, int step, long at, string[] files, bool ctrl)
     {
         nint target = GetProp(hwnd, "OleDropTargetInterface");
         if (target == 0)
             return -1;
         var calls = *(nint**)target;
         nint data = Marshal.GetComInterfaceForObject(new DataObject(DataFormats.FileDrop, files), typeof(ComData));
-        const uint leftButton = 1;
+        uint leftButton = ctrl ? 9u : 1; // MK_LBUTTON, MK_CONTROL
         uint effect = (uint)(DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
         try
         {

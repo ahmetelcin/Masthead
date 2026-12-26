@@ -50,44 +50,27 @@ public class InputTests
     private static IslandStateMachine Island() => new(new ContentOrder([]), idle: new ContentKey("clock", "time"));
 
     [Fact]
-    public void Shortcut_opens_and_closes()
+    public void Shortcut_hides_the_island_and_brings_it_back()
     {
         var state = Island();
-        state.Toggle();
-        Assert.Equal(IslandMode.Expanded, state.Current.Mode);
-        state.Toggle();
-        Assert.Equal(IslandMode.Closed, state.Current.Mode);
         state.SetHovered(true);
-        state.Toggle();
+        state.ToggleHidden();
+        Assert.Equal(IslandMode.Hidden, state.Current.Mode);
+        state.ToggleHidden();
         Assert.Equal(IslandMode.Closed, state.Current.Mode);
-    }
-
-    [Fact]
-    public void Opened_by_shortcut_it_closes_when_the_mouse_has_come_and_gone()
-    {
-        var state = Island();
-        state.Toggle();
-        state.SetHovered(false);
-        Assert.Equal(IslandMode.Expanded, state.Current.Mode);
-        state.SetHovered(true);
-        state.SetHovered(false);
-        Assert.Equal(IslandMode.Closed, state.Current.Mode);
-        state.TogglePinned();
-        state.SetHovered(true);
-        state.SetHovered(false);
-        Assert.Equal(IslandMode.Expanded, state.Current.Mode);
-    }
-
-    [Fact]
-    public void Shortcut_shows_a_hidden_island_but_not_over_a_full_screen_app()
-    {
-        var state = Island();
-        state.SetHidden(HideReasons.User, true);
-        state.Toggle();
-        Assert.Equal(IslandMode.Expanded, state.Current.Mode);
         state.SetHidden(HideReasons.Fullscreen, true);
-        state.Toggle();
-        state.SetHidden(HideReasons.Fullscreen, false);
-        Assert.Equal(IslandMode.Closed, state.Current.Mode);
+        state.ToggleHidden();
+        state.ToggleHidden();
+        Assert.Equal(IslandMode.Hidden, state.Current.Mode);
+    }
+
+    [Fact]
+    public void A_file_dragged_with_Ctrl_does_not_catch_on_the_island_until_it_is_released()
+    {
+        var through = new ClickThrough();
+        Assert.True(through.Update(true, Pill, 150, 20, key: true, busy: false, held: true));
+        Assert.True(through.Update(false, Pill, 900, 500, key: false, busy: false, held: true));
+        Assert.True(through.Update(false, Pill, 150, 20, key: false, busy: false, held: false));
+        Assert.False(through.Update(false, Pill, 900, 500, key: false, busy: false, held: false));
     }
 }

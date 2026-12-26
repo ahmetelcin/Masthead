@@ -73,6 +73,9 @@ internal static partial class NativeMethods
     /// <summary>Ctrl tek başına basılı; AltGr, Ctrl ve Alt birlikte sayılır.</summary>
     public static bool IsCtrlDown() => GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) >= 0;
 
+    /// <summary>Sol veya sağ düğme; düğmeler yer değiştirmiş olabilir.</summary>
+    public static bool IsMouseDown() => GetAsyncKeyState(0x01) < 0 || GetAsyncKeyState(0x02) < 0;
+
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 

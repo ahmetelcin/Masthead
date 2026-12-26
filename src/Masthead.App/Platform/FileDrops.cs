@@ -39,7 +39,8 @@ internal sealed partial class FileDrops
     public event Action<IReadOnlyList<string>>? Dropped;
 
     /// <param name="page">Dosya üstteyken gösterilecek sayfa.</param>
-    public void Attach(Window window, IslandStateMachine state, ContentKey page)
+    /// <param name="passThrough">Ekrandaki yer ve Ctrl basılı mı; ada sürükleneni alttakine geçiriyorsa <c>true</c>.</param>
+    public void Attach(Window window, IslandStateMachine state, ContentKey page, Func<int, int, bool, bool> passThrough)
     {
         window.AllowDrop = true;
         window.DragEnter += OnOver;
@@ -48,7 +49,7 @@ internal sealed partial class FileDrops
         window.Drop += (_, e) =>
         {
             e.Handled = true;
-            e.Effects = Accept(e);
+            e.Effects = Passes(e) ? DragDropEffects.None : Accept(e);
             if (e.Effects == DragDropEffects.None)
                 return;
             _over = false;
@@ -61,16 +62,34 @@ internal sealed partial class FileDrops
         {
             if (_watching && IsCursorOver(new WindowInteropHelper(window).Handle))
                 return;
+            Leave();
+        };
+
+        void Leave()
+        {
             _close.Stop();
             if (_over)
                 Hovering?.Invoke(_over = false);
             state.SetDropping(null);
-        };
+        }
+
+        // Sürüklerken fare ve klavye olayları gelmez; Ctrl'yi yalnızca sürüklemenin kendisi söyler.
+        bool Passes(DragEventArgs e)
+        {
+            if (_dragsOut)
+                return false;
+            bool ctrl = e.KeyStates.HasFlag(DragDropKeyStates.ControlKey) && !e.KeyStates.HasFlag(DragDropKeyStates.AltKey);
+            var at = window.PointToScreen(e.GetPosition(window));
+            if (!passThrough((int)at.X, (int)at.Y, ctrl))
+                return false;
+            Leave();
+            return true;
+        }
 
         void OnOver(object sender, DragEventArgs e)
         {
             e.Handled = true;
-            e.Effects = Accept(e);
+            e.Effects = Passes(e) ? DragDropEffects.None : Accept(e);
             if (e.Effects == DragDropEffects.None)
                 return;
             CloseAfter(WatchInterval);

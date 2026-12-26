@@ -24,7 +24,7 @@
   "shortcut.waitingNote": "Hold Ctrl, Alt or Win and press a letter, number or function key. Esc cancels.",
   "shortcut.unusable": "That can't be used. Hold Ctrl, Alt or Win and press a letter, number or function key.",
   "shortcut.taken": "Another program already uses this shortcut. Choose a different one.",
-  "shortcut.note": "Opens and closes the island from any program. To click something behind the island, press Ctrl while pointing at it: it fades and lets clicks through until you move away.",
+  "shortcut.note": "Hides the island and brings it back, from any program. To reach something behind the island, press Ctrl while pointing at it: it fades and lets clicks and dragged files through until you move away.",
   "general.motion": "Animations",
   "general.motionWindows": "Same as Windows",
   "general.motionFull": "Full",

@@ -26,7 +26,7 @@ public sealed record IslandSettings(
 
     public MotionMode Motion { get; init; }
 
-    /// <summary>Adayı açan kısayol; <c>null</c> ise kapalı.</summary>
+    /// <summary>Adayı gizleyip gösteren kısayol; <c>null</c> ise kapalı.</summary>
     public Shortcut? Shortcut { get; init; } = Shortcut.Default;
 
     public static IslandSettings Empty { get; } = new([], null, []);

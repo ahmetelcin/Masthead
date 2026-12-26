@@ -70,7 +70,7 @@ public sealed class IslandStateMachine(
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification, _under;
     private HideReasons _hidden;
-    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing, _menuOpen, _untilLeft;
+    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing, _menuOpen;
     /// <summary>Büyük menüde seçili program; ana sayfada <c>null</c>.</summary>
     private ContentKey? _menuPage;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
@@ -163,8 +163,8 @@ public sealed class IslandStateMachine(
         Update();
     }
 
-    /// <summary>Kullanıcı yazıyor veya bir şey sürüklüyor.</summary>
-    public bool IsBusy => _typing || _drag is not null || _dropTo is not null;
+    /// <summary>Kullanıcı yazıyor veya bir çubuğu sürüklüyor.</summary>
+    public bool IsBusy => _typing || _drag is not null;
 
     private bool IsOpen => _hovered || _pinned || _typing || _drag is not null || _dropTo is not null;
 
@@ -252,7 +252,7 @@ public sealed class IslandStateMachine(
             if (_over is not null && Current is { Mode: IslandMode.Notification, Mini: { } mini } && mini.Key == _over)
                 _notificationSkipped = true;
         }
-        SetOpen(hovered, _pinned && !(_untilLeft && _hovered && !hovered));
+        SetOpen(hovered, _pinned);
     }
 
     /// <summary>Dosya sürüklenirken fare olayları gelmez; ada bırakılacak sayfayla açılır ve açık kalır.</summary>
@@ -273,22 +273,8 @@ public sealed class IslandStateMachine(
     /// <summary>Fareden bağımsız olarak adayı açık tutar veya bırakır.</summary>
     public void TogglePinned() => SetOpen(_hovered, !_pinned);
 
-    /// <summary>
-    /// Klavye kısayolu. Gizlenen adayı da gösterir. Açtığı ada, kısayola yeniden basılınca veya fare gelip ayrılınca kapanır.
-    /// </summary>
-    public void Toggle()
-    {
-        SetHidden(HideReasons.User, false);
-        if (_hidden != HideReasons.None)
-            return;
-        if (IsOpen)
-        {
-            Close();
-            return;
-        }
-        _untilLeft = true;
-        SetOpen(_hovered, pinned: true);
-    }
+    /// <summary>Klavye kısayolu: ada tamamen kaybolur, yeniden basınca gelir.</summary>
+    public void ToggleHidden() => SetHidden(HideReasons.User, !_hidden.HasFlag(HideReasons.User));
 
     /// <summary>Yazarken ada, fare uzaklaşsa da açık kalır ve sayfa değişmez.</summary>
     public void SetTyping(bool typing)
@@ -419,7 +405,6 @@ public sealed class IslandStateMachine(
         bool wasOpen = IsOpen;
         _hovered = hovered;
         _pinned = pinned;
-        _untilLeft &= pinned;
         if (wasOpen == IsOpen)
             return;
         // Açık görünümde duran bildirim okunmuştur, kapanınca yeniden gösterilmez.
@@ -445,7 +430,7 @@ public sealed class IslandStateMachine(
         _hidden = next;
         if (hidden)
         {
-            _hovered = _pinned = _untilLeft = _typing = false;
+            _hovered = _pinned = _typing = false;
             _drag = null;
             _dropTo = null;
         }

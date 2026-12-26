@@ -55,35 +55,33 @@ public sealed class IslandController
         _keyTimer.Tick += (_, _) =>
         {
             var (x, y) = NativeMethods.CursorPosition();
-            CheckKey(_window.IsMouseOver, x, y, NativeMethods.IsCtrlDown());
+            CheckKey(_window.IsMouseOver, x, y, NativeMethods.IsCtrlDown(), NativeMethods.IsMouseDown());
         };
         _window.MouseEnter += (_, _) =>
         {
             RestartHover(OpenDelay);
-            _keyTimer.Start();
+            _keyTimer.IsEnabled = !Testing;
         };
         _window.MouseLeave += (_, _) => RestartHover(CloseDelay);
         _state.Changed += OnChanged;
         _window.Apply(_state.Current);
     }
 
-    /// <summary>Deneme kipi: imleç ve klavye yerine verilen değerler geçerli olur.</summary>
-    internal void TestKey(bool over, int x, int y, bool key)
-    {
-        CheckKey(over, x, y, key);
-        _keyTimer.Stop();
-    }
+    /// <summary>Deneme kipi: gerçek imlece ve klavyeye bakılmaz, <see cref="CheckKey"/> dışarıdan çağrılır.</summary>
+    public bool Testing { get; init; }
 
-    private void CheckKey(bool over, int x, int y, bool key)
+    /// <returns>Tıklamalar ve sürüklenenler alttakine geçiyor.</returns>
+    public bool CheckKey(bool over, int x, int y, bool key, bool held)
     {
-        bool was = _through.Active, active = _through.Update(over, _window.ScreenArea(), x, y, key, _state.IsBusy);
+        bool was = _through.Active, active = _through.Update(over, _window.ScreenArea(), x, y, key, _state.IsBusy, held);
         if (active != was)
         {
             _window.SetClickThrough(active);
             if (active)
                 _state.Close();
         }
-        _keyTimer.IsEnabled = active || over;
+        _keyTimer.IsEnabled = !Testing && (active || over);
+        return active;
     }
 
     private void RestartHover(TimeSpan delay)

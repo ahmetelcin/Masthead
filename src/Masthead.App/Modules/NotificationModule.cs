@@ -63,7 +63,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                     await RefreshAsync(ct);
                 again = changed;
                 // Okunamayan durumda aramalar da fark edilmez; o zaman balonlar yerinde kalır.
-                WindowsBanner.Set(hidden: _reader.CanWatch && options.Settings.HideBanners && !BannerRule.Needed(_recent, _readable, DateTimeOffset.Now));
+                WindowsBanner.Set(hidden: _reader.CanWatch && options.Settings.HideBanners && !options.IslandHidden && !BannerRule.Needed(_recent, _readable, DateTimeOffset.Now));
             }
             while (await timer.WaitForNextTickAsync(ct));
         }

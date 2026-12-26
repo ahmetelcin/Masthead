@@ -5,7 +5,7 @@ using Masthead.Core.State;
 
 namespace Masthead.App.Platform;
 
-/// <summary>Adayı açıp kapatan klavye kısayolu; hangi program önde olursa olsun çalışır.</summary>
+/// <summary>Adayı gizleyip gösteren klavye kısayolu; hangi program önde olursa olsun çalışır.</summary>
 internal sealed partial class HotKey
 {
     private const int Pressed = 0x0312, Id = 1;

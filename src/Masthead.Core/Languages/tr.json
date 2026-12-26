@@ -24,7 +24,7 @@
   "shortcut.waitingNote": "Ctrl, Alt veya Win basılıyken bir harfe, rakama ya da F tuşuna bas. Esc vazgeçer.",
   "shortcut.unusable": "Bu olmaz. Ctrl, Alt veya Win basılıyken bir harfe, rakama ya da F tuşuna bas.",
   "shortcut.taken": "Bu kısayolu başka bir program kullanıyor. Başka bir tane seç.",
-  "shortcut.note": "Hangi programda olursan ol adayı açıp kapatır. Adanın arkasındakine tıklamak için fare adanın üstündeyken Ctrl'ye bas: ada soluklaşır ve fare uzaklaşana kadar tıklamaları geçirir.",
+  "shortcut.note": "Hangi programda olursan ol adayı gizler, yeniden basınca getirir. Adanın arkasındakine ulaşmak için fare adanın üstündeyken Ctrl'ye bas: ada soluklaşır, fare uzaklaşana kadar tıklamaları ve sürüklediğin dosyaları geçirir.",
   "general.motion": "Animasyonlar",
   "general.motionWindows": "Windows'taki gibi",
   "general.motionFull": "Tam",

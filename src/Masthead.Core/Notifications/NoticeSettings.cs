@@ -25,6 +25,9 @@ public sealed class NoticeOptions(NoticeSettings settings)
 
     public NoticeSettings Settings => _settings;
 
+    /// <summary>Kullanıcı adayı gizledi; bildirimi Windows'un balonu göstersin.</summary>
+    public volatile bool IslandHidden;
+
     public event Action? Changed;
 
     public void Set(NoticeSettings value)

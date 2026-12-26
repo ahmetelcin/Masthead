@@ -4,7 +4,8 @@ namespace Masthead.Core.State;
 
 /// <summary>
 /// Ctrl'ye basınca ada soluklaşır, tıklamalar alttakine geçer. Tuş bırakılsa da fare adanın yerinden ayrılana kadar
-/// sürer; böylece alttakine Ctrl'siz, normal tıklanır.
+/// sürer; böylece alttakine Ctrl'siz, normal tıklanır. Fare düğmesi basılıysa bırakılana kadar da sürer: sürüklenen dosya
+/// yolda adaya takılmaz.
 /// </summary>
 public sealed class ClickThrough
 {
@@ -14,12 +15,13 @@ public sealed class ClickThrough
 
     /// <param name="over">Fare adanın üstünde. Tıklamalar geçerken Windows bunu artık söylemez, yere bakılır.</param>
     /// <param name="area">Adanın o an ekranda kapladığı yer.</param>
-    /// <param name="busy">Yazılıyor veya sürükleniyor.</param>
-    public bool Update(bool over, PixelRect area, int x, int y, bool key, bool busy)
+    /// <param name="busy">Yazılıyor veya adanın çubuğu sürükleniyor.</param>
+    /// <param name="held">Fare düğmesi basılı.</param>
+    public bool Update(bool over, PixelRect area, int x, int y, bool key, bool busy, bool held = false)
     {
         if (Active)
         {
-            Active = _area.Contains(x, y);
+            Active = held || _area.Contains(x, y);
         }
         else if (over && key && !busy)
         {

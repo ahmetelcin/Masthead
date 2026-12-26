@@ -135,13 +135,13 @@ public partial class App : System.Windows.Application
             state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
-        var controller = new IslandController(state, window);
+        var controller = new IslandController(state, window) { Testing = test is not null };
         Motion.Set(settings.Motion);
         var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
-            register: test is null || test.Contains("hotkey"), state.Toggle);
+            register: test is null || test.Contains("hotkey"), state.ToggleHidden);
 
         var drops = new FileDrops();
-        drops.Attach(window, state, ShelfContent.Page);
+        drops.Attach(window, state, ShelfContent.Page, (x, y, ctrl) => controller.CheckKey(over: true, x, y, ctrl, held: true));
 
         var calendar = new CalendarLink(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "calendar.bin") : Option("calendarfile="));
         // Denemede gerçek Google hesabı kullanılmaz; "googlehost=adres" sahte bir sunucuya bağlanır, izin sayfasını tarayıcısız açar.
@@ -151,6 +151,7 @@ public partial class App : System.Windows.Application
             page => { if (googleHost is null) OpenPage(page); else _ = new HttpClient().GetAsync(page); }, googleHost);
         var city = new WeatherCity(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "weather.json") : Option("weatherfile="));
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
+        state.Changed += _ => notices.IslandHidden = state.Hidden.HasFlag(HideReasons.User);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
@@ -213,11 +214,11 @@ public partial class App : System.Windows.Application
                 if (msg == 0x8000 + 10)
                     state.SetHovered(wParam != 0, window.ContentAt(new Point((short)lParam, (short)(lParam >> 16))));
                 if (msg == 0x8000 + 12)
-                    controller.TestKey(wParam != 0, (short)lParam, (short)(lParam >> 16), wParam == 2);
+                    controller.CheckKey(wParam is 1 or 2, (short)lParam, (short)(lParam >> 16), wParam == 2, wParam == 3);
                 if (msg == 0x8000 + 9)
                     _settingsWindow?.TestDrag((int)wParam, new Point((short)lParam, (short)(lParam >> 16)));
                 if (msg == 0x8000 + 11)
-                    FileLog.Write("test", $"Drop {wParam}: {TestDrop.Run(source.Handle, (int)wParam, (ushort)lParam | (lParam >> 16 << 32), Option("dropfiles=")?.Split('|') ?? [])}");
+                    FileLog.Write("test", $"Drop {wParam}: {TestDrop.Run(source.Handle, (int)wParam, (ushort)lParam | (lParam >> 16 << 32), Option("dropfiles=")?.Split('|') ?? [], test.Contains("dropctrl"))}");
                 return 0;
             });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
@@ -300,7 +301,7 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı).</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı, 3 adada değil ve fare düğmesi basılı).</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)
