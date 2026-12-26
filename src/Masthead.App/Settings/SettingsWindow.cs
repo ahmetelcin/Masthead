@@ -22,6 +22,7 @@ using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Notifications;
 using Masthead.Core.Plugins;
+using Masthead.Core.Setup;
 using Masthead.Core.State;
 using static Masthead.App.Settings.SettingsParts;
 
@@ -30,7 +31,7 @@ namespace Masthead.App.Settings;
 /// <summary>
 /// Ada görünümünde ayarlar penceresi. Her değişiklik hemen uygulanır; kaydetmeyi değişen parça kendisi bildirir.
 /// </summary>
-internal sealed class SettingsWindow : Window
+internal sealed partial class SettingsWindow : Window
 {
     private const double PageWidth = 604;
 
@@ -58,18 +59,22 @@ internal sealed class SettingsWindow : Window
     private readonly Updater _updater;
     private readonly CrashFile _crash;
     private readonly Action<Uri> _openPage;
+    private readonly SetupFlow _setup;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+    private readonly DockPanel _body = new();
     private readonly ContentControl _parts = new() { Focusable = false };
     private readonly RadioButton _general;
     private Section _section;
     private bool _choosingPrograms;
+    /// <summary>Pencereyi kapatıp yeniden açar.</summary>
+    private readonly Action _reopen;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage, setup, reopen);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -107,6 +112,8 @@ internal sealed class SettingsWindow : Window
         _general = (RadioButton)tabs.Children[^1];
         ShowUpdates = () =>
         {
+            if (setup.Pending)
+                return;
             general.Part = general.Parts.Length - 1;
             _general.IsChecked = true;
             Show(general, general.Part);
@@ -118,12 +125,17 @@ internal sealed class SettingsWindow : Window
         AutomationProperties.SetName(close, Texts.Get("settings.close"));
         close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Right);
-        var top = new DockPanel { Children = { close, tabs }, Margin = new Thickness(4, 0, 4, 14) };
+        var top = new DockPanel { Children = { close, setup.Pending ? _dots : tabs }, Margin = new Thickness(4, 0, 4, 14) };
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(_parts, Dock.Top);
+        DockPanel.SetDock(_setupBar, Dock.Bottom);
+        _body.Children.Add(top);
+        _body.Children.Add(_parts);
+        _body.Children.Add(_setupBar);
+        _body.Children.Add(_page);
         Content = new Border
         {
-            Child = new DockPanel { Children = { top, _parts, _page } },
+            Child = new Grid { Children = { _body } },
             Width = PageWidth + 32,
             Background = _tint.Brush,
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
@@ -153,8 +165,8 @@ internal sealed class SettingsWindow : Window
         google.Changed += OnGeneral;
         city.StatusChanged += OnCity;
         screens.AvailableChanged += OnGeneral;
-        updater.Changed += OnGeneral;
-        crash.Changed += OnGeneral;
+        updater.Changed += OnUpdates;
+        crash.Changed += OnUpdates;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
@@ -164,11 +176,14 @@ internal sealed class SettingsWindow : Window
             google.Changed -= OnGeneral;
             city.StatusChanged -= OnCity;
             screens.AvailableChanged -= OnGeneral;
-            updater.Changed -= OnGeneral;
-            crash.Changed -= OnGeneral;
+            updater.Changed -= OnUpdates;
+            crash.Changed -= OnUpdates;
         };
         SetColor(state.Current);
-        Rebuild();
+        if (setup.Pending)
+            StartSetup();
+        else
+            Rebuild();
     }
 
     private void SetColor(IslandSnapshot snapshot)
@@ -203,25 +218,31 @@ internal sealed class SettingsWindow : Window
     /// <summary>Kendiliğinden kapanan programın kutusu açık görünmesin.</summary>
     private void OnFaulted()
     {
-        if (IsShown(Programs) || IsShown(Plugins))
+        if (IsShown(Programs) || IsShown(Plugins) || IsShown(SetupPrograms) || IsShown(SetupAlerts))
             Rebuild();
     }
 
     private void OnCalendar() => Dispatcher.BeginInvoke(() =>
     {
-        if (IsShown(Links) && _calendar.Address is not null)
+        if ((IsShown(Links) || IsShown(SetupLinks)) && _calendar.Address is not null)
             Rebuild();
     });
 
     private void OnGeneral() => Dispatcher.BeginInvoke(() =>
     {
-        if (IsShown(Look) || IsShown(Links) || IsShown(Updates))
+        if (IsShown(Look) || IsShown(Links) || IsShown(SetupLook) || IsShown(SetupLinks))
+            Rebuild();
+    });
+
+    private void OnUpdates() => Dispatcher.BeginInvoke(() =>
+    {
+        if (IsShown(Updates))
             Rebuild();
     });
 
     private void OnCity() => Dispatcher.BeginInvoke(() =>
     {
-        if (IsShown(Links) && _city.Query is not null)
+        if ((IsShown(Links) || IsShown(SetupLinks)) && _city.Query is not null)
             Rebuild();
     });
 
@@ -282,8 +303,8 @@ internal sealed class SettingsWindow : Window
         new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on =>
         {
             _switches.Set(choice.Id, on);
-            // Eklentinin eski hatası silinir.
-            if (choice.IsPlugin)
+            // Eklentinin eski hatası silinir, kurulumda pano kendi seçeneklerini açar.
+            if (choice.IsPlugin || choice.Id == ClipContent.ModuleId)
                 Rebuild();
         })
         {
@@ -302,7 +323,9 @@ internal sealed class SettingsWindow : Window
         return page;
     }
 
-    private StackPanel ClipSection() => Stack(
+    private StackPanel ClipSection() => Stack(ClipRules(), ClipPrograms());
+
+    private StackPanel ClipRules() => Stack(
         Tiles(1, [new SettingsTile(Texts.Get("clip.skipSecrets"), "\uE72E", _clips.Settings.SkipSecrets, on => _clips.Set(_clips.Settings with { SkipSecrets = on }))
             { Note = Texts.Get("clip.skipSecretsNote") }]),
         Tiles(1, [new SettingsTile(Texts.Get("clip.maskSuspects"), "\uED1A", _clips.Settings.MaskSuspects, on => _clips.Set(_clips.Settings with { MaskSuspects = on }))
@@ -312,8 +335,7 @@ internal sealed class SettingsWindow : Window
         Heading(Texts.Get("clip.keep")),
         Chips(Texts.Get("clip.keep"), [(ClipKeep.TenMinutes, Texts.Get("clip.keepMinutes")), (ClipKeep.Hour, Texts.Get("clip.keepHour")), (ClipKeep.Day, Texts.Get("clip.keepDay")), (ClipKeep.UntilClosed, Texts.Get("clip.keepAll"))],
             _clips.Settings.Keep, v => _clips.Set(_clips.Settings with { Keep = v })),
-        Note(Texts.Get("clip.keepNote")),
-        ClipPrograms());
+        Note(Texts.Get("clip.keepNote")));
 
     /// <summary>Listedekiler ve kapatılan hazır olanlar; altında, eklenebilecek açık programlar.</summary>
     private StackPanel ClipPrograms()
@@ -376,11 +398,20 @@ internal sealed class SettingsWindow : Window
         Heading(Texts.Get("general.language")),
         LanguageSection(),
         Heading(Texts.Get("general.shortcut")),
-        new ShortcutField(_hotKey));
+        new ShortcutField(_hotKey),
+        Heading(Texts.Get("setup.title")),
+        TextButton(Texts.Get("setup.again"), () =>
+        {
+            _setup.Restart();
+            _reopen();
+        }));
 
     private StackPanel Look() => Stack(
         Heading(Texts.Get("general.screen")),
         ScreenSection(),
+        MotionSection());
+
+    private static StackPanel MotionSection() => Stack(
         Heading(Texts.Get("general.motion")),
         Chips(Texts.Get("general.motion"), [(MotionMode.Windows, Texts.Get("general.motionWindows")), (MotionMode.Full, Texts.Get("general.motionFull")), (MotionMode.Reduced, Texts.Get("general.motionReduced"))],
             Motion.Mode, Motion.Set));
@@ -409,6 +440,9 @@ internal sealed class SettingsWindow : Window
         CrashSection(),
         UpdateSection());
 
+    private WrapPanel UpdateChips() => Chips(Texts.Get("general.updates"), [(UpdateMode.Ask, Texts.Get("update.ask")), (UpdateMode.Automatic, Texts.Get("update.automatic")), (UpdateMode.Off, Texts.Get("update.off"))],
+            _updater.Mode, _updater.SetMode);
+
     private StackPanel UpdateSection()
     {
         var section = Stack(Note(Texts.Format("general.version", ("version", _updater.Current))));
@@ -417,8 +451,7 @@ internal sealed class SettingsWindow : Window
             section.Children.Add(Note(Texts.Get("update.unavailable")));
             return section;
         }
-        section.Children.Add(Chips(Texts.Get("general.updates"), [(UpdateMode.Ask, Texts.Get("update.ask")), (UpdateMode.Automatic, Texts.Get("update.automatic")), (UpdateMode.Off, Texts.Get("update.off"))],
-            _updater.Mode, _updater.SetMode));
+        section.Children.Add(UpdateChips());
         section.Children.Add(Note(Texts.Get("update.note")));
         if (_updater.Status.Length > 0)
             section.Children.Add(Note(_updater.Status));

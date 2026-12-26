@@ -30,6 +30,7 @@ using Masthead.Core.Notifications;
 using Masthead.Core.Plugins;
 using Masthead.Core.Power;
 using Masthead.Core.Privacy;
+using Masthead.Core.Setup;
 using Masthead.Core.Shelf;
 using Masthead.Core.State;
 using Masthead.Core.Timers;
@@ -82,6 +83,8 @@ public partial class App : System.Windows.Application
     private TrayIcon? _tray;
     private Action? _save;
     private Updater? _updater;
+    private SetupFlow? _setup;
+    private bool _quitting;
     private string[] _args = [];
 
     protected override void OnStartup(StartupEventArgs e)
@@ -123,7 +126,9 @@ public partial class App : System.Windows.Application
 
         string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
-        var settings = file?.Load() ?? IslandSettings.Empty;
+        // Dosya yoksa ilk açılıştır.
+        var settings = file is null ? IslandSettings.Empty : file.Load() ?? SetupFlow.FirstRun(NotificationModule.ModuleId);
+        var setup = _setup = new SetupFlow(settings.SetupPending) { Greeted = e.Args.Contains(RestartArgument) };
         // Modül adları dahil bütün metinlerden önce.
         Language.Use(settings.Language, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture);
         var language = new LanguageOption(settings.Language, () => Restart(e.Args));
@@ -227,7 +232,7 @@ public partial class App : System.Windows.Application
                 state.Notify(UpdateNotice.Build(version));
                 return true;
             },
-            Close = Shutdown,
+            Close = Quit,
         };
         answers[UpdateNotice.ModuleId] = async (_, action) =>
         {
@@ -238,7 +243,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, SetupPending = setup.Pending });
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
@@ -246,6 +251,7 @@ public partial class App : System.Windows.Application
             screens.Changed += _save;
             clips.Changed += _save;
             updater.ModeChanged += _save;
+            setup.Changed += _save;
             trust.Changed += () => Dispatcher.BeginInvoke(_save);
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
@@ -254,7 +260,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage, setup, ReopenSettings) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         _ = updater.RunAsync();
@@ -274,7 +280,7 @@ public partial class App : System.Windows.Application
         _modules.Start(testModule);
         if (test is not null)
         {
-            window.Closed += (_, _) => Shutdown();
+            window.Closed += (_, _) => Quit();
             var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
             source.AddHook(TestWheel);
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool _) =>
@@ -304,7 +310,7 @@ public partial class App : System.Windows.Application
                 state.TogglePinned();
             return;
         }
-        _tray = new TrayIcon(state, testModule, () => OpenSettings(), Shutdown);
+        _tray = new TrayIcon(state, testModule, () => OpenSettings(), Quit);
         FileLog.Write("app", "Started");
     }
 
@@ -319,6 +325,11 @@ public partial class App : System.Windows.Application
         {
             if (_settingsWindow is not null)
                 return;
+            if (_setup!.Pending)
+            {
+                OpenSettings();
+                return;
+            }
             var window = _settings!();
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Left = window.Top = -20000;
@@ -334,7 +345,14 @@ public partial class App : System.Windows.Application
         {
             long start = Stopwatch.GetTimestamp();
             _settingsWindow = _settings!();
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            bool setup = _setup!.Pending;
+            _settingsWindow.Closed += (_, _) =>
+            {
+                _settingsWindow = null;
+                // Kurulumu kapatmak kalanını atlamaktır. Ada kapanıyorsa sonraki açılışta sürer.
+                if (setup && !_quitting)
+                    _setup.Finish();
+            };
             _settingsWindow.ContentRendered += (_, _) =>
                 FileLog.Write("settings", $"Window opened in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             _settingsWindow.Show();
@@ -349,6 +367,24 @@ public partial class App : System.Windows.Application
         // Bir an "her zaman üstte" olmak onu odaktan bağımsız olarak en öne getirir.
         _settingsWindow.Topmost = true;
         _settingsWindow.Topmost = false;
+    }
+
+    private void ReopenSettings()
+    {
+        _settingsWindow?.Close();
+        OpenSettings();
+    }
+
+    private void Quit()
+    {
+        _quitting = true;
+        Shutdown();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _quitting = true;
+        base.OnSessionEnding(e);
     }
 
     private static IReadOnlyList<ScreenInfo> Halves()
@@ -418,7 +454,7 @@ public partial class App : System.Windows.Application
         try
         {
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!, RestartArgs(args)) { UseShellExecute = false })?.Dispose();
-            Shutdown();
+            Quit();
         }
         catch (Win32Exception e)
         {

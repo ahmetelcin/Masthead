@@ -38,6 +38,9 @@ public sealed record IslandSettings(
 
     public UpdateMode Updates { get; init; }
 
+    /// <summary>İlk açılış ekranı bitirilmedi. Eski dosyalarda yoktur: onların kurulumu bitmiş sayılır.</summary>
+    public bool SetupPending { get; init; }
+
     /// <summary>Adayı gizleyip gösteren kısayol; <c>null</c> ise kapalı.</summary>
     public Shortcut? Shortcut { get; init; } = Shortcut.Default;
 
@@ -51,7 +54,7 @@ public sealed record IslandSettings(
         bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null, string? Motion = null, string? Shortcut = null,
         string? ScreenMode = null, string? ScreenId = null, bool ScreenFallback = false,
         bool KeepClipSecrets = false, string? ClipKeep = null, Dictionary<string, string?>? PluginHashes = null,
-        bool ShowClipSuspects = false, bool ClearClipsOnLock = false, string?[]? ClipPrograms = null, string? Updates = null);
+        bool ShowClipSuspects = false, bool ClearClipsOnLock = false, string?[]? ClipPrograms = null, string? Updates = null, bool SetupPending = false);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -92,7 +95,7 @@ public sealed record IslandSettings(
         ScreenMode: Screen.Mode.ToString(), ScreenId: Screen.Id, ScreenFallback: Screen.Fallback,
         KeepClipSecrets: !Clips.SkipSecrets, ClipKeep: Clips.Keep.ToString(), PluginHashes: PluginHashes?.ToDictionary(p => p.Key, p => (string?)p.Value),
         ShowClipSuspects: !Clips.MaskSuspects, ClearClipsOnLock: Clips.ClearOnLock,
-        ClipPrograms: Clips.Programs == ClipSource.DefaultPrograms ? null : [.. Clips.Programs], Updates: Updates.ToString()), Format);
+        ClipPrograms: Clips.Programs == ClipSource.DefaultPrograms ? null : [.. Clips.Programs], Updates: Updates.ToString(), SetupPending: SetupPending), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -133,6 +136,7 @@ public sealed record IslandSettings(
                             Programs = saved.ClipPrograms is null ? ClipSource.DefaultPrograms : Ids(saved.ClipPrograms),
                         },
                         PluginHashes = saved.PluginHashes?.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!),
+                        SetupPending = saved.SetupPending,
                         Updates = ReadName(saved.Updates, UpdateMode.Ask),
                         Motion = ReadName(saved.Motion, MotionMode.Windows),
                         Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,

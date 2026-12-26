@@ -51,6 +51,7 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks and dragged files through until you move away.
 - Animations follow Windows; under **General** you can also set them to full or reduced.
 - To open the settings, use the gear in the large menu or the tray icon.
+- The first time Masthead runs, a short setup covers the look, programs, notifications, connections and privacy. You can skip it, and reopen it under **General** in the settings. Notifications stay off until you turn them on.
 - Under **Menus**, choose what appears in the small island and in the large menu, and in which order. Hidden programs keep running.
 - Under **Closed island**, choose what the left, center and right of the closed island show, separately for when music is playing.
 
