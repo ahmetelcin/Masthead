@@ -41,16 +41,16 @@ public partial class App : System.Windows.Application
     ];
 
     /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>
-    private static ModuleChoice[] Plugins(string root)
+    private static PluginList Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
         var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
-        PluginManifest[] usable = [.. found.Where(p => p.Error is null).Select(p => p.Manifest!)];
-        PageList.Add(usable.SelectMany(p => p.Pages));
-        return [.. usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(root, p), IsPlugin: true))];
+        var plugins = new PluginList(root, found);
+        PageList.Add(plugins.Usable.SelectMany(p => p.Pages));
+        return plugins;
     }
 
     private Mutex? _singleInstance;
@@ -94,7 +94,7 @@ public partial class App : System.Windows.Application
         var settings = file?.Load() ?? IslandSettings.Empty;
         // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
         string? pluginFolder = test is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicBaba", "plugins") : Option("plugins=");
-        var plugins = pluginFolder is null ? [] : Plugins(pluginFolder);
+        var plugins = pluginFolder is null ? new PluginList("", []) : Plugins(pluginFolder);
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
             layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
         _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
@@ -113,7 +113,8 @@ public partial class App : System.Windows.Application
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="));
         var switches = new ModuleSwitches(_modules,
-            [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)), .. plugins], settings.DisabledModules, settings.EnabledPlugins);
+            [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
+                .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
         if (file is not null)
         {
             _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins));
@@ -125,7 +126,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         var testModule = new TestModule(test ?? []);

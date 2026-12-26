@@ -76,19 +76,27 @@ public sealed class PluginTests : IDisposable
         var log = new ConcurrentQueue<string>();
         await using var host = new ModuleHost(state, ui.Add, (id, message, e) => log.Enqueue($"{id}: {message} {e?.Message}"));
 
-        host.Start(PluginLoader.Create(Built, info.Manifest));
+        var switches = new ModuleSwitches(host, [new("ornek", "Örnek", () => PluginLoader.Create(Built, info.Manifest), IsPlugin: true),
+            new("iyi", "İyi", () => PluginLoader.Create(_root, PluginLoader.Scan(_root, [])[0].Manifest!), IsPlugin: true)], []);
+        int faults = 0;
+        switches.Faulted += () => faults++;
+        switches.Set("ornek", true);
         host.SetPanelOpen(true);
         PumpUntil(() => Text() == "0 kez basıldı");
         host.InvokeAction(page, "artir");
         PumpUntil(() => Text() == "1 kez basıldı");
         host.InvokeAction(page, "hata");
         PumpUntil(() => Text() is null);
-        Assert.False(host.IsRunning("ornek"));
+        PumpUntil(() => faults == 1);
+        Assert.Equal((false, "Hata verip kapandı"), (switches.IsOn("ornek"), switches.FaultOf("ornek")));
+        switches.Set("ornek", true);
+        Assert.Null(switches.FaultOf("ornek"));
 
         // DLL'i bozuk olan da aynı yoldan kapanır.
         Add("iyi", Json("iyi"));
-        host.Start(PluginLoader.Create(_root, PluginLoader.Scan(_root, [])[0].Manifest!));
-        PumpUntil(() => !host.IsRunning("iyi"));
+        switches.Set("iyi", true);
+        PumpUntil(() => faults == 2);
+        Assert.Equal("DLL yüklenemedi", switches.FaultOf("iyi"));
         Assert.Contains(log, l => l.StartsWith("iyi:", StringComparison.Ordinal) && l.Contains("yüklenemedi", StringComparison.Ordinal));
 
         string? Text() => state.Available.FirstOrDefault(e => e.Key == page)?.Content.Text;

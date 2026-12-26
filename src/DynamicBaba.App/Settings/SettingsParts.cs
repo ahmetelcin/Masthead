@@ -21,6 +21,14 @@ internal static class SettingsParts
 
     public static TextBlock Note(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 4) };
 
+    public static Button TextButton(string text, Action click)
+    {
+        var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 6, 0, 4) };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "TextButton");
+        button.Click += (_, _) => click();
+        return button;
+    }
+
     /// <summary>Önizlemenin durduğu koyu zemin.</summary>
     public static Border Stage(UIElement child, double height) => new()
     {

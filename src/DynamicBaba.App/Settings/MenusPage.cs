@@ -43,6 +43,7 @@ internal sealed class MenusPage : StackPanel
             _state.Changed += OnChanged;
             _state.PagesChanged += RefreshTiles;
             _switches.Changed += RefreshTiles;
+            _switches.Faulted += RefreshTiles;
             RefreshTiles();
             RefreshPreview();
         };
@@ -51,6 +52,7 @@ internal sealed class MenusPage : StackPanel
             _state.Changed -= OnChanged;
             _state.PagesChanged -= RefreshTiles;
             _switches.Changed -= RefreshTiles;
+            _switches.Faulted -= RefreshTiles;
         };
     }
 
@@ -74,7 +76,7 @@ internal sealed class MenusPage : StackPanel
         if (_grid.IsDragging)
             return;
         var known = PageList.Known.ToDictionary(p => p.Key);
-        ContentKey[] keys = [.. _state.Order.Where(known.ContainsKey)];
+        ContentKey[] keys = [.. _state.Order.Where(k => known.ContainsKey(k) && !IsUnusedPlugin(k))];
         foreach (var key in keys)
         {
             if (!_tiles.TryGetValue(key, out var tile))
@@ -91,6 +93,10 @@ internal sealed class MenusPage : StackPanel
         _note.Text = "Basınca açılır veya kapanır, sürükleyince sırası değişir. Sıra iki menüde de aynıdır."
             + (_menu == PageMenu.Big ? " Kapalı olanlar büyük menüde ok tuşunun arkasında durur." : "");
     }
+
+    /// <summary>Açılmamış eklentinin sayfası burada yer kaplamaz.</summary>
+    private bool IsUnusedPlugin(ContentKey key) =>
+        !_switches.IsOn(key.ModuleId) && _switches.Choices.Any(c => c.IsPlugin && c.Id == key.ModuleId);
 
     private bool Shown(ContentKey key) => _state.Choices.Shows(_menu, key);
 

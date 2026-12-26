@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Security;
 using System.Windows;
@@ -12,6 +14,7 @@ using DynamicBaba.App.Platform;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Notifications;
+using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.State;
 using static DynamicBaba.App.Settings.SettingsParts;
 
@@ -27,15 +30,16 @@ public sealed class SettingsWindow : Window
     private readonly IslandStateMachine _state;
     private readonly ModuleSwitches _switches;
     private readonly NoticeOptions _notices;
+    private readonly PluginList _plugins;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins)
     {
-        (_state, _switches, _notices) = (state, switches, notices);
+        (_state, _switches, _notices, _plugins) = (state, switches, notices, plugins);
         Title = "DynamicBaba ayarları";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -104,7 +108,12 @@ public sealed class SettingsWindow : Window
                 Rebuild();
         };
         state.Changed += SetColor;
-        Closed += (_, _) => state.Changed -= SetColor;
+        switches.Faulted += OnFaulted;
+        Closed += (_, _) =>
+        {
+            state.Changed -= SetColor;
+            switches.Faulted -= OnFaulted;
+        };
         SetColor(state.Current);
         Rebuild();
     }
@@ -122,6 +131,13 @@ public sealed class SettingsWindow : Window
     }
 
     internal void TestDrag(int step, Point at) => (_page.Content as MenusPage)?.TestDrag(step, at);
+
+    /// <summary>Kendiliğinden kapanan programın kutusu açık görünmesin.</summary>
+    private void OnFaulted()
+    {
+        if (_build == Programs)
+            Rebuild();
+    }
 
     private void Rebuild() => _page.Content = _build();
 
@@ -149,9 +165,41 @@ public sealed class SettingsWindow : Window
     }
 
     private StackPanel Programs() => Stack(
-        Tiles(3, _switches.Choices.Select(c => new SettingsTile(c.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == c.Id)?.Glyph,
-            _switches.IsOn(c.Id), on => _switches.Set(c.Id, on)))),
-        Note("Kapatılan program hiç çalışmaz: ne sayfası görünür ne de uyarısı gelir."));
+        Tiles(3, _switches.Choices.Where(c => !c.IsPlugin).Select(ProgramTile)),
+        Note("Kapatılan program hiç çalışmaz: ne sayfası görünür ne de uyarısı gelir."),
+        Heading("Eklentiler"),
+        Tiles(3, _switches.Choices.Where(c => c.IsPlugin).Select(ProgramTile)),
+        BrokenPlugins(),
+        Note((_plugins.Found.Count == 0 ? "Henüz eklenti yok. " : "Yeni eklenti, sen açana kadar çalışmaz. ")
+            + "Eklenti adanın yapabildiği her şeyi yapabilir; yalnızca güvendiğini ekle. Klasöre eklediğin, ada yeniden açılınca burada görünür."),
+        TextButton("Eklenti klasörünü aç", OpenPluginFolder));
+
+    private SettingsTile ProgramTile(ModuleChoice choice) =>
+        new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on => _switches.Set(choice.Id, on))
+        {
+            Note = _switches.FaultOf(choice.Id) ?? (_plugins.Usable.FirstOrDefault(p => p.Id == choice.Id) is { } plugin ? $"Sürüm {plugin.Version}" : null),
+        };
+
+    private StackPanel BrokenPlugins()
+    {
+        var stack = new StackPanel();
+        foreach (var plugin in _plugins.Found.Where(p => p.Error is not null))
+            stack.Children.Add(Note($"{plugin.Manifest?.Name ?? plugin.Folder} kullanılamıyor: {plugin.Error}"));
+        return stack;
+    }
+
+    private void OpenPluginFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_plugins.Folder);
+            Process.Start(new ProcessStartInfo(_plugins.Folder) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            FileLog.Write("settings", "Eklenti klasörü açılamadı", e);
+        }
+    }
 
     private StackPanel General() => Stack(Tiles(2,
     [

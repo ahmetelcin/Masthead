@@ -9,6 +9,13 @@ namespace DynamicBaba.Core.Plugins;
 /// <param name="Error">Neden kullanılamadığı.</param>
 public sealed record PluginInfo(string Folder, PluginManifest? Manifest, string? Error = null);
 
+/// <param name="Folder">Eklenti klasörlerinin durduğu yer.</param>
+/// <param name="Found">Ada açılırken bulunanlar; sonradan eklenenler yeniden açılınca görülür.</param>
+public sealed record PluginList(string Folder, IReadOnlyList<PluginInfo> Found)
+{
+    public IEnumerable<PluginManifest> Usable => Found.Where(p => p.Error is null).Select(p => p.Manifest!);
+}
+
 /// <summary>
 /// Eklentiler adanın içinde çalışır: her biri kendi klasöründe bir <c>plugin.json</c> ve DLL'dir. Adanın
 /// yapabildiği her şeyi yapabilirler, bu yüzden DLL ancak kullanıcı eklentiyi açınca yüklenir.
@@ -69,7 +76,7 @@ public static class PluginLoader
         }
         catch (Exception e) when (e is not PluginException)
         {
-            throw new PluginException("Eklentinin DLL'i yüklenemedi", e is TargetInvocationException { InnerException: { } inner } ? inner : e);
+            throw new PluginException("DLL yüklenemedi", e is TargetInvocationException { InnerException: { } inner } ? inner : e);
         }
     }
 

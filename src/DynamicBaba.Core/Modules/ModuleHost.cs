@@ -24,6 +24,10 @@ public sealed class ModuleHost(
     private readonly Action<string, string, Exception?> _log = log;
     private readonly ConcurrentDictionary<string, Runner> _runners = new(StringComparer.Ordinal);
     private bool _panelOpen;
+
+    /// <summary>Modül hata verdiği için kapatıldı. Arayüz thread'inde gelir.</summary>
+    public event Action<string, Exception>? Faulted;
+
     private IReadOnlyCollection<ClosedSlot> _slots = [];
 
     public void Start(IIslandModule module)
@@ -145,7 +149,12 @@ public sealed class ModuleHost(
             catch (Exception e)
             {
                 host._log(id, $"{step} hata verdi, modül kapatılıyor", e);
-                await StopAsync().ConfigureAwait(false);
+                bool first = _stopped == 0;
+                var stop = StopAsync();
+                // Kapanırken çıkan ikinci hata, asıl nedenin yerine geçmesin.
+                if (first)
+                    host._post(() => host.Faulted?.Invoke(id, e));
+                await stop.ConfigureAwait(false);
             }
         }
 

@@ -40,6 +40,7 @@ internal sealed class SettingsTile : ToggleButton
         {
             _note.Text = value ?? "";
             _note.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+            ToolTip = value; // Sığmayıp kesilirse tamamı okunabilsin.
             AutomationProperties.SetHelpText(this, value ?? "");
         }
     }
