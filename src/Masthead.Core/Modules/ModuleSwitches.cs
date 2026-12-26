@@ -10,6 +10,9 @@ public sealed record ModuleChoice(string Id, string Name, Func<IIslandModule> Cr
 {
     /// <summary>Kapalılar değil, açılanlar kaydedilir.</summary>
     public bool OptIn => IsPlugin || StartsOff;
+
+    /// <summary>Kullanıcı kendi eliyle açarken, modül başlamadan önce çağrılır.</summary>
+    public Action? Opening { get; init; }
 }
 
 /// <summary>Kullanıcının tek tek açıp kapatabildiği modüller.</summary>
@@ -59,7 +62,8 @@ public sealed class ModuleSwitches
 
     public void Set(string id, bool on)
     {
-        if (on == IsOn(id) || Choices.FirstOrDefault(c => c.Id == id) is not { } choice)
+        // Hata verip kapanan zaten kapalıdır; kapatılınca bir daha kendiliğinden açılmaz.
+        if (on == IsOn(id) && (on || !_faults.ContainsKey(id)) || Choices.FirstOrDefault(c => c.Id == id) is not { } choice)
             return;
         var saved = choice.OptIn ? _plugins : _disabled;
         if (on == choice.OptIn)
@@ -68,7 +72,10 @@ public sealed class ModuleSwitches
             saved.Remove(id);
         _faults.Remove(id);
         if (on)
+        {
+            choice.Opening?.Invoke();
             _host.Start(choice.Create());
+        }
         else
             _ = _host.StopAsync(id);
         Changed?.Invoke();

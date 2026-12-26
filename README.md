@@ -27,7 +27,7 @@ You can turn each part on or off in the settings, under **Programs**.
 | File shelf | Drop up to 20 files or folders on the island, then drag them somewhere else. Only their locations are kept, in memory |
 | Calendar | Week or month view, the day's events, and a reminder 10 minutes before each one. See [Calendar](#calendar) |
 | Weather | Now, the next hours and five days. Starts when you type a city; only the city's name and approximate location are sent. Data from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), whose free service is for non-commercial use |
-| Clipboard history | The last 20 copies (text and images), with pinning. Off by default, kept in memory only, and skips copies from password managers and browser extensions |
+| Clipboard history | The last 20 copies (text and images), with pinning. Off by default, kept in memory only, and skips copies from password managers and browser extensions, card numbers and access keys. Copies are deleted after an hour; you can change this |
 
 Two parts are plugins, because they need a specific brand or app:
 
@@ -35,6 +35,9 @@ Two parts are plugins, because they need a specific brand or app:
 |---|---|
 | SteelSeries | Arctis GameBuds battery. Sonar channels, mute, ChatMix and favorite media EQ presets (classic mode) |
 | G-Helper | Power mode, temperatures and fans on ASUS laptops, and a button for the next mode |
+
+Plugins run inside the island and can do anything it can, so they stay off until you turn them on. If a plugin's files change
+later, it doesn't start until you approve it again.
 
 See [PLUGINS.md](PLUGINS.md) for what's planned.
 

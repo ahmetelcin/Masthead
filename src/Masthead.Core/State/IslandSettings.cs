@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Masthead.Core.Clipboard;
 using Masthead.Core.Content;
 using Masthead.Core.Display;
 using Masthead.Core.Notifications;
@@ -27,6 +28,11 @@ public sealed record IslandSettings(
 
     public ScreenChoice Screen { get; init; } = ScreenChoice.Default;
 
+    public ClipSettings Clips { get; init; } = ClipSettings.Default;
+
+    /// <summary>Onaylanan eklentilerin dosya özetleri; hiç kaydedilmemişse <c>null</c>.</summary>
+    public IReadOnlyDictionary<string, string>? PluginHashes { get; init; }
+
     public MotionMode Motion { get; init; }
 
     /// <summary>Adayı gizleyip gösteren kısayol; <c>null</c> ise kapalı.</summary>
@@ -40,7 +46,8 @@ public sealed record IslandSettings(
         App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
         Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null,
         bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null, string? Language = null, string? Motion = null, string? Shortcut = null,
-        string? ScreenMode = null, string? ScreenId = null, bool ScreenFallback = false);
+        string? ScreenMode = null, string? ScreenId = null, bool ScreenFallback = false,
+        bool KeepClipSecrets = false, string? ClipKeep = null, Dictionary<string, string?>? PluginHashes = null);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -78,7 +85,8 @@ public sealed record IslandSettings(
         ShowWindowsBanners: Notices is { HideBanners: false },
         NoticeTone: Notices is null ? null : Notices.Tone ?? WindowsTone, NoticeVolume: Notices?.Volume.ToString(), Language: Language,
         Motion: Motion.ToString(), Shortcut: Shortcut?.ToString() ?? "",
-        ScreenMode: Screen.Mode.ToString(), ScreenId: Screen.Id, ScreenFallback: Screen.Fallback), Format);
+        ScreenMode: Screen.Mode.ToString(), ScreenId: Screen.Id, ScreenFallback: Screen.Fallback,
+        KeepClipSecrets: !Clips.SkipSecrets, ClipKeep: Clips.Keep.ToString(), PluginHashes: PluginHashes?.ToDictionary(p => p.Key, p => (string?)p.Value)), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -112,6 +120,8 @@ public sealed record IslandSettings(
                         {
                             Fallback = saved.ScreenFallback,
                         },
+                        Clips = new ClipSettings(!saved.KeepClipSecrets, ReadName(saved.ClipKeep, ClipSettings.Default.Keep)),
+                        PluginHashes = saved.PluginHashes?.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!),
                         Motion = ReadName(saved.Motion, MotionMode.Windows),
                         Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,
                     }

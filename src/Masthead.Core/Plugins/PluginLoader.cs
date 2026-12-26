@@ -63,23 +63,37 @@ public static class PluginLoader
     private static string Missing(string file) => Texts.Format("plugin.missing", ("file", file));
 
     /// <summary>DLL, modül başlatılınca yüklenir; yüklenemezse yalnızca o modül kapanır.</summary>
-    public static IIslandModule Create(string root, PluginManifest manifest) =>
-        new PluginModule(manifest.Id, () => Load(Path.Combine(Path.GetFullPath(root), manifest.Id, manifest.File), manifest.Id));
+    /// <param name="trust">Verilirse yalnızca onaylanan hâli çalışır.</param>
+    public static IIslandModule Create(string root, PluginManifest manifest, PluginTrust? trust = null) =>
+        new PluginModule(manifest.Id, () => Load(Path.Combine(Path.GetFullPath(root), manifest.Id, manifest.File), manifest.Id, trust));
 
-    private static IIslandModule Load(string path, string id)
+    private static (IIslandModule Module, PluginFiles? Files) Load(string path, string id, PluginTrust? trust)
     {
+        PluginFiles? files = null;
+        bool loaded = false;
         try
         {
+            files = trust is null ? null : new PluginFiles(Path.GetDirectoryName(path)!);
+            if (files is not null && !trust!.Check(id, files.Hash))
+                throw new PluginException(Texts.Get("plugin.changed"));
             var types = new Context(path).LoadFromAssemblyPath(path).GetExportedTypes()
                 .Where(t => t is { IsClass: true, IsAbstract: false } && t.IsAssignableTo(typeof(IIslandModule))).ToArray();
             if (types.Length != 1)
                 throw new PluginException(Texts.Format("plugin.oneModule", ("count", types.Length)));
             var module = (IIslandModule)Activator.CreateInstance(types[0])!;
-            return module.Id == id ? module : throw new PluginException(Texts.Format("plugin.idDiffers", ("module", module.Id), ("id", id)));
+            if (module.Id != id)
+                throw new PluginException(Texts.Format("plugin.idDiffers", ("module", module.Id), ("id", id)));
+            loaded = true;
+            return (module, files);
         }
         catch (Exception e) when (e is not PluginException)
         {
             throw new PluginException(Texts.Get("plugin.dllFailed"), e is TargetInvocationException { InnerException: { } inner } ? inner : e);
+        }
+        finally
+        {
+            if (!loaded)
+                files?.Dispose();
         }
     }
 
@@ -100,28 +114,40 @@ public static class PluginLoader
     }
 
     /// <summary>Yükleme hatası da modülün kendi hatası gibi ele alınsın diye DLL'i ilk çağrıda yükler.</summary>
-    private sealed class PluginModule(string id, Func<IIslandModule> load) : IIslandModule
+    private sealed class PluginModule(string id, Func<(IIslandModule Module, PluginFiles? Files)> load) : IIslandModule
     {
-        private readonly Lazy<IIslandModule> _inner = new(load);
+        private readonly Lazy<(IIslandModule Module, PluginFiles? Files)> _inner = new(load);
 
         public string Id => id;
 
-        public Task StartAsync(IIslandContext context, CancellationToken ct) => _inner.Value.StartAsync(context, ct);
+        public Task StartAsync(IIslandContext context, CancellationToken ct) => _inner.Value.Module.StartAsync(context, ct);
 
-        public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => _inner.Value.OnActionAsync(contentId, actionId, ct);
+        public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => _inner.Value.Module.OnActionAsync(contentId, actionId, ct);
 
         public Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct) =>
-            _inner.Value.OnReplyAsync(contentId, replyId, text, ct);
+            _inner.Value.Module.OnReplyAsync(contentId, replyId, text, ct);
 
         public Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) =>
-            _inner.Value.OnSliderAsync(contentId, sliderId, value, ct);
+            _inner.Value.Module.OnSliderAsync(contentId, sliderId, value, ct);
 
-        public Task OnPanelAsync(bool open, CancellationToken ct) => _inner.Value.OnPanelAsync(open, ct);
+        public Task OnPanelAsync(bool open, CancellationToken ct) => _inner.Value.Module.OnPanelAsync(open, ct);
 
-        public Task OnSlotsAsync(IReadOnlyCollection<Content.ClosedSlot> slots, CancellationToken ct) => _inner.Value.OnSlotsAsync(slots, ct);
+        public Task OnSlotsAsync(IReadOnlyCollection<Content.ClosedSlot> slots, CancellationToken ct) => _inner.Value.Module.OnSlotsAsync(slots, ct);
 
-        public Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => _inner.Value.OnSeekAsync(contentId, position, ct);
+        public Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => _inner.Value.Module.OnSeekAsync(contentId, position, ct);
 
-        public ValueTask DisposeAsync() => _inner.IsValueCreated ? _inner.Value.DisposeAsync() : ValueTask.CompletedTask;
+        public async ValueTask DisposeAsync()
+        {
+            if (!_inner.IsValueCreated)
+                return;
+            try
+            {
+                await _inner.Value.Module.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _inner.Value.Files?.Dispose();
+            }
+        }
     }
 }

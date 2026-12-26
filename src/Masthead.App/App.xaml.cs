@@ -37,7 +37,7 @@ namespace Masthead.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips) =>
     [
         new(ClockModule.ModuleId, Texts.Get("page.clock"), () => new ClockModule()),
         new(MediaModule.ModuleId, Texts.Get("page.music"), () => new MediaModule(wantsLyrics)),
@@ -53,14 +53,14 @@ public partial class App : System.Windows.Application
         new(ShelfContent.ModuleId, Texts.Get("page.shelf"), () => new ShelfModule(drops)),
         new(CalendarContent.ModuleId, Texts.Get("page.calendar"), calendar),
         new(WeatherContent.ModuleId, Texts.Get("page.weather"), weather, StartsOff: true),
-        new(ClipContent.ModuleId, Texts.Get("page.clipboard"), () => new ClipboardModule(), StartsOff: true),
+        new(ClipContent.ModuleId, Texts.Get("page.clipboard"), () => new ClipboardModule(clips), StartsOff: true),
     ];
 
     /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>
     private static PluginList Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException()).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
@@ -131,7 +131,15 @@ public partial class App : System.Windows.Application
         state.PanelChanged += _modules.SetPanelOpen;
         state.LayoutsChanged += SendSlots;
         SendSlots();
-        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
+        // Değişen eklentinin bildirimi bir modülün değildir; düğmesine adanın kendisi bakar.
+        Action<string, string>? answer = null;
+        var input = new IslandInput((key, action) =>
+            {
+                if (key.ModuleId == PluginNotice.ModuleId)
+                    answer?.Invoke(key.ContentId, action);
+                else
+                    _modules.InvokeAction(key, action);
+            }, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
             state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
         // "halves": denemede ana ekranın iki yarısı iki ayrı ekran sayılır. Denemede fare yerine verilen konuma bakılır.
         (int X, int Y) testMouse = default;
@@ -158,13 +166,14 @@ public partial class App : System.Windows.Application
         var city = new WeatherCity(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "weather.json") : Option("weatherfile="));
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
         state.Changed += _ => notices.IslandHidden = state.Hidden.HasFlag(HideReasons.User);
+        var clips = new ClipOptions(settings.Clips);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
             () => Dispatcher.BeginInvoke(state.Close), drops,
             () => new CalendarModule(calendar, google, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
-            () => new WeatherModule(city, Option("weatherhost=")));
+            () => new WeatherModule(city, Option("weatherhost=")), clips);
 
         // Denemede tarayıcı açılmaz.
         void OpenPage(Uri page)
@@ -174,17 +183,30 @@ public partial class App : System.Windows.Application
             else
                 FileLog.Write("test", $"Would open page: {page.AbsoluteUri}");
         }
+        var trust = new PluginTrust(settings.PluginHashes, settings.EnabledPlugins ?? []);
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
-                .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
+                .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p, trust), IsPlugin: true) { Opening = () => trust.Approve(p.Id) })], settings.DisabledModules, settings.EnabledPlugins);
+        trust.Refused += id => Dispatcher.BeginInvoke(() =>
+        {
+            FileLog.Write("plugins", $"{id} didn't start: its files changed since it was approved");
+            state.Notify(PluginNotice.Changed(id, plugins.Usable.First(p => p.Id == id).Name));
+        });
+        answer = (id, action) =>
+        {
+            state.Remove(new(PluginNotice.ModuleId, id));
+            switches.Set(id, action == PluginNotice.TrustAction);
+        };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved });
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
             hotKey.Changed += _save;
             screens.Changed += _save;
+            clips.Changed += _save;
+            trust.Changed += () => Dispatcher.BeginInvoke(_save);
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
@@ -192,7 +214,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         if (test is null || test.Contains("flyout"))

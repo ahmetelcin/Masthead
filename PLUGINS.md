@@ -24,6 +24,18 @@ The current **Downloads** plugin will be split in two:
 | **Steam** | The game being downloaded, with separate Download and Files bars as in Steam | Name and size work. Steam doesn't write progress to its files, so its network and disk counters still have to be measured during a real download |
 | **Taskbar progress** (name not final) | Apps that show a percentage on the taskbar, such as Unreal | Works; not tested with Unreal |
 
+## Security
+
+A plugin runs inside the island and can do anything the island can. A new plugin stays off until you turn it on, and its code
+isn't loaded before that.
+
+When you turn a plugin on, the island remembers a SHA-256 hash of all files in its folder. If any file changes, is added or is
+removed later, the plugin doesn't start and the island asks whether you trust it. While a plugin runs, its files can't be changed.
+A plugin must therefore not write to its own folder; keep its data elsewhere.
+
+This catches a plugin that was replaced without your knowledge. It doesn't make a plugin you approved safe, and it doesn't
+protect against malware that already runs under your account, which could change the island's settings too.
+
 ## Languages
 
 A plugin carries its own texts: `Languages/en.json` and one more file per language. In `plugin.json`, `name` is the English

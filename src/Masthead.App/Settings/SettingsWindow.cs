@@ -12,6 +12,7 @@ using Masthead.App.Logging;
 using Masthead.App.Modules;
 using Masthead.App.Platform;
 using Masthead.Core.Calendar;
+using Masthead.Core.Clipboard;
 using Masthead.Core.Content;
 using Masthead.Core.Display;
 using Masthead.Core.Weather;
@@ -41,15 +42,16 @@ internal sealed class SettingsWindow : Window
     private readonly LanguageOption _language;
     private readonly HotKey _hotKey;
     private readonly IslandScreens _screens;
+    private readonly ClipOptions _clips;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -222,6 +224,7 @@ internal sealed class SettingsWindow : Window
     private StackPanel Programs() => Stack(
         Tiles(3, _switches.Choices.Where(c => !c.IsPlugin).Select(ProgramTile)),
         Note(Texts.Get("programs.note")),
+        ClipSection(),
         Heading(Texts.Get("programs.plugins")),
         Tiles(3, _switches.Choices.Where(c => c.IsPlugin).Select(ProgramTile)),
         BrokenPlugins(),
@@ -230,14 +233,35 @@ internal sealed class SettingsWindow : Window
         TextButton(Texts.Get("programs.openFolder"), OpenPluginFolder));
 
     private SettingsTile ProgramTile(ModuleChoice choice) =>
-        new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on => _switches.Set(choice.Id, on))
+        new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on =>
+        {
+            _switches.Set(choice.Id, on);
+            // Pano kendi ayarlarını açar, eklentinin eski hatası silinir.
+            if (choice.IsPlugin || choice.Id == ClipContent.ModuleId)
+                Rebuild();
+        })
         {
             Note = _switches.FaultOf(choice.Id) ?? (_plugins.Usable.FirstOrDefault(p => p.Id == choice.Id) is { } plugin ? Texts.Format("programs.version", ("version", plugin.Version)) : null),
         };
 
+    private StackPanel ClipSection() => !_switches.IsOn(ClipContent.ModuleId) ? new StackPanel() : Stack(
+        Heading(Texts.Get("page.clipboard")),
+        Tiles(1, [new SettingsTile(Texts.Get("clip.skipSecrets"), "\uE72E", _clips.Settings.SkipSecrets, on => _clips.Set(_clips.Settings with { SkipSecrets = on }))
+            { Note = Texts.Get("clip.skipSecretsNote") }]),
+        Note(Texts.Get("clip.keep")),
+        Chips(Texts.Get("clip.keep"), [(ClipKeep.TenMinutes, Texts.Get("clip.keepMinutes")), (ClipKeep.Hour, Texts.Get("clip.keepHour")), (ClipKeep.Day, Texts.Get("clip.keepDay")), (ClipKeep.UntilClosed, Texts.Get("clip.keepAll"))],
+            _clips.Settings.Keep, v => _clips.Set(_clips.Settings with { Keep = v })),
+        Note(Texts.Get("clip.keepNote")));
+
     private StackPanel BrokenPlugins()
     {
         var stack = new StackPanel();
+        // Kutuya sığmayan neden burada tam okunur.
+        foreach (var plugin in _switches.Choices.Where(c => c.IsPlugin))
+        {
+            if (_switches.FaultOf(plugin.Id) is { } fault)
+                stack.Children.Add(Note(Texts.Format("programs.broken", ("name", plugin.Name), ("reason", fault))));
+        }
         foreach (var plugin in _plugins.Found.Where(p => p.Error is not null))
             stack.Children.Add(Note(Texts.Format("programs.broken", ("name", plugin.Manifest?.Name ?? plugin.Folder), ("reason", plugin.Error))));
         return stack;

@@ -5,8 +5,11 @@ using Masthead.Core.Modules;
 namespace Masthead.App.Modules;
 
 /// <summary>Son kopyalananlar. Kapatılınca veya ada kapanınca silinir; günlüğe de yazılmaz.</summary>
-public sealed class ClipboardModule : IIslandModule
+public sealed class ClipboardModule(ClipOptions options) : IIslandModule
 {
+    /// <summary>Süresi dolanlar en geç bu kadar gecikmeyle silinir.</summary>
+    private static readonly TimeSpan ExpireCheck = TimeSpan.FromSeconds(20);
+
     private readonly Lock _gate = new();
     private readonly ClipHistory _history = new();
     private ClipboardWatch? _watch;
@@ -18,9 +21,36 @@ public sealed class ClipboardModule : IIslandModule
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
         _context = context;
-        _watch = new ClipboardWatch(text => Change(() => _history.Add(text, DateTimeOffset.Now)), image => Change(() => _history.Add(image, DateTimeOffset.Now)), m => context.Log(m));
+        _watch = new ClipboardWatch(Add, image => Change(() => _history.Add(image, DateTimeOffset.Now)), m => context.Log(m));
         Change(() => { });
-        await Task.Delay(Timeout.Infinite, ct);
+        options.Changed += Expire; // Süre kısalınca beklenmez.
+        try
+        {
+            using var timer = new PeriodicTimer(ExpireCheck);
+            while (await timer.WaitForNextTickAsync(ct))
+                Expire();
+        }
+        finally
+        {
+            options.Changed -= Expire;
+        }
+    }
+
+    private void Add(string text)
+    {
+        if (options.Settings.SkipSecrets && ClipSecret.IsIn(text))
+            _context!.Log("Skipped a copy that contains a card number or an access key");
+        else
+            Change(() => _history.Add(text, DateTimeOffset.Now));
+    }
+
+    private void Expire()
+    {
+        lock (_gate)
+        {
+            if (options.Settings.Lifetime is { } lifetime && _history.Expire(DateTimeOffset.Now - lifetime))
+                Show();
+        }
     }
 
     private void Change(Action change)

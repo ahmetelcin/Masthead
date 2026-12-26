@@ -140,3 +140,74 @@ public class ClipTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }
+
+public class ClipPrivacyTests
+{
+    // Kaynakta gerçek anahtara benzeyen bütün bir yazı durmasın diye parça parça.
+    [Theory]
+    [InlineData("4111 1111 1111 1111", true)]
+    [InlineData("kart: 5555555555554444, son", true)]
+    [InlineData("3782-822463-10005", true)]
+    [InlineData("9792-0300-0000-0000", true)]
+    [InlineData("4111 1111 1111 1112", false)]
+    [InlineData("1234567812345670", false)]
+    [InlineData("41111111111111111", false)]
+    [InlineData("0532 411 11 11", false)]
+    [InlineData("TR33 0006 1005 1978 6457 8413 26", false)]
+    [InlineData("sk-kısa ve ghp_ hakkında bir yazı", false)]
+    [InlineData("https://example.com/task-abcdefghijklmnopqrstuvwxyz", false)]
+    [InlineData("", false)]
+    public void Card_numbers_are_recognised(string text, bool secret) => Assert.Equal(secret, ClipSecret.IsIn(text));
+
+    [Theory]
+    [InlineData("sk-", 40)]
+    [InlineData("ghp_", 36)]
+    [InlineData("github_pat_", 40)]
+    [InlineData("AKIA", 16)]
+    [InlineData("AIza", 35)]
+    [InlineData("GOCSPX-", 28)]
+    [InlineData("npm_", 36)]
+    public void Access_keys_are_recognised(string prefix, int length) =>
+        Assert.True(ClipSecret.IsIn($"KEY={prefix}{new string('A', length)}\n"));
+
+    [Fact]
+    public void Private_key_files_and_tokens_are_recognised()
+    {
+        Assert.True(ClipSecret.IsIn("-----BEGIN OPENSSH " + "PRIVATE KEY-----\nabc"));
+        Assert.True(ClipSecret.IsIn("-----BEGIN " + "PRIVATE KEY-----\nabc"));
+        Assert.False(ClipSecret.IsIn("-----BEGIN PUBLIC KEY-----\nabc"));
+        Assert.True(ClipSecret.IsIn("Bearer " + "eyJ" + new string('a', 20) + ".eyJ" + new string('b', 20) + "." + new string('c', 20)));
+    }
+
+    [Fact]
+    public void Long_text_is_checked_quickly()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (string part in new[] { "eyJ", "1111 ", "4111-", "sk-a ", "eyJaaaaaaaaaaa.", "-----BEGIN " })
+            ClipSecret.IsIn(string.Concat(Enumerable.Repeat(part, ClipHistory.MaxTextLength / part.Length)));
+        Assert.True(watch.ElapsedMilliseconds < 3000, $"{watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public void Old_copies_expire_but_pinned_ones_stay()
+    {
+        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var history = new ClipHistory();
+        history.Add("sabit", now);
+        history.Add("eski", now);
+        history.Add("yeni", now.AddMinutes(50));
+        history.TogglePin(1);
+        Assert.False(history.Expire(now));
+        Assert.True(history.Expire(now.AddMinutes(1)));
+        Assert.Equal(["sabit", "yeni"], history.Items.Select(c => c.Text));
+    }
+
+    [Fact]
+    public void Choices_are_saved()
+    {
+        var clips = new ClipSettings(false, ClipKeep.UntilClosed);
+        Assert.Equal(clips, IslandSettings.Parse((IslandSettings.Empty with { Clips = clips }).Serialize())!.Clips);
+        Assert.Equal((true, TimeSpan.FromHours(1)), (IslandSettings.Parse("{}")!.Clips.SkipSecrets, IslandSettings.Parse("{}")!.Clips.Lifetime));
+        Assert.Null(clips.Lifetime);
+    }
+}

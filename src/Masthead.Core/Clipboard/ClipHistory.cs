@@ -61,6 +61,10 @@ public sealed class ClipHistory
 
     public void Remove(int id) => _items.RemoveAll(c => c.Id == id);
 
+    /// <summary>Verilen andan eskileri siler; sabitlenenler kalır.</summary>
+    /// <returns>Silinen varsa <c>true</c>.</returns>
+    public bool Expire(DateTimeOffset before) => _items.RemoveAll(c => !c.Pinned && c.At < before) > 0;
+
     /// <summary>Sabitlenenler kalır.</summary>
     public void Clear() => _items.RemoveAll(c => !c.Pinned);
 }

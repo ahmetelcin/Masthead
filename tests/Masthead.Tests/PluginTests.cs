@@ -112,4 +112,51 @@ public sealed class PluginTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public async Task Changed_plugin_stays_off_until_it_is_approved_again()
+    {
+        // DLL sahte: yüklenemezse onaydan geçmiş, "değişti" derse geçmemiştir. Gerçeği yüklenince klasör silinemezdi.
+        Add("ornek", Json());
+        string folder = Path.Combine(_root, "ornek");
+        var manifest = PluginLoader.Scan(_root, [])[0].Manifest!;
+
+        // Özet tutulmadan önce açık olan, o hâliyle kabul edilir.
+        var trust = new PluginTrust(null, ["ornek"]);
+        Assert.True(await Runs(trust));
+        string first = trust.Approved["ornek"];
+        Assert.True(await Runs(trust = new PluginTrust(trust.Approved, ["ornek"])));
+
+        // DLL dışındaki bir dosya da sayılır.
+        File.WriteAllText(Path.Combine(folder, "ek.dll"), "yeni");
+        string? refused = null;
+        trust.Refused += id => refused = id;
+        Assert.False(await Runs(trust));
+        Assert.Equal(("ornek", first), (refused, trust.Approved["ornek"]));
+        trust.Approve("ornek");
+        Assert.True(await Runs(trust));
+        Assert.NotEqual(first, trust.Approved["ornek"]);
+
+        // Kapalıyken değişmişse ilk açış yalnızca haber verir.
+        File.Delete(Path.Combine(folder, "ek.dll"));
+        trust.Approve("ornek");
+        Assert.False(await Runs(trust));
+        trust.Approve("ornek");
+        Assert.True(await Runs(trust));
+
+        async Task<bool> Runs(PluginTrust with)
+        {
+            await using var module = PluginLoader.Create(_root, manifest, with);
+            var error = await Assert.ThrowsAsync<PluginException>(() => module.OnPanelAsync(false, CancellationToken.None));
+            return error.Message == "DLL yüklenemedi";
+        }
+    }
+
+    [Fact]
+    public void Approved_files_are_saved()
+    {
+        Assert.Null(IslandSettings.Parse("{}")!.PluginHashes);
+        var saved = IslandSettings.Parse((IslandSettings.Empty with { PluginHashes = new Dictionary<string, string> { ["a"] = "12" } }).Serialize())!;
+        Assert.Equal("12", saved.PluginHashes!["a"]);
+    }
 }
