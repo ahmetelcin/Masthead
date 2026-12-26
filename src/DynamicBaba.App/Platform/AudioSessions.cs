@@ -65,13 +65,19 @@ internal sealed class AudioSessions
         var windowed = NativeMethods.WindowProcesses().Select(Describe).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return [.. Sessions().GroupBy(s => s.App, StringComparer.Ordinal).Where(g => windowed.Contains(g.Key) || g.Any(s => s.Active)).Select(g =>
         {
-            if (!_apps.ContainsKey(g.Key))
-                _apps[g.Key] = ReadApp(g.First().Pid);
-            var (name, icon) = _apps[g.Key];
+            var (name, icon) = App(g.Key, g.First().Pid);
             // Birden çok sesi olan programda çalanın değeri gösterilir.
             var shown = g.OrderByDescending(s => s.Active).First().Volume;
             return new AppVolume(g.Key, name, Math.Clamp(shown.GetMasterVolume(), 0, 1), shown.GetMute() != 0, g.Any(s => s.Active), icon);
         })];
+    }
+
+    /// <summary>Programın adı ve simgesi; bir kez okunur.</summary>
+    public (string Name, byte[]? Icon) App(string id, int pid)
+    {
+        if (!_apps.TryGetValue(id, out var app))
+            _apps[id] = app = ReadApp(pid);
+        return app;
     }
 
     public void SetLevel(string app, double level) => Change(app, v => v.SetMasterVolume((float)level, Guid.Empty));
@@ -107,7 +113,7 @@ internal sealed class AudioSessions
     }
 
     /// <returns>Programın kimliği; gösterilmeyecekse <c>null</c>.</returns>
-    private static string? Describe(int pid)
+    internal static string? Describe(int pid)
     {
         if (pid == Environment.ProcessId)
             return null; // Adanın bildirim sesi.

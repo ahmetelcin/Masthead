@@ -7,6 +7,7 @@ using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Media;
 using DynamicBaba.Core.Modules;
+using DynamicBaba.Core.Privacy;
 
 namespace DynamicBaba.App.Modules;
 
@@ -69,6 +70,9 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         }
         if (initial.Contains("countdown"))
             StartCountdown();
+        // Kamera açılmadan yeşil noktayı denemek için.
+        if (initial.Contains("fakecamera"))
+            context.Publish(PrivacyContent.Build([new("test", "Kamera denemesi", SensorUse.Camera), new("call", "Sahte görüşme", SensorUse.Camera | SensorUse.Microphone)])!);
         if (initial.Contains("mixer"))
             ShowMixer();
         // "devices=3": pil sayfasına katılan sahte Bluetooth aygıtları.

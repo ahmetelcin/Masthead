@@ -4,6 +4,7 @@ using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
+using DynamicBaba.Core.Privacy;
 using DynamicBaba.Core.Timers;
 
 namespace DynamicBaba.App.Modules;
@@ -27,6 +28,7 @@ public static class PageList
         new(new(VolumeModule.ModuleId, VolumeContent.ContentId), "Ses", "\uE767"),
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), "Pil", "\uE83F"),
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
+        new(PrivacyContent.Page, "Mikrofon ve kamera", "\uE720", "Kullanılırken görünür"),
     ];
 
     /// <summary>Açılışta bir kez, ayarlar okunmadan önce.</summary>

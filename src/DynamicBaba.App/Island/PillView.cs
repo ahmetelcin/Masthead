@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using DynamicBaba.Core.Animation;
 using DynamicBaba.Core.Content;
 
@@ -15,11 +16,15 @@ public sealed class PillView : Canvas
     private static readonly Color Top0 = Color.FromRgb(0x17, 0x17, 0x1A), Bottom0 = Color.FromRgb(0x09, 0x09, 0x0B);
     private static readonly Pen Edge = CreateEdge();
 
+    private const double DotSize = 5, DotMargin = 4.5;
+
     private readonly IslandTheme _theme;
     private readonly RectangleGeometry _shape = new(), _edge = new();
     private readonly GradientStop _topStop = new(Top0, 0), _bottomStop = new(Bottom0, 1);
     private readonly LinearGradientBrush _fill;
     private readonly Spring _tint;
+    private readonly Ellipse _camera = Dot(Color.FromRgb(0x30, 0xD1, 0x58)), _microphone = Dot(Color.FromRgb(0xFF, 0x9F, 0x0A));
+    private bool _open;
     private Color _from = Top0, _to = Top0;
 
     public PillView(IslandAnimator animator, IslandTheme theme, double centerX, double top)
@@ -33,6 +38,8 @@ public sealed class PillView : Canvas
         _fill = new LinearGradientBrush([_topStop, _bottomStop], new Point(0, 0), new Point(0, 1));
         Content = new ContentSwitcher(animator) { Clip = _shape };
         Children.Add(Content);
+        foreach (var dot in new[] { _camera, _microphone })
+            Children.Add(dot);
     }
 
     public Spring CenterX { get; }
@@ -58,6 +65,32 @@ public sealed class PillView : Canvas
         _tint.Target = 1;
     }
 
+    /// <summary>Kullanılan mikrofon ve kamera için küçük noktalar: kapalıyken sağ uçta, açıkken üstte ortada. Yer kaplamaz, tıklanmaz.</summary>
+    public void SetDots(SensorUse uses, bool open)
+    {
+        _open = open;
+        _camera.Visibility = uses.HasFlag(SensorUse.Camera) ? Visibility.Visible : Visibility.Collapsed;
+        _microphone.Visibility = uses.HasFlag(SensorUse.Microphone) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static Ellipse Dot(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return new Ellipse { Width = DotSize, Height = DotSize, Fill = brush, IsHitTestVisible = false, Visibility = Visibility.Collapsed, RenderTransform = new TranslateTransform() };
+    }
+
+    private void PlaceDots(Rect pill)
+    {
+        double apart = _camera.IsVisible && _microphone.IsVisible ? DotSize * 0.8 : 0;
+        foreach (var (dot, offset) in new[] { (_camera, -apart), (_microphone, apart) })
+        {
+            var at = (TranslateTransform)dot.RenderTransform;
+            (at.X, at.Y) = _open ? (CenterX.Value + offset - DotSize / 2, pill.Top + DotMargin)
+                : (pill.Right - DotMargin - DotSize, pill.Top + Math.Min(pill.Height, _theme.ClosedHeight) / 2 + offset - DotSize / 2);
+        }
+    }
+
     internal static Color TopShade(CoverColor? color) => color is { Surface: var s } ? Color.FromRgb(s.R, s.G, s.B) : Top0;
 
     internal static Color BottomShade(Color top) => Color.FromRgb((byte)(top.R * 0.4), (byte)(top.G * 0.4), (byte)(top.B * 0.4));
@@ -79,6 +112,7 @@ public sealed class PillView : Canvas
             _topStop.Color = top;
             _bottomStop.Color = BottomShade(top);
         }
+        PlaceDots(rect);
         Content.ApplyFrame(CenterX.Value, Top.Value + height / 2, width, height);
     }
 

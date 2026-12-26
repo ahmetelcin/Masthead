@@ -21,6 +21,7 @@ public sealed record NotificationEntry(ContentKey Key, IslandContent Content, Ti
 /// <param name="Under">Bildirimin altındaki hapta duran kısa gösterge; ör. bildirim varken değişen ses.</param>
 /// <param name="Typing">Kullanıcı ikinci menüdeki kutuya yazıyor; o menü değişmemeli.</param>
 /// <param name="Menu">Büyük menü açıksa içindekiler; doluyken küçük panel görünmez.</param>
+/// <param name="Sensors">Bir programın o an kullandığı mikrofon ve kamera.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -39,7 +40,8 @@ public sealed record IslandSnapshot(
     NotificationEntry? Under = null,
     bool Typing = false,
     IslandMenu? Menu = null,
-    ContentEntry? Song = null)
+    ContentEntry? Song = null,
+    SensorUse Sensors = SensorUse.None)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -500,7 +502,8 @@ public sealed class IslandStateMachine(
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
             companion, sung, Lyrics.Place, _under, _typing, menu,
-            Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault());
+            Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault(),
+            _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors));
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

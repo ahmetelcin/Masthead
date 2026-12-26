@@ -110,6 +110,7 @@ public sealed class IslandWindow : Window
             double miniWidth = mini is null ? 0 : ShowMini(snapshot, mini).Width, center = _theme.WindowWidth / 2;
             double mainCenter = mini is null ? center : center - (_theme.PillGap + miniWidth) / 2;
 
+            _main.SetDots(snapshot.Sensors, snapshot.Mode == IslandMode.Expanded);
             _main.Top.Target = _mini.Top.Target = _theme.TopMargin;
             _main.PillWidth.Target = size.Width;
             _main.PillHeight.Target = size.Height;

@@ -1,0 +1,44 @@
+using DynamicBaba.Core.Content;
+using DynamicBaba.Core.Privacy;
+using DynamicBaba.Core.State;
+
+namespace DynamicBaba.Tests;
+
+public class PrivacyTests
+{
+    private static readonly ContentKey Clock = new("clock", "now");
+    private static readonly SensorApp Mic = new("discord", "Discord", SensorUse.Microphone), Cam = new("discord", "Discord", SensorUse.Camera), Zoom = new("zoom", "Zoom", SensorUse.Camera);
+
+    [Fact]
+    public void App_using_both_is_one_row()
+    {
+        var content = PrivacyContent.Build(PrivacyContent.Merge([Zoom, Mic, Cam]))!;
+        Assert.Equal([("Discord", "Mikrofon ve kamera"), ("Zoom", "Kamera")], content.Rows!.Select(r => (r.Label, r.Text)));
+        Assert.Equal(SensorUse.Microphone | SensorUse.Camera, content.Sensors);
+    }
+
+    [Fact]
+    public void Nobody_using_means_no_page() => Assert.Null(PrivacyContent.Build(PrivacyContent.Merge([])));
+
+    [Fact]
+    public void Dot_follows_the_use_without_taking_the_pill()
+    {
+        var m = new IslandStateMachine(new ContentOrder([]), idle: Clock);
+        m.Publish(Clock, new("now", "14:32"));
+        Assert.Equal(SensorUse.None, m.Current.Sensors);
+        m.Publish(PrivacyContent.Page, PrivacyContent.Build([Mic])!);
+        Assert.Equal(SensorUse.Microphone, m.Current.Sensors);
+        Assert.Equal((IslandMode.Closed, Clock), (m.Current.Mode, m.Current.Main!.Key));
+        m.Remove(PrivacyContent.Page);
+        Assert.Equal(SensorUse.None, m.Current.Sensors);
+    }
+
+    [Fact]
+    public void Dot_stays_even_if_the_page_is_hidden()
+    {
+        var m = new IslandStateMachine(new ContentOrder([]), idle: Clock, choices: new PageChoices([PrivacyContent.Page], [PrivacyContent.Page]));
+        m.Publish(Clock, new("now", "14:32"));
+        m.Publish(PrivacyContent.Page, PrivacyContent.Build([Zoom])!);
+        Assert.Equal(SensorUse.Camera, m.Current.Sensors);
+    }
+}

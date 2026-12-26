@@ -18,6 +18,7 @@ Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 | Pil | Laptop |
 | G-Helper (eklenti) | Güç modu, ısı, fanlar, sonraki mod |
 | Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
+| Mikrofon ve kamera | Bir program kullanırken adada turuncu (mikrofon) ve yeşil (kamera) nokta, sayfasında programın adı. Sonar sayılmaz |
 
 Bildirim gelince ada kendi sesini çalar (ayarlarda on ses, ya da Windows'unki). Bunun için Windows'un standart bildirim
 sesleri ada açıkken "Yok" yapılır, kapanınca geri konur; ada çökerse sonraki açılışta düzelir. Kendi sesini çalan
