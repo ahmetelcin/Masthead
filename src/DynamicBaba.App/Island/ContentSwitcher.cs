@@ -16,7 +16,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
     /// <summary>Eski içerik bunun altına inince yenisi belirmeye başlar.</summary>
     private const double Gone = 0.12;
 
-    private sealed record Layer(object Identity, Border Host, Spring Opacity, ScaleTransform Scale, TranslateTransform Offset, int Direction)
+    private sealed record Layer(object Identity, Border Host, Spring Opacity, ScaleTransform Scale, TranslateTransform Offset, int Direction, bool FromTop)
     {
         public BlurEffect? Blur { get; set; }
     }
@@ -31,7 +31,8 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
     /// </summary>
     /// <param name="resized">Aynı görünüm yeniden gösteriliyorsa boyutunun değişmiş olabileceği.</param>
     /// <param name="direction">Yeni içerik aşağıdan (1) veya yukarıdan (-1) kayarak gelir.</param>
-    public Size Show(object identity, FrameworkElement view, bool resized = true, int direction = 0)
+    /// <param name="fromTop">İçerik üst kenara yaslanır; boyu değişen menünün üst çubuğu yerinden oynamaz.</param>
+    public Size Show(object identity, FrameworkElement view, bool resized = true, int direction = 0, bool fromTop = false)
     {
         var layer = _layers.Count > 0 && _layers[^1].Identity.Equals(identity) ? _layers[^1] : null;
         if (layer is null)
@@ -45,7 +46,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
             var offset = new TranslateTransform();
             layer = new Layer(identity,
                 new Border { RenderTransform = new TransformGroup { Children = { scale, offset } }, Opacity = 0 },
-                animator.Add(new Spring(0, 0.20, 1, 0.004)), scale, offset, direction);
+                animator.Add(new Spring(0, 0.20, 1, 0.004)), scale, offset, direction, fromTop);
             _layers.Add(layer);
             Children.Add(layer.Host);
         }
@@ -88,10 +89,10 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
             double opacity = Math.Clamp(layer.Opacity.Value, 0, 1);
             layer.Host.Opacity = opacity;
             SetBlur(layer, newest ? (1 - opacity) * MaxBlur : 0);
-            double scale = Math.Clamp(Math.Min(width / layer.Host.Width, height / layer.Host.Height), MinScale, 1);
+            double scale = Math.Clamp(Math.Min(width / layer.Host.Width, layer.FromTop ? 1 : height / layer.Host.Height), MinScale, 1);
             layer.Scale.ScaleX = layer.Scale.ScaleY = scale;
             layer.Offset.X = centerX - layer.Host.Width / 2 * scale;
-            layer.Offset.Y = centerY - layer.Host.Height / 2 * scale + layer.Direction * SlideDistance * (1 - opacity) * (newest ? 1 : 0);
+            layer.Offset.Y = centerY - (layer.FromTop ? height : layer.Host.Height * scale) / 2 + layer.Direction * SlideDistance * (1 - opacity) * (newest ? 1 : 0);
         }
     }
 

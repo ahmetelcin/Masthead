@@ -97,7 +97,7 @@ public partial class App : System.Windows.Application
         state.LayoutsChanged += SendSlots;
         SendSlots();
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
-            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping);
+            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu);
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
@@ -191,7 +191,7 @@ public partial class App : System.Windows.Application
             case 6:
                 test.SendLevel(wParam / 100.0);
                 break;
-            case 5 when state.Current.Page is { Content.Rows: { } rows } page && wParam >= 0 && wParam < rows.Count && rows[(int)wParam].Peek is { } peek:
+            case 5 when (state.Current.Menu?.Page ?? state.Current.Page) is { Content.Rows: { } rows } page && wParam >= 0 && wParam < rows.Count && rows[(int)wParam].Peek is { } peek:
                 modules.InvokeAction(page.Key, peek);
                 break;
         }

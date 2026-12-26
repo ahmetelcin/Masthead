@@ -13,12 +13,13 @@ using DynamicBaba.Core.State;
 namespace DynamicBaba.App.Island;
 
 /// <summary>Hapların görünümü ve içerik görünümlerinin ortak parçaları.</summary>
-public sealed class ContentView(IslandTheme theme)
+/// <param name="parent">Renk ve çözülmüş resimler bununla paylaşılır.</param>
+public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
 {
     private sealed record Decoded(BitmapSource? Image, CoverColor? Color);
 
     /// <summary>Aynı resim hem haplarda hem sayfada görünür; bayt dizisi bırakılınca kaydı da gider.</summary>
-    private readonly ConditionalWeakTable<byte[], Decoded> _images = [];
+    private readonly ConditionalWeakTable<byte[], Decoded> _images = parent?._images ?? [];
 
     private Color _accent = Colors.White;
 
@@ -159,7 +160,7 @@ public sealed class ContentView(IslandTheme theme)
     /// Çubukların, noktaların ve seçili düğmelerin rengi: şarkı varken kapağın rengi, yoksa beyaz.
     /// Fırça paylaşılır; rengi değişince onu kullanan her şey kendiliğinden yenilenir.
     /// </summary>
-    internal SolidColorBrush Accent { get; } = new(Colors.White);
+    internal SolidColorBrush Accent { get; } = parent?.Accent ?? new(Colors.White);
 
     internal void SetTheme(CoverColor? color)
     {
@@ -171,6 +172,9 @@ public sealed class ContentView(IslandTheme theme)
     }
 
     internal IslandTheme Theme => theme;
+
+    /// <summary>Aynı sayfaları başka genişlikte çizmek için.</summary>
+    internal ContentView Resized(IslandTheme size) => new(size, parent ?? this);
 
     /// <summary>Aynı yazıyı yeniden atamak yerleşimi boşuna tetikler.</summary>
     internal static void SetText(TextBlock block, string text)

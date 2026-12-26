@@ -29,6 +29,7 @@ public sealed class IslandWindow : Window
     private readonly IslandInput _input;
     private readonly WheelSteps _wheel = new();
     private readonly PanelView _panel;
+    private readonly BigMenu _menu;
     private readonly ShadowWindow _shadow;
     private Size _lineSize;
     private nint _previousWindow;
@@ -63,6 +64,7 @@ public sealed class IslandWindow : Window
         _lyric = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
         _clock = new LyricClock(ShowLine);
         _panel = new PanelView(_view, input, _animator);
+        _menu = new BigMenu(_view, input);
         _shadow = new ShadowWindow(theme, _lyric);
         // Sahibi olduğu pencerenin hep altında kalır.
         new WindowInteropHelper(this).Owner = _shadow.Handle;
@@ -81,6 +83,8 @@ public sealed class IslandWindow : Window
             return;
         if (wasDragging)
             Mouse.Capture(null);
+        if (snapshot.Menu is null)
+            _menu.Stop();
 
         if (snapshot.Mode == IslandMode.Hidden)
         {
@@ -242,6 +246,9 @@ public sealed class IslandWindow : Window
     {
         switch (snapshot.Mode)
         {
+            case IslandMode.Expanded when snapshot.Menu is not null:
+                _menu.Update(snapshot);
+                return _main.Content.Show(nameof(BigMenu), _menu.Root, fromTop: true);
             case IslandMode.Expanded:
                 _panel.Update(snapshot);
                 return _main.Content.Show(IslandMode.Expanded, _panel.Root);

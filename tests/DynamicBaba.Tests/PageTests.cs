@@ -32,6 +32,39 @@ public class PageTests
     private ContentKey Page => _m.Current.Page!.Key;
 
     [Fact]
+    public void Big_menu_opens_from_the_panel_and_closes_with_the_island()
+    {
+        _m.OpenMenu();
+        Assert.Null(_m.Current.Menu); // Kapalı adada ev simgesi yok.
+        _m.SetHovered(true);
+        _m.OpenMenu();
+        Assert.Null(_m.Current.Menu!.Page);
+        var page = Page;
+        _m.ScrollPage(1);
+        Assert.Equal(page, Page);
+        _m.OpenMenu(Sonar);
+        Assert.Equal(Sonar, _m.Current.Menu!.Page!.Key);
+        _m.Remove(Sonar);
+        Assert.Null(_m.Current.Menu!.Page); // Program kapanınca ana sayfaya döner.
+        _m.SetHovered(false);
+        _m.SetHovered(true);
+        Assert.Null(_m.Current.Menu);
+    }
+
+    [Fact]
+    public void Home_cards_fill_their_rows()
+    {
+        static ContentEntry Entry(string id, IslandLayout layout = IslandLayout.Auto) => new(new("m", id), new(id, id, Layout: layout), 0);
+        ContentEntry song = Entry("song", IslandLayout.Media), clock = Entry("now", IslandLayout.Summary), mixer = Entry("mixer"), battery = Entry("battery");
+        Assert.Equal([new(song, Wide: true), new(mixer), new(battery)], IslandMenu.Home([battery, clock, song, mixer]));
+        Assert.Equal([new(clock), new(Entry("volume"))], IslandMenu.Home([clock, mixer, Entry("volume")]), CardKeys);
+        Assert.Empty(IslandMenu.Home([]));
+    }
+
+    private static readonly EqualityComparer<HomeCard> CardKeys = EqualityComparer<HomeCard>.Create(
+        (a, b) => (a!.Entry.Key, a.Lyrics, a.Wide) == (b!.Entry.Key, b.Lyrics, b.Wide), c => c.Entry.Key.GetHashCode());
+
+    [Fact]
     public void Panel_only_content_never_enters_the_pills()
     {
         Assert.Equal((IslandMode.Closed, Song), (_m.Current.Mode, _m.Current.Main!.Key));

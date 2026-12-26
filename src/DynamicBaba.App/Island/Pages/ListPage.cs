@@ -9,6 +9,7 @@ namespace DynamicBaba.App.Island.Pages;
 public sealed class ListPage : Page
 {
     private const int MaxSingle = 4;
+    private const double MinBarWidth = 260;
 
     private readonly Head? _head;
     private readonly List<ActionButton> _actions = [];
@@ -47,7 +48,8 @@ public sealed class ListPage : Page
             line.Children.Add(icon);
             line.Children.Add(text);
             DragBar? bar = null;
-            if (wide && row.Value is not null)
+            // Dar kartta açıklama çubuktan önemlidir; yüzde zaten yazıyor.
+            if (wide && row.Value is not null && view.Theme.PageWidth >= MinBarWidth)
             {
                 bar = new DragBar(row.Label) { Ink = view.Accent, Width = 48, Height = 8, VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(bar, Dock.Right);

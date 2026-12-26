@@ -10,6 +10,8 @@ namespace DynamicBaba.App.Island;
 /// <summary>Açık panel: hep aynı boyda, solda değişen sayfa, sağda yerinde duran noktalar.</summary>
 public sealed class PanelView
 {
+    private const double HomeSize = 22, HomeTop = 8;
+
     private readonly ContentView _view;
     private readonly IslandInput _input;
     private readonly ContentSwitcher _pages;
@@ -24,10 +26,20 @@ public sealed class PanelView
         _input = input;
         var theme = view.Theme;
         _pages = new ContentSwitcher(animator);
-        _rail = new PageRail(input, theme.PanelHeight - 16, view.Accent)
+        var home = new ActionButton(view, "IslandSmallButton", showLabel: false, _ => input.OpenMenu(null), 12)
+        {
+            Width = HomeSize,
+            Height = HomeSize,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, HomeTop, 4, 0),
+        };
+        home.Set(new IslandAction("menu", "Büyük menü", new IslandIcon("\uE80F")));
+        double railTop = HomeTop + HomeSize + 2;
+        _rail = new PageRail(input, theme.PanelHeight - railTop - 8, view.Accent)
         {
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 0, 5, 0),
+            Margin = new Thickness(0, railTop, 5, 8),
         };
         Root = new Grid
         {
@@ -35,7 +47,7 @@ public sealed class PanelView
             Height = theme.PanelHeight,
             UseLayoutRounding = true,
             Background = Brushes.Transparent,
-            Children = { _pages, _rail },
+            Children = { _pages, _rail, home },
         };
     }
 

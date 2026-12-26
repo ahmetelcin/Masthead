@@ -23,6 +23,11 @@ Her biri tray menüsündeki **Modüller** altından açılıp kapatılır.
 Panelde tekerlek sayfa değiştirir; sağdaki noktalara da tıklanabilir. Sayfayı sıralamak için noktasını
 yukarı aşağı sürükle.
 
+## Büyük menü
+
+Açık adanın köşesindeki ev simgesi adayı büyük menüye çevirir: üstte programların simgeleri, altta müzik, söz,
+ses ve pil kartları. Simgeye basınca o programın sayfası açılır. Fare çekilince menü kapanır.
+
 ## Kapalı ada
 
 Sol, orta ve sağ bölümde ne duracağı tray menüsündeki **Kapalı ada** altından seçilir; boştayken ve müzik

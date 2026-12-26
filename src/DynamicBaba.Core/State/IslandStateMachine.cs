@@ -19,6 +19,7 @@ public sealed record NotificationEntry(ContentKey Key, IslandContent Content, Ti
 /// <param name="ClosedLyrics">Ada kapalıyken sözü ayrı hapta gösterilecek şarkı.</param>
 /// <param name="Under">Bildirimin altındaki hapta duran kısa gösterge; ör. bildirim varken değişen ses.</param>
 /// <param name="Typing">Kullanıcı ikinci menüdeki kutuya yazıyor; o menü değişmemeli.</param>
+/// <param name="Menu">Büyük menü açıksa içindekiler; doluyken küçük panel görünmez.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -35,7 +36,8 @@ public sealed record IslandSnapshot(
     ContentEntry? ClosedLyrics = null,
     LyricsPlace LyricsPlace = LyricsPlace.Below,
     NotificationEntry? Under = null,
-    bool Typing = false)
+    bool Typing = false,
+    IslandMenu? Menu = null)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -64,7 +66,9 @@ public sealed class IslandStateMachine(
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification, _under;
     private HideReasons _hidden;
-    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing;
+    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing, _menuOpen;
+    /// <summary>Büyük menüde seçili program; ana sayfada <c>null</c>.</summary>
+    private ContentKey? _menuPage;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
     private ContentKey? _page = page;
     /// <summary>Çalan şarkının açtığı sayfa; kullanıcı gezinince veya panel kapanınca unutulur, hatırlanan sayfayı bozmaz.</summary>
@@ -221,10 +225,21 @@ public sealed class IslandStateMachine(
         Update();
     }
 
+    /// <summary>Açık adayı büyük menüye çevirir veya menüde sayfa değiştirir. Ada kapanınca menü de kapanır.</summary>
+    /// <param name="page">Gösterilecek program; <c>null</c> ana sayfa.</param>
+    public void OpenMenu(ContentKey? page = null)
+    {
+        if (Current.Mode != IslandMode.Expanded || _typing || _drag is not null)
+            return;
+        _menuOpen = true;
+        _menuPage = page;
+        Update();
+    }
+
     /// <summary>Açık panelde sayfa değiştirir; uçlarda durur.</summary>
     public void ScrollPage(int steps)
     {
-        if (Current.Mode != IslandMode.Expanded || _typing || _drag is not null || Current.Contents.Count == 0)
+        if (Current.Mode != IslandMode.Expanded || _menuOpen || _typing || _drag is not null || Current.Contents.Count == 0)
             return;
         int index = Math.Clamp(Current.PageIndex + steps, 0, Current.PageCount - 1);
         if (index == Current.PageIndex)
@@ -243,7 +258,7 @@ public sealed class IslandStateMachine(
     /// <returns>Gerçekten taşındığı adım.</returns>
     public int MovePage(int steps)
     {
-        if (Current.Mode != IslandMode.Expanded || Current.ShowsNotificationPage || _typing || _drag is not null || Current.Contents.Count == 0)
+        if (Current.Mode != IslandMode.Expanded || _menuOpen || Current.ShowsNotificationPage || _typing || _drag is not null || Current.Contents.Count == 0)
             return 0;
         int from = Current.ContentPage, to = Math.Clamp(from + steps, 0, Current.Contents.Count - 1);
         if (to == from)
@@ -410,10 +425,17 @@ public sealed class IslandStateMachine(
         var face = activities.Length > 0 && song is null ? null
             : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
         bool showsNotification = _notification is not null && !_notificationSkipped;
-        var companion = mode != IslandMode.Expanded || showsNotification || page >= pages.Length
-            ? showsNotification && mode == IslandMode.Expanded ? Companion(sorted, _notification!.Key) : null
-            : Lyrics.Mode != LyricsMode.Off && pages[page].Content is { Lyrics: not null, Timeline: not null } ? pages[page]
-            : Companion(sorted, pages[page].Key);
+        if (mode != IslandMode.Expanded)
+            (_menuOpen, _menuPage) = (false, null);
+        var menu = _menuOpen ? new IslandMenu(Array.Find(pages, e => e.Key == _menuPage), IslandMenu.Home(pages)) : null;
+        // Büyük menünün ana sayfasında sözler ve sesler zaten kartlardadır.
+        var shown = mode != IslandMode.Expanded ? null
+            : menu is not null ? menu.Page
+            : showsNotification ? new ContentEntry(_notification!.Key, _notification.Content, _notification.ReceivedAt)
+            : pages.ElementAtOrDefault(page);
+        var companion = shown is null ? null
+            : Lyrics.Mode != LyricsMode.Off && shown.Content is { Lyrics: not null, Timeline: not null } ? shown
+            : Companion(sorted, shown.Key);
         bool closedLyrics = mode is IslandMode.Closed or IslandMode.Split or IslandMode.Notification
             && (Lyrics.Mode == LyricsMode.Always || (Lyrics.Mode == LyricsMode.WhenClear && !_covered));
         // Altta tek hap durur; ses değişirken söz kısa süre yerini ona bırakır.
@@ -422,7 +444,7 @@ public sealed class IslandStateMachine(
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
-            companion, sung, Lyrics.Place, _under, _typing);
+            companion, sung, menu is null ? Lyrics.Place : LyricsPlace.Below, _under, _typing, menu);
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

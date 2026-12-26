@@ -13,4 +13,5 @@ public sealed record IslandInput(
     Action<int> ScrollPage,
     Func<int, int> MovePage,
     Action<ContentKey, string, string> Submit,
-    Action<bool> SetTyping);
+    Action<bool> SetTyping,
+    Action<ContentKey?> OpenMenu);
