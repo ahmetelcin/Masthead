@@ -21,6 +21,9 @@ public static class ClipSource
     public static IReadOnlyList<string> DefaultPrograms { get; } =
         ["1Password", "Bitwarden", "KeePass", "KeePassXC", "Dashlane", "Enpass", "Keeper Password Manager", "LastPass", "NordPass", "Proton Pass", "RoboForm"];
 
+    /// <summary>Windows'un kendi parçaları; penceresi olsa da listeye önerilmez.</summary>
+    public static IReadOnlyList<string> WindowsParts { get; } = ["ApplicationFrameHost", "explorer", "ShellExperienceHost", "SystemSettings", "Taskmgr", "TextInputHost"];
+
     /// <param name="program">Sürecin adı, uzantısız.</param>
     /// <returns>Adı listedekilerden biriyle başlıyor; yardımcı süreçler de sayılsın diye (<c>1Password-Helper</c>).</returns>
     public static bool IsListed(string program, IReadOnlyList<string> programs)

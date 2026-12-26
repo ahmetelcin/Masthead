@@ -34,6 +34,16 @@ internal sealed class SettingsWindow : Window
 {
     private const double PageWidth = 604;
 
+    /// <summary>Bölüm değişince pencere büyüyüp ekrandan taşmasın diye sabittir; uzun sayfa içinde kayar.</summary>
+    private const double PageHeight = 640;
+
+    /// <param name="Parts">Birden çoksa üstte alt başlıklar görünür.</param>
+    private sealed record Section(string Name, string Glyph, params (string Name, Func<UIElement> Build)[] Parts)
+    {
+        /// <summary>Son bakılan alt başlık.</summary>
+        public int Part { get; set; }
+    }
+
     private readonly IslandStateMachine _state;
     private readonly ModuleSwitches _switches;
     private readonly NoticeOptions _notices;
@@ -51,8 +61,10 @@ internal sealed class SettingsWindow : Window
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+    private readonly ContentControl _parts = new() { Focusable = false };
     private readonly RadioButton _general;
-    private Func<UIElement> _build;
+    private Section _section;
+    private bool _choosingPrograms;
     private CoverColor? _color;
 
     public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage)
@@ -63,37 +75,42 @@ internal sealed class SettingsWindow : Window
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.CanMinimize;
-        SizeToContent = SizeToContent.WidthAndHeight;
+        SizeToContent = SizeToContent.Width;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        MaxHeight = SystemParameters.WorkArea.Height - 24;
+        Height = Math.Min(PageHeight, SystemParameters.WorkArea.Height - 24);
         Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         FontSize = 13.5;
         UseLayoutRounding = true;
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Masthead;component/Settings/SettingsStyles.xaml", UriKind.Relative) });
 
-        (string Name, string Glyph, Func<UIElement> Build)[] sections =
+        Section general = new(Texts.Get("settings.general"), "\uE713", (Texts.Get("settings.general"), General), (Texts.Get("general.look"), Look),
+            (Texts.Get("general.links"), Links), (Texts.Get("general.updates"), Updates));
+        Section[] sections =
         [
-            (Texts.Get("settings.menus"), "\uE80A", () => new MenusPage(state, switches, _view, _tint.Brush)),
-            (Texts.Get("settings.closed"), "\uE7C4", () => new ClosedPage(state, _view, _tint.Brush)),
-            (Texts.Get("settings.music"), "\uE8D6", Music), (Texts.Get("settings.notifications"), "\uEA8F", Notices),
-            (Texts.Get("settings.programs"), "\uE71D", Programs), (Texts.Get("settings.general"), "\uE713", General),
+            new(Texts.Get("settings.menus"), "\uE80A", ("", () => new MenusPage(state, switches, _view, _tint.Brush))),
+            new(Texts.Get("settings.closed"), "\uE7C4", ("", () => new ClosedPage(state, _view, _tint.Brush))),
+            new(Texts.Get("settings.music"), "\uE8D6", ("", Music)),
+            new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("settings.notifications"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
+            new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.clipboard"), ClipPage), (Texts.Get("programs.plugins"), Plugins)),
+            general,
         ];
-        _build = sections[0].Build;
+        _section = sections[0];
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (name, glyph, build) in sections)
+        foreach (var section in sections)
         {
-            var tab = new RadioButton { Content = name, Tag = glyph, GroupName = "sections", IsChecked = build == _build };
+            var tab = new RadioButton { Content = section.Name, Tag = section.Glyph, GroupName = "sections", IsChecked = section == _section };
             tab.SetResourceReference(StyleProperty, "Tab");
-            tab.Checked += (_, _) =>
-            {
-                _build = build;
-                Rebuild();
-                _page.ScrollToTop();
-            };
+            tab.Checked += (_, _) => Show(section, section.Part);
             tabs.Children.Add(tab);
         }
         _general = (RadioButton)tabs.Children[^1];
+        ShowUpdates = () =>
+        {
+            general.Part = general.Parts.Length - 1;
+            _general.IsChecked = true;
+            Show(general, general.Part);
+        };
         var cross = new TextBlock { Text = "\uE8BB", FontSize = 11 };
         cross.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
         var close = new Button { Content = cross };
@@ -103,9 +120,10 @@ internal sealed class SettingsWindow : Window
         DockPanel.SetDock(close, Dock.Right);
         var top = new DockPanel { Children = { close, tabs }, Margin = new Thickness(4, 0, 4, 14) };
         DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(_parts, Dock.Top);
         Content = new Border
         {
-            Child = new DockPanel { Children = { top, _page } },
+            Child = new DockPanel { Children = { top, _parts, _page } },
             Width = PageWidth + 32,
             Background = _tint.Brush,
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
@@ -165,36 +183,49 @@ internal sealed class SettingsWindow : Window
         _tint.Set(color);
     }
 
-    public void ShowGeneral() => _general.IsChecked = true;
+    /// <summary>Güncellemeler ve çökme raporu.</summary>
+    public Action ShowUpdates { get; }
+
+    private void Show(Section section, int part)
+    {
+        _section = section;
+        section.Part = part;
+        _parts.Content = section.Parts.Length < 2 ? null
+            : Segments(section.Name, section.Parts.Select((p, i) => (i, p.Name)), part, i => Show(section, i));
+        Rebuild();
+        _page.ScrollToTop();
+    }
+
+    private bool IsShown(Func<UIElement> build) => _section.Parts[_section.Part].Build == build;
 
     internal void TestDrag(int step, Point at) => (_page.Content as MenusPage)?.TestDrag(step, at);
 
     /// <summary>Kendiliğinden kapanan programın kutusu açık görünmesin.</summary>
     private void OnFaulted()
     {
-        if (_build == Programs)
+        if (IsShown(Programs) || IsShown(Plugins))
             Rebuild();
     }
 
     private void OnCalendar() => Dispatcher.BeginInvoke(() =>
     {
-        if (_build == General && _calendar.Address is not null)
+        if (IsShown(Links) && _calendar.Address is not null)
             Rebuild();
     });
 
     private void OnGeneral() => Dispatcher.BeginInvoke(() =>
     {
-        if (_build == General)
+        if (IsShown(Look) || IsShown(Links) || IsShown(Updates))
             Rebuild();
     });
 
     private void OnCity() => Dispatcher.BeginInvoke(() =>
     {
-        if (_build == General && _city.Query is not null)
+        if (IsShown(Links) && _city.Query is not null)
             Rebuild();
     });
 
-    private void Rebuild() => _page.Content = _build();
+    private void Rebuild() => _page.Content = _section.Parts[_section.Part].Build();
 
     private StackPanel Music() => Stack(
         Heading(Texts.Get("lyrics.mode")),
@@ -204,27 +235,29 @@ internal sealed class SettingsWindow : Window
         Chips(Texts.Get("lyrics.place"), [(LyricsPlace.Left, Texts.Get("lyrics.left")), (LyricsPlace.Below, Texts.Get("lyrics.below")), (LyricsPlace.Right, Texts.Get("lyrics.right"))],
             _state.Lyrics.Place, v => _state.SetLyrics(_state.Lyrics with { Place = v })));
 
-    private StackPanel Notices()
+    private StackPanel Notices() => Stack(
+        Tiles(1, [new SettingsTile(Texts.Get("notices.hideBanners"), "\uE7ED", _notices.Settings.HideBanners, on => _notices.Set(_notices.Settings with { HideBanners = on }))
+            { Note = Texts.Get("notices.hideBannersNote") }]),
+        Tiles(1, [new SettingsTile(Texts.Get("notices.hideText"), "\uED1A", _notices.Settings.HideText, on => _notices.Set(_notices.Settings with { HideText = on }))
+            { Note = Texts.Get("notices.hideTextNote") }]),
+        Note(Texts.Get("notices.quietNote")));
+
+    private StackPanel Tones() => Stack(
+        Heading(Texts.Get("notices.tone")),
+        Chips(Texts.Get("notices.tone"), [(null, Texts.Get("notices.toneWindows")), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v => SetTone(_notices.Settings with { Tone = v })),
+        Heading(Texts.Get("notices.volume")),
+        Chips(Texts.Get("notices.volume"), [(NoticeVolume.Low, Texts.Get("notices.low")), (NoticeVolume.Medium, Texts.Get("notices.medium")), (NoticeVolume.High, Texts.Get("notices.high"))], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })),
+        Note(Texts.Get("notices.toneNote")));
+
+    private UIElement NoticeApps()
     {
         var apps = _notices.Apps;
-        return Stack(
-            Tiles(1, [new SettingsTile(Texts.Get("notices.hideBanners"), "\uE7ED", _notices.Settings.HideBanners, on => _notices.Set(_notices.Settings with { HideBanners = on }))
-                { Note = Texts.Get("notices.hideBannersNote") }]),
-            Tiles(1, [new SettingsTile(Texts.Get("notices.hideText"), "\uED1A", _notices.Settings.HideText, on => _notices.Set(_notices.Settings with { HideText = on }))
-                { Note = Texts.Get("notices.hideTextNote") }]),
-            Note(Texts.Get("notices.quietNote")),
-            Heading(Texts.Get("notices.tone")),
-            Chips(Texts.Get("notices.tone"), [(null, Texts.Get("notices.toneWindows")), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v => SetTone(_notices.Settings with { Tone = v })),
-            Heading(Texts.Get("notices.volume")),
-            Chips(Texts.Get("notices.volume"), [(NoticeVolume.Low, Texts.Get("notices.low")), (NoticeVolume.Medium, Texts.Get("notices.medium")), (NoticeVolume.High, Texts.Get("notices.high"))], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })),
-            Note(Texts.Get("notices.toneNote")),
-            Heading(Texts.Get("notices.apps")),
-            apps.Count == 0 ? Note(Texts.Get("notices.noApps"))
-                : Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>
-                {
-                    if (on != _notices.Settings.Shows(app.Id))
-                        _notices.Set(_notices.Settings.Toggle(app));
-                }))));
+        return apps.Count == 0 ? Note(Texts.Get("notices.noApps"))
+            : Stack(Heading(Texts.Get("notices.apps")), Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>
+            {
+                if (on != _notices.Settings.Shows(app.Id))
+                    _notices.Set(_notices.Settings.Toggle(app));
+            }))));
     }
 
     private void SetTone(NoticeSettings settings)
@@ -236,9 +269,9 @@ internal sealed class SettingsWindow : Window
 
     private StackPanel Programs() => Stack(
         Tiles(3, _switches.Choices.Where(c => !c.IsPlugin).Select(ProgramTile)),
-        Note(Texts.Get("programs.note")),
-        ClipSection(),
-        Heading(Texts.Get("programs.plugins")),
+        Note(Texts.Get("programs.note")));
+
+    private StackPanel Plugins() => Stack(
         Tiles(3, _switches.Choices.Where(c => c.IsPlugin).Select(ProgramTile)),
         BrokenPlugins(),
         Note((_plugins.Found.Count == 0 ? Texts.Get("programs.noPlugins") : Texts.Get("programs.newPlugin")) + " "
@@ -249,23 +282,34 @@ internal sealed class SettingsWindow : Window
         new(choice.Name, PageList.Known.FirstOrDefault(p => p.Key.ModuleId == choice.Id)?.Glyph ?? "\uE71D", _switches.IsOn(choice.Id), on =>
         {
             _switches.Set(choice.Id, on);
-            // Pano kendi ayarlarını açar, eklentinin eski hatası silinir.
-            if (choice.IsPlugin || choice.Id == ClipContent.ModuleId)
+            // Eklentinin eski hatası silinir.
+            if (choice.IsPlugin)
                 Rebuild();
         })
         {
             Note = _switches.FaultOf(choice.Id) ?? (_plugins.Usable.FirstOrDefault(p => p.Id == choice.Id) is { } plugin ? Texts.Format("programs.version", ("version", plugin.Version)) : null),
         };
 
-    private StackPanel ClipSection() => !_switches.IsOn(ClipContent.ModuleId) ? new StackPanel() : Stack(
-        Heading(Texts.Get("page.clipboard")),
+    private StackPanel ClipPage()
+    {
+        var page = Stack(Tiles(1, [new SettingsTile(Texts.Get("page.clipboard"), "\uE77F", _switches.IsOn(ClipContent.ModuleId), on =>
+        {
+            _switches.Set(ClipContent.ModuleId, on);
+            Rebuild();
+        })]));
+        if (_switches.IsOn(ClipContent.ModuleId))
+            page.Children.Add(ClipSection());
+        return page;
+    }
+
+    private StackPanel ClipSection() => Stack(
         Tiles(1, [new SettingsTile(Texts.Get("clip.skipSecrets"), "\uE72E", _clips.Settings.SkipSecrets, on => _clips.Set(_clips.Settings with { SkipSecrets = on }))
             { Note = Texts.Get("clip.skipSecretsNote") }]),
         Tiles(1, [new SettingsTile(Texts.Get("clip.maskSuspects"), "\uED1A", _clips.Settings.MaskSuspects, on => _clips.Set(_clips.Settings with { MaskSuspects = on }))
             { Note = Texts.Get("clip.maskSuspectsNote") }]),
         Tiles(1, [new SettingsTile(Texts.Get("clip.clearOnLock"), "\uE7E8", _clips.Settings.ClearOnLock, on => _clips.Set(_clips.Settings with { ClearOnLock = on }))
             { Note = Texts.Get("clip.clearOnLockNote") }]),
-        Note(Texts.Get("clip.keep")),
+        Heading(Texts.Get("clip.keep")),
         Chips(Texts.Get("clip.keep"), [(ClipKeep.TenMinutes, Texts.Get("clip.keepMinutes")), (ClipKeep.Hour, Texts.Get("clip.keepHour")), (ClipKeep.Day, Texts.Get("clip.keepDay")), (ClipKeep.UntilClosed, Texts.Get("clip.keepAll"))],
             _clips.Settings.Keep, v => _clips.Set(_clips.Settings with { Keep = v })),
         Note(Texts.Get("clip.keepNote")),
@@ -275,15 +319,23 @@ internal sealed class SettingsWindow : Window
     private StackPanel ClipPrograms()
     {
         var listed = _clips.Settings.Programs;
+        if (!_choosingPrograms)
+        {
+            return Stack(Heading(Texts.Get("clip.programs")), Note(listed.Count == 0 ? Texts.Get("clip.noPrograms") : string.Join(", ", listed)), TextButton(Texts.Get("clip.choose"), () =>
+            {
+                _choosingPrograms = true;
+                Rebuild();
+            }));
+        }
         SettingsTile Tile(string name, bool on) => new(name, null, on, add =>
         {
             _clips.Set(_clips.Settings with { Programs = add ? [.. listed, name] : [.. listed.Where(p => p != name)] });
             Rebuild();
         });
         string[] open = [.. NativeMethods.WindowProcesses().Where(id => id != Environment.ProcessId).Select(NativeMethods.ProcessName).OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase).Where(p => !ClipSource.IsListed(p, listed) && !ClipSource.IsListed(p, ClipSource.DefaultPrograms)).Order(StringComparer.CurrentCultureIgnoreCase)];
+            .Distinct(StringComparer.OrdinalIgnoreCase).Where(p => !ClipSource.IsListed(p, listed) && !ClipSource.IsListed(p, ClipSource.DefaultPrograms) && !ClipSource.IsListed(p, ClipSource.WindowsParts)).Order(StringComparer.CurrentCultureIgnoreCase)];
         return Stack(
-            Note(Texts.Get("clip.programs")),
+            Heading(Texts.Get("clip.programs")),
             Tiles(3, ClipSource.DefaultPrograms.Union(listed).Select(p => Tile(p, listed.Contains(p)))),
             open.Length == 0 ? new StackPanel() : Stack(Note(Texts.Get("clip.programsOpen")), Tiles(3, open.Select(p => Tile(p, false)))));
     }
@@ -316,23 +368,24 @@ internal sealed class SettingsWindow : Window
     }
 
     private StackPanel General() => Stack(
-        CrashSection(),
         Tiles(2,
         [
             new SettingsTile(Texts.Get("general.show"), "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
             new SettingsTile(Texts.Get("general.autostart"), "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
         ]),
-        Heading(Texts.Get("general.updates")),
-        UpdateSection(),
         Heading(Texts.Get("general.language")),
         LanguageSection(),
+        Heading(Texts.Get("general.shortcut")),
+        new ShortcutField(_hotKey));
+
+    private StackPanel Look() => Stack(
         Heading(Texts.Get("general.screen")),
         ScreenSection(),
-        Heading(Texts.Get("general.shortcut")),
-        new ShortcutField(_hotKey),
         Heading(Texts.Get("general.motion")),
         Chips(Texts.Get("general.motion"), [(MotionMode.Windows, Texts.Get("general.motionWindows")), (MotionMode.Full, Texts.Get("general.motionFull")), (MotionMode.Reduced, Texts.Get("general.motionReduced"))],
-            Motion.Mode, Motion.Set),
+            Motion.Mode, Motion.Set));
+
+    private StackPanel Links() => Stack(
         Heading(Texts.Get("general.google")),
         GoogleSection(),
         Heading(Texts.Get("general.address")),
@@ -351,6 +404,10 @@ internal sealed class SettingsWindow : Window
                 _city.Remove();
                 Rebuild();
             })));
+
+    private StackPanel Updates() => Stack(
+        CrashSection(),
+        UpdateSection());
 
     private StackPanel UpdateSection()
     {

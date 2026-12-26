@@ -228,6 +228,8 @@
   "clip.programs": "Bu programlardan kopyalananlar hiç tutulmaz",
   "clip.programsOpen": "Ekleyebileceğin açık programlar",
   "clip.delete": "Geçmişten sil",
+  "clip.choose": "Listeyi düzenle",
+  "clip.noPrograms": "Program yok",
 
   "notice.new": "Yeni bildirim",
   "notice.fresh": "{count} yeni",
@@ -346,6 +348,7 @@
   "notices.medium": "Orta",
   "notices.high": "Yüksek",
   "notices.apps": "Bildirimi görünecek uygulamalar",
+  "notices.appsTab": "Uygulamalar",
   "notices.noApps": "Henüz bildirim gönderen uygulama yok; gönderdikçe burada listelenir.",
 
   "tone.uclu-pes": "Üçlü pes",
@@ -390,6 +393,8 @@
 
   "general.updates": "Güncellemeler",
   "general.version": "Sürüm {version}",
+  "general.look": "Görünüm",
+  "general.links": "Bağlantılar",
   "update.title": "Masthead {version} çıktı",
   "update.text": "Birkaç saniye sürer, ayarların olduğu gibi kalır.",
   "update.now": "Güncelle",

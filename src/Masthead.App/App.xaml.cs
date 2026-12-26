@@ -209,7 +209,7 @@ public partial class App : System.Windows.Application
         answers[CrashNotice.ModuleId] = (_, action) =>
         {
             if (action == CrashNotice.ShowAction)
-                OpenSettings(general: true);
+                OpenSettings(updates: true);
             else
                 crash.Delete();
         };
@@ -233,7 +233,7 @@ public partial class App : System.Windows.Application
         {
             if (action != UpdateNotice.InstallAction)
                 return;
-            OpenSettings(general: true); // İndirme ve olası sorun orada görünür.
+            OpenSettings(updates: true); // İndirme ve olası sorun orada görünür.
             await updater.InstallAsync();
         };
         if (file is not null)
@@ -328,7 +328,7 @@ public partial class App : System.Windows.Application
         }, DispatcherPriority.ApplicationIdle);
     }
 
-    private void OpenSettings(bool general = false)
+    private void OpenSettings(bool updates = false)
     {
         if (_settingsWindow is null)
         {
@@ -339,8 +339,8 @@ public partial class App : System.Windows.Application
                 FileLog.Write("settings", $"Window opened in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             _settingsWindow.Show();
         }
-        if (general)
-            _settingsWindow.ShowGeneral();
+        if (updates)
+            _settingsWindow.ShowUpdates();
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
         if (_settingsWindow.ShowActivated)

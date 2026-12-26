@@ -232,6 +232,8 @@
   "clip.programs": "Never keep copies from these programs",
   "clip.programsOpen": "Open programs you can add",
   "clip.delete": "Delete from history",
+  "clip.choose": "Edit the list",
+  "clip.noPrograms": "No programs",
 
   "notice.new": "New notification",
   "notice.fresh": "{count} new",
@@ -353,6 +355,7 @@
   "notices.medium": "Medium",
   "notices.high": "High",
   "notices.apps": "Apps that may show notifications",
+  "notices.appsTab": "Apps",
   "notices.noApps": "No app has sent a notification yet; they are listed here as they do.",
 
   "tone.uclu-pes": "Low trio",
@@ -397,6 +400,8 @@
 
   "general.updates": "Updates",
   "general.version": "Version {version}",
+  "general.look": "Appearance",
+  "general.links": "Connections",
   "update.title": "Masthead {version} is available",
   "update.text": "It takes a few seconds, and your settings stay as they are.",
   "update.now": "Update",
