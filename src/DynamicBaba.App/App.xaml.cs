@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DynamicBaba.App.Island;
 using DynamicBaba.App.Logging;
 using DynamicBaba.App.Modules;
@@ -107,6 +109,7 @@ public partial class App : System.Windows.Application
         }
         _settings = () => new SettingsWindow(state, switches, notices) { ShowActivated = test is null };
         switches.StartEnabled();
+        WarmSettings();
         var testModule = new TestModule(test ?? []);
         _modules.Start(testModule);
         if (test is not null)
@@ -136,12 +139,35 @@ public partial class App : System.Windows.Application
         FileLog.Write("app", "Başladı");
     }
 
+    /// <summary>
+    /// Ayarlar penceresinin ilk açılışı, kodu ve stilleri o an yüklendiği için yavaştır. Ada açılınca
+    /// boş bir anda ekranın dışında bir kez açılıp kapatılır.
+    /// </summary>
+    private async void WarmSettings()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (_settingsWindow is not null)
+                return;
+            var window = _settings!();
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = window.Top = -20000;
+            window.ShowActivated = window.ShowInTaskbar = false;
+            window.ContentRendered += (_, _) => window.Close();
+            window.Show();
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
     private void OpenSettings()
     {
         if (_settingsWindow is null)
         {
+            long start = Stopwatch.GetTimestamp();
             _settingsWindow = _settings!();
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.ContentRendered += (_, _) =>
+                FileLog.Write("settings", $"Pencere {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms'de açıldı");
             _settingsWindow.Show();
             return;
         }
