@@ -41,6 +41,7 @@ public static class ContentRules
             Rows = Normalize(content.Rows),
             Facts = Normalize(content.Facts),
             Sources = Normalize(content.Sources),
+            Reply = content.Reply is { } reply && IsValidId(reply.Id) ? reply with { Placeholder = Clip(reply.Placeholder, MaxRowText) ?? "" } : null,
         };
     }
 

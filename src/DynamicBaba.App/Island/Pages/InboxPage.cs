@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DynamicBaba.Core.Content;
@@ -41,7 +42,7 @@ public sealed class InboxPage : Page
         _peek.Tick += (_, _) =>
         {
             _peek.Stop();
-            if (_hovered?.Tag is IslandRow { Peek: { } peek })
+            if (Keyboard.FocusedElement is not TextBox && _hovered?.Tag is IslandRow { Peek: { } peek })
                 Input.Action(Key, peek);
         };
         Root.Unloaded += (_, _) => _peek.Stop();

@@ -59,6 +59,12 @@ public sealed class ModuleHost(
             runner.InvokeAction(key.ContentId, actionId);
     }
 
+    public void SubmitReply(ContentKey key, string replyId, string text)
+    {
+        if (_runners.TryGetValue(key.ModuleId, out var runner))
+            runner.SubmitReply(key.ContentId, replyId, text);
+    }
+
     public void ChangeSlider(ContentKey key, string sliderId, double value)
     {
         if (_runners.TryGetValue(key.ModuleId, out var runner))
@@ -104,6 +110,12 @@ public sealed class ModuleHost(
         {
             if (_stopped == 0)
                 _ = Task.Run(() => Guard("OnActionAsync", () => module.OnActionAsync(contentId, actionId, _cts.Token)));
+        }
+
+        public void SubmitReply(string contentId, string replyId, string text)
+        {
+            if (_stopped == 0)
+                _ = Task.Run(() => Guard("OnReplyAsync", () => module.OnReplyAsync(contentId, replyId, text, _cts.Token)));
         }
 
         public void ChangeSlider(string contentId, string sliderId, double value) =>

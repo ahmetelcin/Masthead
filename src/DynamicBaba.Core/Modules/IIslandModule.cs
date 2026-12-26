@@ -16,6 +16,9 @@ public interface IIslandModule : IAsyncDisposable
     /// <summary>Kullanıcı bu modülün içeriğindeki bir butona bastı.</summary>
     Task OnActionAsync(string contentId, string actionId, CancellationToken ct);
 
+    /// <summary>Kullanıcı <see cref="IslandReply"/> kutusuna yazıp gönderdi.</summary>
+    Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>
     /// Kullanıcı kaydırıcıyı oynatıyor. Çağrılar sırayla gelir; modül yetişemezse ara değerler
     /// atlanır, son değer her zaman gelir. Modül uyguladığı değeri yeniden yayınlamalıdır.

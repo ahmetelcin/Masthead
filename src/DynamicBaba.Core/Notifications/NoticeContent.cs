@@ -8,7 +8,7 @@ public static class NoticeContent
 {
     public const string InboxId = "inbox", DetailId = "detail";
     public const string OpenAction = "open", CopyAction = "copy", MuteAction = "mute", DismissAction = "dismiss", ClearAction = "clear";
-    private const string OpenPrefix = "open:", PeekPrefix = "peek:", ButtonPrefix = "app:", ButtonsPrefix = "buttons-";
+    private const string OpenPrefix = "open:", PeekPrefix = "peek:", ButtonPrefix = "app:", ReplyPrefix = "reply:", ButtonsPrefix = "buttons-";
     private const string HiddenText = "Yeni bildirim";
     /// <summary>Windows da bir bildirimde en fazla bu kadarına izin verir.</summary>
     public const int MaxButtons = 5;
@@ -32,8 +32,20 @@ public static class NoticeContent
     private static bool Fits(AppNotice notice) => Code(notice) is null && AppButtons(notice).Sum(b => b.Label.Length + 4) <= 26;
 
     /// <summary>Uygulamanın sığmayan düğmeleri, açık bildirimin altındaki ikinci menüde.</summary>
-    public static IslandContent? Buttons(NoticeBurst burst, ContentKey notice) => !Fits(burst.Latest) && AppButtons(burst.Latest) is { Length: > 0 } buttons
-        ? new IslandContent(ButtonsId(burst.ContentId), "", Actions: buttons, PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: notice) : null;
+    public static IslandContent? Buttons(NoticeBurst burst, ContentKey notice, NoticeSettings settings)
+    {
+        var buttons = Fits(burst.Latest) ? [] : AppButtons(burst.Latest);
+        var reply = Reply(burst.Latest, settings);
+        return buttons.Length == 0 && reply is null ? null : new IslandContent(ButtonsId(burst.ContentId), "",
+            Actions: buttons, PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: notice, Reply: reply);
+    }
+
+    /// <summary>Kutunun kimliği bildirimi taşır: yazı, arada gelen başka mesaja gitmez.</summary>
+    private static IslandReply? Reply(AppNotice notice, NoticeSettings settings) =>
+        notice.Reply is null || settings.HideText ? null // Kime yazıldığı görünmüyor.
+            : new IslandReply($"{ReplyPrefix}{notice.Id}", notice.Reply.Length > 0 ? notice.Reply : "Yanıtla…");
+
+    public static uint? Replied(string replyId) => Number(replyId, ReplyPrefix);
 
     /// <returns>Gösterilecek bildirim yoksa <c>null</c>.</returns>
     public static IslandContent? Inbox(IReadOnlyList<AppNotice> notices, NoticeSettings settings, DateTimeOffset now) => notices.Count == 0 ? null
@@ -47,7 +59,8 @@ public static class NoticeContent
     public static IslandContent Detail(AppNotice notice, ContentKey inbox, NoticeSettings settings, bool muted, bool copied = false) =>
         new(DetailId, settings.HideText ? notice.App.Name : Title(notice), settings.HideText ? HiddenText : notice.Text.Length == 0 ? null : notice.Text,
             PanelOnly: true, Layout: IslandLayout.Detail, CompanionOf: inbox,
-            Actions: [.. Actions(notice, settings, muted, copied), .. AppButtons(notice)]);
+            Actions: [.. Actions(notice, settings, muted, copied), .. AppButtons(notice)],
+            Reply: Reply(notice, settings));
 
     /// <summary>Bir bildirimin ikinci menüsünün kimliği.</summary>
     public static string ButtonsId(string notice) => ButtonsPrefix + notice;

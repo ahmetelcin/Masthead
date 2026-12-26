@@ -18,6 +18,7 @@ public sealed record NotificationEntry(ContentKey Key, IslandContent Content, Ti
 /// <param name="Companion">Açık sayfanın altındaki ikinci menü.</param>
 /// <param name="ClosedLyrics">Ada kapalıyken sözü ayrı hapta gösterilecek şarkı.</param>
 /// <param name="Under">Bildirimin altındaki hapta duran kısa gösterge; ör. bildirim varken değişen ses.</param>
+/// <param name="Typing">Kullanıcı ikinci menüdeki kutuya yazıyor; o menü değişmemeli.</param>
 /// <param name="Drag">Sürüklenen denetim. Doluyken görünüm yeniden kurulmamalı, boşalınca fare bırakılmalı.</param>
 public sealed record IslandSnapshot(
     IslandMode Mode,
@@ -33,7 +34,8 @@ public sealed record IslandSnapshot(
     ContentEntry? Companion = null,
     ContentEntry? ClosedLyrics = null,
     LyricsPlace LyricsPlace = LyricsPlace.Below,
-    NotificationEntry? Under = null)
+    NotificationEntry? Under = null,
+    bool Typing = false)
 {
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
@@ -62,7 +64,7 @@ public sealed class IslandStateMachine(
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification, _under;
     private HideReasons _hidden;
-    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered;
+    private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
     private ContentKey? _page = page;
     /// <summary>Çalan şarkının açtığı sayfa; kullanıcı gezinince veya panel kapanınca unutulur, hatırlanan sayfayı bozmaz.</summary>
@@ -129,7 +131,7 @@ public sealed class IslandStateMachine(
         Update();
     }
 
-    private bool IsOpen => _hovered || _pinned || _drag is not null;
+    private bool IsOpen => _hovered || _pinned || _typing || _drag is not null;
 
     public void Publish(ContentKey key, IslandContent content) =>
         Publish(new ContentEntry(key, content, _time.GetTimestamp()));
@@ -183,13 +185,6 @@ public sealed class IslandStateMachine(
             Update();
             return;
         }
-        // Aynı bildirimin yenisi eskisinin yerine geçer: tuşa basılı tutulunca kuyruk dolmasın.
-        if (!IsOpen && _notification?.Key == notification.Key)
-        {
-            _notification = notification;
-            Update();
-            return;
-        }
         _pending.RemoveAll(n => n.Key == notification.Key);
         _pending.Add(notification);
         if (_pending.Count > MaxPendingNotifications)
@@ -214,10 +209,22 @@ public sealed class IslandStateMachine(
     /// <summary>Fareden bağımsız olarak adayı açık tutar veya bırakır.</summary>
     public void TogglePinned() => SetOpen(_hovered, !_pinned);
 
+    /// <summary>Yazarken ada, fare uzaklaşsa da açık kalır ve sayfa değişmez.</summary>
+    public void SetTyping(bool typing)
+    {
+        if (typing == _typing || typing && Current.Mode != IslandMode.Expanded)
+            return;
+        bool wasOpen = IsOpen;
+        _typing = typing;
+        if (wasOpen && !IsOpen)
+            _notification = null;
+        Update();
+    }
+
     /// <summary>Açık panelde sayfa değiştirir; uçlarda durur.</summary>
     public void ScrollPage(int steps)
     {
-        if (Current.Mode != IslandMode.Expanded || _drag is not null || Current.Contents.Count == 0)
+        if (Current.Mode != IslandMode.Expanded || _typing || _drag is not null || Current.Contents.Count == 0)
             return;
         int index = Math.Clamp(Current.PageIndex + steps, 0, Current.PageCount - 1);
         if (index == Current.PageIndex)
@@ -236,7 +243,7 @@ public sealed class IslandStateMachine(
     /// <returns>Gerçekten taşındığı adım.</returns>
     public int MovePage(int steps)
     {
-        if (Current.Mode != IslandMode.Expanded || Current.ShowsNotificationPage || _drag is not null || Current.Contents.Count == 0)
+        if (Current.Mode != IslandMode.Expanded || Current.ShowsNotificationPage || _typing || _drag is not null || Current.Contents.Count == 0)
             return 0;
         int from = Current.ContentPage, to = Math.Clamp(from + steps, 0, Current.Contents.Count - 1);
         if (to == from)
@@ -336,7 +343,7 @@ public sealed class IslandStateMachine(
         _hidden = next;
         if (hidden)
         {
-            _hovered = _pinned = false;
+            _hovered = _pinned = _typing = false;
             _drag = null;
         }
         Update();
@@ -356,6 +363,13 @@ public sealed class IslandStateMachine(
 
         // Açıkken veya gizliyken gelen bildirimler sırada bekler.
         bool closed = _hidden == HideReasons.None && !IsOpen;
+        // Aynı bildirimin yenisi görünenin yerine hemen geçer; düğmeler hep görünen mesaja ait olsun.
+        // Yalnızca yazarken bekler, yoksa yazı başka mesajın altında kalırdı.
+        if (!_typing && _pending.Find(n => n.Key == _notification?.Key) is { } newer)
+        {
+            _pending.Remove(newer);
+            _notification = newer;
+        }
         if (closed && _notification is null or { Transient: true } && _pending.Count > 0)
         {
             _under = _notification ?? _under;
@@ -408,7 +422,7 @@ public sealed class IslandStateMachine(
         Current = new IslandSnapshot(mode, pages, _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
-            companion, sung, Lyrics.Place, _under);
+            companion, sung, Lyrics.Place, _under, _typing);
         Changed?.Invoke(Current);
 
         bool expanded = mode == IslandMode.Expanded;

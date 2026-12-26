@@ -31,6 +31,7 @@ public sealed class IslandWindow : Window
     private readonly PanelView _panel;
     private readonly ShadowWindow _shadow;
     private Size _lineSize;
+    private nint _previousWindow;
     private NoticeView? _notice, _under;
     private ClosedView? _closed, _miniClosed;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
@@ -71,8 +72,10 @@ public sealed class IslandWindow : Window
 
     public void Apply(IslandSnapshot snapshot)
     {
-        bool wasDragging = _snapshot?.Drag is not null;
+        bool wasDragging = _snapshot?.Drag is not null, wasTyping = _snapshot?.Typing == true;
         _snapshot = snapshot;
+        if (snapshot.Typing != wasTyping)
+            TakeKeyboard(snapshot.Typing);
         // Sürüklenen çubuk ağaçtan çıkarsa fareyi kaybeder; bitince son durum topluca çizilir.
         if (snapshot.Drag is not null)
             return;
@@ -122,6 +125,9 @@ public sealed class IslandWindow : Window
     /// <summary>İkinci menü (açıkken) ve söz hapı (kapalıyken). Sözün satırını saat yazar.</summary>
     private void ShowSide(IslandSnapshot snapshot)
     {
+        // Yazılan kutu, arada gelen mesajla veya silinen bildirimle kaybolmasın.
+        if (snapshot.Typing)
+            return;
         var companion = snapshot.Companion;
         if (snapshot.Under is { } under)
         {
@@ -149,6 +155,30 @@ public sealed class IslandWindow : Window
             Retract(_lyric);
         _clock.Set(snapshot.ClosedLyrics ?? (companion is { Content.Lyrics: not null } ? companion : null));
     }
+
+    /// <summary>
+    /// Ada normalde etkin pencere olmaz. Yazarken olur, bitince klavye önceki pencereye geri verilir.
+    /// </summary>
+    private void TakeKeyboard(bool take)
+    {
+        nint handle = new WindowInteropHelper(this).Handle;
+        nint style = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE);
+        if (take)
+        {
+            _previousWindow = NativeMethods.GetForegroundWindow();
+            NativeMethods.SetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE, style & ~NativeMethods.WS_EX_NOACTIVATE);
+            Activate();
+            return;
+        }
+        Keyboard.ClearFocus();
+        NativeMethods.SetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE, style | NativeMethods.WS_EX_NOACTIVATE);
+        // Kullanıcı kendisi başka pencereye geçtiyse oraya karışılmaz.
+        if (NativeMethods.GetForegroundWindow() == handle && _previousWindow != 0)
+            NativeMethods.SetForegroundWindow(_previousWindow);
+    }
+
+    /// <summary>Deneme kipi: yanıt kutusuna tıklanmış gibi.</summary>
+    public void FocusReply() => (_sidePage as Pages.DetailPage)?.Reply?.Focus();
 
     private void ShowLine(int index)
     {

@@ -97,7 +97,7 @@ public partial class App : System.Windows.Application
         state.LayoutsChanged += SendSlots;
         SendSlots();
         var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
-            state.ScrollPage, state.MovePage);
+            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping);
         var window = new IslandWindow(new IslandTheme(), input,
             test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
         _ = new IslandController(state, window);
@@ -125,6 +125,12 @@ public partial class App : System.Windows.Application
             window.Closed += (_, _) => Shutdown();
             var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
             source.AddHook(TestWheel);
+            source.AddHook((nint _, int msg, nint _, nint _, ref bool _) =>
+            {
+                if (msg == 0x8000 + 7)
+                    window.FocusReply();
+                return 0;
+            });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
             if (test.Contains("covered"))
                 _fullscreen = Watch(state);
@@ -164,7 +170,7 @@ public partial class App : System.Windows.Application
         return 0;
     }
 
-    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde).</summary>
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla.</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)

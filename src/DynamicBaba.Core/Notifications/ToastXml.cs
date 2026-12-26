@@ -14,8 +14,12 @@ public enum ToastActivation
 /// <param name="Label">Düğmenin adı; bildirimin kendisine tıklamada boştur.</param>
 public sealed record ToastTarget(string Label, ToastActivation Activation, string Argument);
 
+/// <param name="InputId">Uygulamanın yazıyı aradığı ad.</param>
+/// <param name="Argument">Gönder düğmesinin iletisi.</param>
+public sealed record ToastReply(string InputId, string Placeholder, string Argument);
+
 /// <summary>Bildirimin kendi tanımındaki tıklama hedefi ve düğmeler.</summary>
-public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Buttons)
+public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Buttons, ToastReply? Reply = null)
 {
     public static ToastXml Empty { get; } = new(null, []);
 
@@ -35,15 +39,26 @@ public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Bu
         }
         if (root?.Name.LocalName != "toast")
             return Empty;
-        var buttons = root.Elements("actions").Elements("action")
-            // Yazı bekleyen düğme yazı olmadan, sağ tık menüsündeki de düğme olarak anlamsızdır.
-            .Where(a => a.Attribute("hint-inputId") is null && (string?)a.Attribute("placement") != "contextMenu")
-            .Select(a => Target((string?)a.Attribute("content"), (string?)a.Attribute("activationType"), (string?)a.Attribute("arguments")))
-            .OfType<ToastTarget>()
-            .Where(t => t.Label.Length > 0);
+        var inputs = root.Elements("actions").Elements("input").ToArray();
+        string[] boxes = [.. inputs.Where(i => (string?)i.Attribute("type") == "text").Select(i => (string?)i.Attribute("id")).OfType<string>()];
+        // Sağ tık menüsündekiler düğme değildir.
+        var actions = root.Elements("actions").Elements("action").Where(a => (string?)a.Attribute("placement") != "contextMenu")
+            .Select(a => (Input: (string?)a.Attribute("hint-inputId"),
+                Target: Target((string?)a.Attribute("content"), (string?)a.Attribute("activationType"), (string?)a.Attribute("arguments"))))
+            .Where(a => a.Target is not null).ToArray();
+        // Hangi düğmenin yazıyı gönderdiği yazılmamışsa ancak tek düğme varken bellidir.
+        var plain = actions.Where(a => a.Target!.Activation == ToastActivation.App).ToArray();
+        var send = inputs.Length != 1 || boxes.Length != 1 ? default
+            : plain.FirstOrDefault(a => a.Input == boxes[0]) is { Target: not null } linked ? linked
+            : plain is [{ Input: null } only] ? only : default;
+        var reply = send.Target is null ? null
+            : new ToastReply(boxes[0], ((string?)inputs[0].Attribute("placeHolderContent") ?? "").Trim(), send.Target.Argument);
+        // Kutu varken öteki düğmelerin yazı bekleyip beklemediği ancak gönderen düğme bağlıysa bilinir.
+        bool clear = inputs.Length == 0 || send.Input is not null;
         return new ToastXml(
             Target("", (string?)root.Attribute("activationType"), (string?)root.Attribute("launch") ?? ""),
-            root.Elements("actions").Elements("input").Any() ? [.. buttons.Where(b => b.Activation == ToastActivation.Uri)] : [.. buttons]);
+            [.. actions.Where(a => a.Input is null && a.Target!.Label.Length > 0 && (clear || a.Target.Activation == ToastActivation.Uri)).Select(a => a.Target!)],
+            reply);
     }
 
     private static ToastTarget? Target(string? label, string? type, string? argument) => type switch

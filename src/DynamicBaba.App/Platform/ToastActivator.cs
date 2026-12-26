@@ -21,8 +21,14 @@ internal partial interface INotificationActivationCallback
 /// Bildirime veya düğmesine basılmış gibi davranır: adres açar, uygulamanın kendi sınıfını çağırır ya da
 /// uygulamayı başlatır. Yalnızca kullanıcı basınca kullanılmalı.
 /// </summary>
-internal sealed partial class ToastActivator
+internal sealed unsafe partial class ToastActivator
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct UserInput
+    {
+        public char* Key, Value;
+    }
+
     private const uint LocalServer = 4;
     private const ushort VT_LPWSTR = 31, VT_CLSID = 72;
     private static readonly Guid AppUserModel = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
@@ -50,7 +56,11 @@ internal sealed partial class ToastActivator
         return start;
     }
 
-    private static int Activate(Guid type, string appId, string arguments)
+    /// <returns>Yazıyı uygulamaya ileten iş; uygulama almazsa <c>false</c> verir. Desteklemiyorsa <c>null</c>.</returns>
+    public Func<string, bool>? Resolve(string appId, ToastReply? reply, string? package) =>
+        reply is not null && ClassOf(appId, package) is { } type ? text => Activate(type, appId, reply.Argument, reply.InputId, text) >= 0 : null;
+
+    private static int Activate(Guid type, string appId, string arguments, string? inputId = null, string? text = null)
     {
         int result = CoCreateInstance(type, 0, LocalServer, typeof(INotificationActivationCallback).GUID, out nint pointer);
         if (result < 0)
@@ -59,7 +69,11 @@ internal sealed partial class ToastActivator
         {
             _ = CoAllowSetForegroundWindow(pointer, 0);
             var callback = (INotificationActivationCallback)new StrategyBasedComWrappers().GetOrCreateObjectForComInstance(pointer, CreateObjectFlags.None);
-            return callback.Activate(appId, arguments, 0, 0);
+            fixed (char* key = inputId, value = text)
+            {
+                var input = new UserInput { Key = key, Value = value };
+                return callback.Activate(appId, arguments, inputId is null ? 0 : (nint)(&input), inputId is null ? 0u : 1u);
+            }
         }
         finally
         {

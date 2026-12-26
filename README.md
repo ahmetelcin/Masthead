@@ -36,9 +36,12 @@ altındaki hapta çıkar. Mesajda doğrulama kodu varsa **Kopyala** yalnızca ko
 tıklamak uygulamayı açar, üstünde durmak tamamını ikinci menüde gösterir. Silinen veya açılan bildirim
 Windows'un listesinden de kalkar.
 
+Uygulama bildirimden yanıtlamayı destekliyorsa ikinci menüde yazı kutusu çıkar: Enter gönderir, Esc vazgeçer.
+Yazarken ada açık kalır. Metin gizliyken kutu gösterilmez, çünkü kime yazıldığı görünmez.
+
 Hangi uygulamaların görüneceği ve metnin gizlenmesi tray menüsündeki **Bildirimler** altındadır. Metinler
 yalnızca bellekte durur; dosyaya, günlüğe veya internete gitmez. Windows'un kendi balonu ayrıca çıkar,
-istenmiyorsa Windows'ta **Rahatsız etmeyin** açılır. Yazı bekleyen düğmeler ("Yanıtla") gösterilmez.
+istenmiyorsa Windows'ta **Rahatsız etmeyin** açılır.
 
 Düğmeler ve yeni bildirimin hemen fark edilmesi, Windows'un belgelenmemiş bildirim veritabanı
 (`wpndatabase.db`, yalnızca okunur) ile çalışır. O okunamazsa liste iki saniyede bir okunur.

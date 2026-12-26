@@ -80,10 +80,10 @@ public class NoticeTests
     {
         var one = new NoticeBurst("n1", [Notice(1) with { Buttons = ["Eklentileri güncelle"] }]);
         Assert.Contains(NoticeContent.Pill(one, NoticeSettings.Default).Actions!, a => a.Label == "Eklentileri güncelle");
-        Assert.Null(NoticeContent.Buttons(one, InboxKey));
+        Assert.Null(NoticeContent.Buttons(one, InboxKey, NoticeSettings.Default));
         var two = new NoticeBurst("n1", [Notice(1) with { Buttons = ["Okundu işaretle", "Sessize al"] }]);
         Assert.DoesNotContain(NoticeContent.Pill(two, NoticeSettings.Default).Actions!, a => a.Label == "Sessize al");
-        Assert.Equal(2, NoticeContent.Buttons(two, InboxKey)!.Actions!.Count);
+        Assert.Equal(2, NoticeContent.Buttons(two, InboxKey, NoticeSettings.Default)!.Actions!.Count);
     }
 
     [Fact]
@@ -124,8 +124,30 @@ public class NoticeTests
             """);
         Assert.Equal(new("", ToastActivation.App, "sohbet=5"), toast.Launch);
         Assert.Equal([new("Okundu", ToastActivation.App, "oku"), new("Site", ToastActivation.Uri, "https://example.com")], toast.Buttons);
-        // Yazı kutusu varsa düğmenin yazı bekleyip beklemediği bilinemez.
-        Assert.Empty(ToastXml.Parse("""<toast><actions><input id="t" type="text"/><action content="Gönder" arguments="g"/></actions></toast>""").Buttons);
+    }
+
+    [Theory]
+    [InlineData("""<input id="t" type="text" placeHolderContent="Yaz"/><action content="Gönder" arguments="g" hint-inputId="t"/><action content="Okundu" arguments="o"/>""", "g", 1)]
+    [InlineData("""<input id="t" type="text" placeHolderContent="Yaz"/><action content="Gönder" arguments="g"/>""", "g", 0)]
+    [InlineData("""<input id="t" type="text"/><action content="Gönder" arguments="g"/><action content="Okundu" arguments="o"/>""", null, 0)]
+    [InlineData("""<input id="s" type="selection"/><action content="Ertele" arguments="e" hint-inputId="s"/>""", null, 0)]
+    [InlineData("""<input id="t" type="text"/><input id="s" type="selection"/><action content="Gönder" arguments="g"/>""", null, 0)]
+    public void Reply_is_offered_only_when_the_send_button_is_certain(string actions, string? argument, int buttons)
+    {
+        var toast = ToastXml.Parse($"<toast><actions>{actions}</actions></toast>");
+        Assert.Equal(argument is null ? null : new ToastReply("t", "Yaz", argument), toast.Reply);
+        Assert.Equal(buttons, toast.Buttons.Count);
+    }
+
+    [Fact]
+    public void Reply_box_belongs_to_one_notice()
+    {
+        var notice = Notice(7) with { Reply = "" };
+        var detail = NoticeContent.Detail(notice, InboxKey, NoticeSettings.Default, false);
+        Assert.Equal((7u, "Yanıtla…"), (NoticeContent.Replied(detail.Reply!.Id), detail.Reply.Placeholder));
+        var burst = new NoticeBurst("n1", [notice, Notice(1)]);
+        Assert.Equal(detail.Reply, NoticeContent.Buttons(burst, InboxKey, NoticeSettings.Default)!.Reply);
+        Assert.Null(NoticeContent.Buttons(burst, InboxKey, NoticeSettings.Default with { HideText = true }));
     }
 
     [Theory]
@@ -205,6 +227,43 @@ public class UnderTests
         Assert.Equal(("battery", null), Shown);
         _m.Remove(new("m", "battery"));
         Assert.Equal((null, null), Shown);
+    }
+
+    [Fact]
+    public void Typing_keeps_the_island_open_and_the_page_still()
+    {
+        _m.Publish(Song, new("song", "Şarkı"));
+        _m.Publish(new("m", "x"), new("x", "Başka"));
+        _m.SetTyping(true);
+        Assert.False(_m.Current.Typing); // Kapalı adada kutu yok.
+        _m.SetHovered(true);
+        _m.SetTyping(true);
+        _m.SetHovered(false);
+        _m.ScrollPage(1);
+        Assert.Equal((IslandMode.Expanded, 0), (_m.Current.Mode, _m.Current.PageIndex));
+        _m.SetTyping(false);
+        Assert.NotEqual(IslandMode.Expanded, _m.Current.Mode);
+        _m.SetHovered(true);
+        _m.SetTyping(true);
+        _m.SetHidden(HideReasons.Fullscreen, true);
+        Assert.False(_m.Current.Typing);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Newer_message_waits_only_while_typing(bool stays)
+    {
+        _m.Notify(Entry("chat", "eski"));
+        _m.SetHovered(true);
+        _m.Notify(Entry("chat", "yeni"));
+        Assert.Equal("yeni", _m.Current.Page!.Content.Title);
+        _m.SetTyping(true);
+        _m.Notify(Entry("chat", "en yeni"));
+        Assert.Equal("yeni", _m.Current.Page!.Content.Title);
+        _m.SetHovered(stays);
+        _m.SetTyping(false);
+        Assert.Equal(("en yeni", stays ? IslandMode.Expanded : IslandMode.Notification), (_m.Current.Notification!.Content.Title, _m.Current.Mode));
     }
 
     [Fact]

@@ -15,14 +15,17 @@ namespace DynamicBaba.App.Platform;
 internal sealed class NotificationReader : IDisposable
 {
     private const string ToastBinding = "ToastGeneric";
+    private const int MaxReplies = 100;
 
-    private sealed record Entry(AppNotice Notice, Action? Open, IReadOnlyList<Action> Buttons);
+    private sealed record Entry(AppNotice Notice, Action? Open, IReadOnlyList<Action> Buttons, Func<string, bool>? Reply);
 
     private readonly UserNotificationListener _listener = UserNotificationListener.Current;
     private readonly ToastStore? _store = ToastStore.Open();
     private readonly ToastActivator _activator = new();
     private readonly Dictionary<string, IslandIcon?> _icons = [];
     private Dictionary<uint, Entry> _entries = [];
+    /// <summary>Kullanıcı yazarken Windows'tan kalkan bildirim de yanıtlanabilsin.</summary>
+    private readonly Dictionary<uint, Func<string, bool>> _replies = [];
 
     /// <summary>Değişiklik ucuza sorulabiliyor; yoksa liste arada bir baştan okunmalı.</summary>
     public bool CanWatch => _store is not null;
@@ -48,6 +51,13 @@ internal sealed class NotificationReader : IDisposable
                 next[n.Id] = known;
         }
         _entries = next;
+        if (_replies.Count > MaxReplies)
+            _replies.Clear();
+        foreach (var (id, entry) in next)
+        {
+            if (entry.Reply is not null)
+                _replies[id] = entry.Reply;
+        }
         return [.. next.Values.Select(e => e.Notice)];
     }
 
@@ -71,6 +81,9 @@ internal sealed class NotificationReader : IDisposable
         if (_entries.TryGetValue(id, out var entry) && button >= 0 && button < entry.Buttons.Count)
             entry.Buttons[button]();
     }
+
+    /// <returns>Uygulama yazıyı almadıysa <c>false</c>.</returns>
+    public bool Reply(uint id, string text) => _replies.TryGetValue(id, out var send) && send(text);
 
     private Entry? Read(UserNotification source)
     {
@@ -108,10 +121,11 @@ internal sealed class NotificationReader : IDisposable
         var toast = stored is { } t ? ToastXml.Parse(t.Xml) : ToastXml.Empty;
         var open = _activator.Resolve(appId, toast.Launch, package);
         var buttons = toast.Buttons.Select(b => (b.Label, Press: _activator.Resolve(appId, b, package))).Where(b => b.Press is not null).ToArray();
+        var reply = _activator.Resolve(appId, toast.Reply, package);
         return new Entry(
             new AppNotice(source.Id, new NoticeApp(appId, name), lines.Count > 0 ? lines[0] : "", string.Join(" ", lines.Skip(1)), source.CreationTime,
-                icon, open is not null, [.. buttons.Select(b => b.Label)]),
-            open, [.. buttons.Select(b => b.Press!)]);
+                icon, open is not null, [.. buttons.Select(b => b.Label)], reply is null ? null : toast.Reply!.Placeholder),
+            open, [.. buttons.Select(b => b.Press!)], reply);
     }
 
     private static string? PackageFolder(AppInfo? info)

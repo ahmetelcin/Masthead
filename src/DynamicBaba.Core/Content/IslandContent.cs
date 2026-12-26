@@ -13,6 +13,7 @@ namespace DynamicBaba.Core.Content;
 /// <param name="CompanionOf">O sayfa açıkken altındaki ikinci menüde durur, kendi sayfası olmaz.</param>
 /// <param name="Lyrics">Zamanı <paramref name="Timeline"/> ile işleyen sözler.</param>
 /// <param name="Sources">Ses çalabilen uygulamalar; birden çoksa ikonlarıyla aralarında geçilir.</param>
+/// <param name="Reply">Yalnızca ikinci menüde: kullanıcının yazabileceği kutu.</param>
 /// <param name="Facts">Kapalı adanın bölümlerinde durabilecek kısa bilgiler.</param>
 public sealed record IslandContent(
     string Id,
@@ -31,7 +32,8 @@ public sealed record IslandContent(
     ContentKey? JoinTo = null,
     ContentKey? CompanionOf = null,
     Lyrics? Lyrics = null,
-    IReadOnlyList<IslandSource>? Sources = null);
+    IReadOnlyList<IslandSource>? Sources = null,
+    IslandReply? Reply = null);
 
 public enum IslandLayout
 {
@@ -56,6 +58,10 @@ public sealed record IslandAction(string Id, string Label, IslandIcon? Icon = nu
 /// <param name="Id">Tıklanınca eylem olarak gönderilir.</param>
 /// <param name="Selected">Adada gösterilen.</param>
 public sealed record IslandSource(string Id, string Label, IslandIcon? Icon = null, bool Selected = false, bool Playing = false);
+
+/// <param name="Id">Yazıyla birlikte modüle gönderilir; değişirse kutu yenilenir.</param>
+/// <param name="Placeholder">Kutu boşken görünen yazı.</param>
+public sealed record IslandReply(string Id, string Placeholder);
 
 /// <param name="Value">0 ile 1 arası.</param>
 /// <param name="Action">Kaydırıcının yanındaki küçük düğme; ör. sustur.</param>

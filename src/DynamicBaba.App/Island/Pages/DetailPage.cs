@@ -11,6 +11,8 @@ public sealed class DetailPage : Page
     private readonly TextBlock? _title, _text;
     private readonly ButtonBar? _buttons;
 
+    public ReplyBox? Reply { get; }
+
     public DetailPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
         Root.Height = double.NaN;
@@ -26,7 +28,7 @@ public sealed class DetailPage : Page
             _text.LineHeight = 16;
             _text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             // Çok düğme varken metin kısalır, menü pencereye sığar.
-            _text.MaxHeight = c.Actions?.Count(a => !a.IconOnly) > 4 ? 32 : 64;
+            _text.MaxHeight = c.Actions?.Count(a => !a.IconOnly) > (c.Reply is null ? 4 : 2) ? 32 : 64;
             _text.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(_text);
         }
@@ -35,6 +37,8 @@ public sealed class DetailPage : Page
             _buttons = new ButtonBar(view, c.Actions, view.Theme.PageWidth, id => input.Action(Key, id)) { Margin = new Thickness(0, stack.Children.Count > 0 ? 8 : 0, 0, 0) };
             stack.Children.Add(_buttons);
         }
+        if (c.Reply is not null)
+            stack.Children.Add(Reply = new ReplyBox(view, input, Key, c.Reply) { Margin = new Thickness(0, stack.Children.Count > 0 ? 6 : 0, 0, 0) });
         Body.Children.Add(stack);
     }
 

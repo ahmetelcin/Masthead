@@ -76,7 +76,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                 Withdraw(gone);
             foreach (var burst in fresh.Reverse())
             {
-                if (NoticeContent.Buttons(burst, new(ModuleId, burst.ContentId)) is { } buttons)
+                if (NoticeContent.Buttons(burst, new(ModuleId, burst.ContentId), settings) is { } buttons)
                     _context!.Publish(buttons);
                 else
                     _context!.Remove(NoticeContent.ButtonsId(burst.ContentId));
@@ -183,6 +183,39 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         catch (Exception e) when (e is COMException or Win32Exception)
         {
             _context!.Log($"Bildirim eylemi yapılamadı: 0x{e.HResult:X}");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct)
+    {
+        if (NoticeContent.Replied(replyId) is not { } id)
+            return;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            bool sent = false;
+            try
+            {
+                sent = _reader!.Reply(id, text);
+            }
+            catch (COMException e)
+            {
+                _context!.Log($"Yanıt iletilemedi: 0x{e.HResult:X}");
+            }
+            if (!sent)
+            {
+                _context!.Notify(new IslandContent("unsent", "Yanıt gönderilemedi", "Uygulama yazıyı almadı, oradan yazman gerekiyor.", new IslandIcon("\uE783")), NoticeTime);
+                return;
+            }
+            _reader!.Remove(id);
+            // Yazarken aynı uygulamadan yenisi geldiyse o görünmeli.
+            string pill = NoticeContent.NoticeOf(contentId);
+            if (_inbox.Burst(pill)?.Latest.Id == id)
+                Withdraw(pill);
         }
         finally
         {
