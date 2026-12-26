@@ -53,11 +53,14 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
         title.MinWidth = row.MinWidth;
         title.TextAlignment = TextAlignment.Center;
         row.Children.Add(title);
-        if (content.Timeline is { Countdown: true } timeline)
+        if (content.Timeline is { } timeline && (timeline.Countdown || timeline.Endless))
         {
             row.MinWidth = title.MinWidth = 0;
-            var left = Text(12.5, Brushes.White, FontWeights.SemiBold);
-            left.Margin = new Thickness(8, 0, 0, 0);
+            // Simgesi olan sayacın adı yazılmaz; duraklatılınca rakamlar soluklaşır.
+            bool named = content.Icon is null;
+            title.Visibility = named ? Visibility.Visible : Visibility.Collapsed;
+            var left = Text(12.5, timeline.Rate > 0 ? Brushes.White : Secondary, FontWeights.SemiBold);
+            left.Margin = new Thickness(named ? 8 : 0, 0, 0, 0);
             _ = new LiveTimeline(left, timeline, receivedAt, (t, position) => SetText(left, t.Label(position)));
             row.Children.Add(left);
         }

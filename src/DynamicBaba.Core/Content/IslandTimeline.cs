@@ -8,12 +8,14 @@ namespace DynamicBaba.Core.Content;
 /// <param name="Rate">Oynatma hızı: 1 = normal, 0 = duraklatıldı.</param>
 /// <param name="Countdown">Geçen süre yerine kalan süre gösterilir.</param>
 /// <param name="CanSeek">Modül sarmayı destekliyor; ancak o zaman çubuk sürüklenebilir.</param>
+/// <param name="Endless">Kronometre: sonu yoktur, yalnızca geçen süre gösterilir.</param>
 public sealed record IslandTimeline(
     TimeSpan Duration,
     TimeSpan Position,
     double Rate = 1,
     bool Countdown = false,
-    bool CanSeek = false)
+    bool CanSeek = false,
+    bool Endless = false)
 {
     // Erken uyanan zamanlayıcı aynı saniyeyi yeniden yazmasın.
     private static readonly TimeSpan TickMargin = TimeSpan.FromMilliseconds(15);
@@ -26,7 +28,8 @@ public sealed record IslandTimeline(
         return ticks >= Duration.Ticks ? Duration : TimeSpan.FromTicks((long)ticks);
     }
 
-    public double FractionAt(TimeSpan position) => Math.Clamp(position / Duration, 0, 1);
+    /// <summary>Kronometrede dakikanın geçen kısmı.</summary>
+    public double FractionAt(TimeSpan position) => Endless ? position.TotalMinutes % 1 : Math.Clamp(position / Duration, 0, 1);
 
     /// <summary>Yazıdaki saniyenin değişmesine kalan süre; süre ilerlemiyorsa <c>null</c>.</summary>
     public TimeSpan? NextTick(TimeSpan elapsed)

@@ -40,6 +40,7 @@ public static class ClosedSlots
         ClosedSlot.Volume => "Ses",
         ClosedSlot.Mode => "Güç modu",
         ClosedSlot.Cpu => "İşlemci ısısı",
+        ClosedSlot.Timer => "Zamanlayıcı",
         ClosedSlot.Cover => "Kapak",
         ClosedSlot.Title => "Şarkı adı",
         ClosedSlot.Bars => "Müzik çubukları",

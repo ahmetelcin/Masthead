@@ -11,6 +11,7 @@ Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 | Saat | Saat ve tarih |
 | Müzik | Spotify, tarayıcı ve öteki oynatıcılar: şarkı, kapak, sarma, düğmeler; birden çoksa ikonlarıyla aralarında geçiş |
 | Bildirimler | Windows bildirimleri: gelen hapta, son sekizi sayfada; aç, kopyala, 1 saat sustur, sil ve uygulamanın kendi düğmeleri |
+| Zamanlayıcı | Geri sayım (hazır süreler veya elle: `20`, `1:30`, `45 sn`, `2 sa`) ve kronometre; süre dolunca bildirim ve ses. Aynı anda bir tane, ada yeniden açılınca sürer |
 | SteelSeries (eklenti) | Arctis GameBuds pili; Sonar: ana ses ve kullanılan kanallar, klavyeden değişen kanalın bildirimi, sustur, ChatMix, medya EQ favorileri (klasik mod) |
 | Ses | Windows'un sesi. SteelSeries eklentisi, ses tuşları Sonar'ı değiştirirken bunun yerine geçer; GG kapanınca, yayıncı modunda veya çıkış başka aygıttayken Windows'unki geri gelir |
 | Uygulama sesleri | Ses çıkaran veya penceresi açık programların ayrı ayrı sesi, ses sayfasının altındaki ikinci menüde |
@@ -80,7 +81,7 @@ dotnet test tests/DynamicBaba.Tests
 ```
 
 `DynamicBaba.exe --test song,lyrics,countdown,mixer,fakeapps,open` ayrı bir deneme adası açar. Gerçek modüller adıyla
-eklenir: `spotify` (müzik), `volume`, `apps`, `battery`, `bluetooth`. Eklentiler `plugins=<klasör>` ile gelir.
+eklenir: `spotify` (müzik), `volume`, `apps`, `battery`, `bluetooth`, `timer`. Eklentiler `plugins=<klasör>` ile gelir.
 
 ## Kaynaklar
 

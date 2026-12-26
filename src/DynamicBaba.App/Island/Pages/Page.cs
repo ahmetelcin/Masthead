@@ -59,6 +59,7 @@ public abstract class Page
             _ when c.Sliders is not null => new LevelsPage(entry, view, input),
             _ when c.Rows is not null && view.Theme.Wide => new CardsPage(entry, view, input),
             _ when c.Rows is not null => new ListPage(entry, view, input),
+            _ when c.Timeline is { Countdown: true } or { Endless: true } => new TimerPage(entry, view, input),
             _ => new PlainPage(entry, view, input),
         };
         page.Write(entry);
@@ -66,7 +67,7 @@ public abstract class Page
     }
 
     private static string ShapeOf(IslandContent c) => string.Join('\n',
-        [$"{c.Layout} {c.Reply?.Id} {c.Title.Length == 0} {c.Text is null} {c.Icon is null} {c.Progress is null} {c.Timeline?.Countdown} {c.Timeline?.CanSeek}",
+        [$"{c.Layout} {c.Reply?.Id} {c.Title.Length == 0} {c.Text is null} {c.Icon is null} {c.Progress is null} {c.Timeline?.Countdown} {c.Timeline?.CanSeek} {c.Timeline?.Endless}",
             .. (c.Sliders ?? []).Select(s => $"s{s.Id}\t{s.Action?.Id}"),
             .. (c.Actions ?? []).Select(a => $"a{a.Id}\t{a.Icon is null}\t{(c.Layout is IslandLayout.Detail or IslandLayout.Auto && !a.IconOnly ? a.Label : "")}"),
             .. (c.Layout == IslandLayout.Inbox ? [] : c.Rows ?? []).Select(r => $"r{r.Id}\t{r.Value is null}")]);

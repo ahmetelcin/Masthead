@@ -4,6 +4,7 @@ using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
+using DynamicBaba.Core.Timers;
 
 namespace DynamicBaba.App.Modules;
 
@@ -22,6 +23,7 @@ public static class PageList
         new(new(MediaModule.ModuleId, MediaModule.ContentId), "Müzik", "\uE8D6"),
         new(Clock, "Saat", "\uE823"),
         new(new(NotificationModule.ModuleId, NoticeContent.InboxId), "Bildirimler", "\uEA8F"),
+        new(TimerContent.Page, "Zamanlayıcı", "\uE916"),
         new(new(VolumeModule.ModuleId, VolumeContent.ContentId), "Ses", "\uE767"),
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), "Pil", "\uE83F"),
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
