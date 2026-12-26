@@ -116,7 +116,7 @@ public sealed class IslandStateMachine(
     public IReadOnlyList<ContentEntry> Available { get; private set; } = [];
 
     /// <summary>Verilen düzen o anki bilgilerle kapalı adada nasıl görünürdü?</summary>
-    public ClosedFace Preview(ClosedLayout layout) => ClosedSlots.Build(layout, [.. _contents.Values], Current.Song?.Content);
+    public ClosedFace Preview(ClosedLayout layout) => ClosedSlots.Build(layout, [.. _contents.Values.Where(e => !IsReplaced(e.Key))], Current.Song?.Content);
 
     public PageChoices Choices { get; private set; } = choices ?? PageChoices.Default;
 
@@ -200,6 +200,8 @@ public sealed class IslandStateMachine(
     /// <param name="dropWhenHidden">Ada gizliyken gelirse sıraya girmez; başka yerde duran bildirimler için.</param>
     public void Notify(NotificationEntry notification, bool transient = false, bool dropWhenHidden = false)
     {
+        if (IsReplaced(notification.Key))
+            return;
         if ((transient || dropWhenHidden) && _hidden != HideReasons.None || transient && IsOpen)
             return;
         if (transient)
@@ -443,7 +445,7 @@ public sealed class IslandStateMachine(
         else if (_notification is null)
             (_notification, _under) = (_under, null);
 
-        var sorted = order.Sort(_contents.Keys, Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
+        var sorted = order.Sort(_contents.Keys.Where(k => !IsReplaced(k)), Rank).Select(k => _held.Overlay(_contents[k])).ToArray();
         var activities = sorted.Where(e => Rank(e.Key) == 0).Take(2).ToArray();
         var main = activities.Length > 0 ? activities[0] : Array.Find(sorted, e => e.Key == idle && !e.Content.PanelOnly);
 
@@ -511,7 +513,8 @@ public sealed class IslandStateMachine(
     /// <summary>Eşlik ettiği içerik başka sayfaya katıldıysa ikinci menü o sayfada görünür.</summary>
     private static ContentEntry? Companion(ContentEntry[] sorted, ContentKey page) => Array.Find(sorted, e =>
         e.Content.CompanionOf is { } target && (target == page
-            || Array.Find(sorted, t => t.Key == target)?.Content.JoinTo == page));
+            || Array.Find(sorted, t => t.Key == target)?.Content.JoinTo == page
+            || Array.Find(sorted, t => t.Key == page)?.Content.Replaces == target));
 
     private static ContentEntry[] Pages(ContentEntry[] sorted)
     {
@@ -523,6 +526,8 @@ public sealed class IslandStateMachine(
             return added.Length == 0 ? e : e with { Content = e.Content with { Rows = [.. e.Content.Rows ?? [], .. added] } };
         })];
     }
+
+    private bool IsReplaced(ContentKey key) => _contents.Values.Any(e => e.Content.Replaces == key && e.Key != key);
 
     /// <summary>Etkinlik, boşta içeriği, yalnızca panelde duran.</summary>
     private int Rank(ContentKey key) => _contents[key].Content.PanelOnly ? 2 : key == idle ? 1 : 0;

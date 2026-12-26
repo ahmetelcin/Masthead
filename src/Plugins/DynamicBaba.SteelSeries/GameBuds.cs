@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using DynamicBaba.Core.Power;
 using Microsoft.Win32.SafeHandles;
 
-namespace DynamicBaba.App.Platform;
+namespace DynamicBaba.SteelSeries;
 
 /// <summary>Arctis GameBuds'ın pilini USB alıcısından okur. Aygıtın ayarına dokunmaz.</summary>
 internal static partial class GameBuds

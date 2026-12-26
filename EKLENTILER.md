@@ -3,15 +3,15 @@
 Uygulama bitince yapılacak. Kural: belli bir marka veya program gerektiren şey eklentidir, her Windows
 bilgisayarında işe yarayan şey adanın içinde kalır.
 
-## 1. Şu an gömülü, eklentiye taşınacak
+## 1. Adadan ayrıldı
 
-| Eklenti | İçinden çıkacaklar | Taşımadan önce ayrılması gereken |
-|---|---|---|
-| **G-Helper** | G-Helper sayfası: güç modu, ısı, fanlar, sonraki mod | Pil sayfası şarj sınırını G-Helper'ın dosyasından okuyor; kapalı adanın mod ve işlemci ısısı seçenekleri |
-| **SteelSeries** | Sonar kanalları, ChatMix, EQ, Arctis GameBuds pili | Ses tuşları Sonar'ın ana sesine bağlı; GameBuds pili Pil sayfasının içinde; kapalı adanın kulaklık seçeneği; büyük menünün ses kartı |
+| Eklenti | Ne gösterir |
+|---|---|
+| **G-Helper** (`ghelper`) | Güç modu, ısı, fanlar, sonraki mod; kapalı adanın mod ve işlemci ısısı |
+| **SteelSeries** (`sonar`) | Sonar kanalları, ChatMix, EQ, Arctis GameBuds pili; kapalı adanın kulaklığı |
 
-İkisi için de önce eklentilerin kapalı adaya kendi seçeneğini ekleyebilmesi gerekiyor; bu liste şu an sabit.
-Taşınınca bunları kullananda açık gelmeli.
+SteelSeries eklentisi ses sayfasının yerine yalnızca GG açık, Sonar klasik modda ve varsayılan çıkış Sonar'ın
+aygıtıyken geçer. Biri bozulunca, eklenti çökünce veya kapatılınca ada Windows'un sesine döner.
 
 ## 2. Eklenti olarak yazılmış, ikiye bölünecek
 

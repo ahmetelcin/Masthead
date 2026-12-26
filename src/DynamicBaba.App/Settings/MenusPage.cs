@@ -83,7 +83,8 @@ internal sealed class MenusPage : StackPanel
                 _tiles[key] = tile = new SettingsTile(known[key].Name, known[key].Glyph, Shown(key), on => Set(key, on));
             tile.IsChecked = Shown(key);
             tile.Note = !_switches.IsOn(key.ModuleId) ? "Program kapalı"
-                : _state.Available.Any(e => e.Key == key) ? null : known[key].Note;
+                : _state.Available.Any(e => e.Key == key) ? null
+                : _state.Available.FirstOrDefault(e => e.Content.Replaces == key) is { } page ? $"{PageList.Describe(page).Name} sayfasında" : known[key].Note;
         }
         if (!keys.SequenceEqual(_keys))
         {

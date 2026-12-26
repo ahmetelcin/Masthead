@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using DynamicBaba.Core.Content;
-using DynamicBaba.Core.Sonar;
+using DynamicBaba.SteelSeries;
 
 namespace DynamicBaba.Tests;
 
@@ -39,7 +39,7 @@ public class SonarContentTests
         Assert.False(SonarJson.HasAux("{}"));
         Assert.Equal(["master", "game", "chatRender", "media", "chatCapture"], SonarJson.Visible(Volumes, hasAux: false).Select(c => c.Id));
         Assert.Contains(SonarJson.Visible(Volumes, hasAux: true), c => c.Id == "aux");
-        Assert.Equal(SonarContent.MasterVolumeRequest(0.5), SonarContent.SliderRequest("master", 0.5));
+        Assert.Equal("volumeSettings/classic/master/Volume/0.50", SonarContent.SliderRequest("master", 0.5));
     }
 
     [Fact]

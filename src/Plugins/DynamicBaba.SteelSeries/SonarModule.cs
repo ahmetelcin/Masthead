@@ -2,20 +2,17 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using DynamicBaba.App.Platform;
-using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Modules;
-using DynamicBaba.Core.Sonar;
 
-namespace DynamicBaba.App.Modules;
+namespace DynamicBaba.SteelSeries;
 
 /// <summary>
 /// SteelSeries Sonar'ın ses kanalları ve medya EQ'su. Sonar değişiklikleri haber vermediği için
-/// okunur, ama yalnızca panel açıkken. Ses değişikliğini ise Sonar'ın sanal aygıtları her zaman haber verir. GG kapalıysa sessizce bekler.
+/// okunur, ama yalnızca panel açıkken. Ses değişikliğini ise Sonar'ın sanal aygıtları her zaman haber verir. Ses tuşları
+/// Sonar'ı değiştirdiği sürece adanın ses sayfasının yerine geçer; GG kapanınca hemen çekilir, sessizce bekler.
 /// </summary>
-public sealed class SonarModule : IIslandModule
+internal sealed class SonarModule
 {
-    public const string ModuleId = "sonar";
-
     private static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PresetInterval = TimeSpan.FromMinutes(1);
     /// <summary>GG açılırken Sonar adres dosyasından sonra hazır olur; sonrasında panelin açılması beklenir.</summary>
@@ -27,20 +24,24 @@ public sealed class SonarModule : IIslandModule
     /// <summary>Ana ses değişince Sonar önce kanalları, en son (~25 ms) ana sesi yazar; hangisi olduğu ancak o zaman belli olur.</summary>
     private static readonly TimeSpan MasterDelay = TimeSpan.FromMilliseconds(45);
 
+    /// <summary>Sonar bağlantıyı hemen koparıyorsa art arda bağlanılmaz.</summary>
+    private static readonly TimeSpan MinLine = TimeSpan.FromSeconds(5);
+
     private OutputWatch? _outputs;
+    /// <summary>Ses Sonar'a mı gidiyor? Yalnızca adı ve değişmesi için.</summary>
+    private DefaultOutput? _output;
     private readonly SonarClient _client = new();
     private readonly SemaphoreSlim _wake = new(0, 1);
     /// <summary>Okuma ile yazma üst üste binerse eski durum yenisinin üstüne yazılırdı.</summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<FileSystemWatcher> _watchers = [];
     private volatile IIslandContext? _context;
-    private volatile bool _open, _volumeChanged, _addressChanged, _reloadPresets;
+    private volatile bool _open, _volumeChanged, _addressChanged, _reloadPresets, _lineOpen, _lineClosed;
     private int _retry;
     private SonarState? _state;
+    private bool _ownsVolume;
     private SonarPreset[] _presets = [];
     private DateTime _presetsAt;
-
-    public string Id => ModuleId;
 
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
@@ -55,12 +56,14 @@ public sealed class SonarModule : IIslandModule
                 _retry = 0;
             }
 
-            if (_volumeChanged && _state is { Mode: SonarMode.Classic })
+            if (_volumeChanged && _state is { Mode: SonarMode.Classic } && !_lineClosed)
             {
                 _volumeChanged = false;
-                await FollowVolumesAsync(ct);
-                await _wake.WaitAsync(_open ? ReadInterval : Timeout.InfiniteTimeSpan, ct);
-                continue;
+                if (await FollowVolumesAsync(ct))
+                {
+                    await _wake.WaitAsync(_open ? ReadInterval : Timeout.InfiniteTimeSpan, ct);
+                    continue;
+                }
             }
             _volumeChanged = false;
 
@@ -79,6 +82,11 @@ public sealed class SonarModule : IIslandModule
             if (connected)
             {
                 _retry = 0;
+                if (!_lineOpen)
+                {
+                    _lineOpen = true;
+                    _ = WatchLineAsync(ct);
+                }
                 if (_open)
                     wait = ReadInterval;
             }
@@ -92,6 +100,9 @@ public sealed class SonarModule : IIslandModule
 
     private async Task<bool> RefreshAsync(CancellationToken ct)
     {
+        bool closed = _lineClosed;
+        _lineClosed = false;
+        RefreshOutput();
         // Bağlantı koptuysa Sonar yeni bir porta geçmiş olabilir; adres bir kez yeniden sorulur.
         for (int attempt = 0; attempt < 2; attempt++)
         {
@@ -119,22 +130,83 @@ public sealed class SonarModule : IIslandModule
             catch (Exception e) when (SonarClient.IsUnavailable(e, ct))
             {
                 _client.Disconnect();
+                // Kapandığı belli: GG aranırken ses göstergesi Windows'a dönmüş olsun.
+                if (closed)
+                    Clear();
             }
         }
-        if (_state is not null)
-        {
-            _state = null;
-            _context!.Remove(SonarContent.ContentId);
-            _context.Remove(SonarContent.PresetsId);
-            _context.Log("Sonar bağlantısı kapandı");
-        }
+        Clear();
         return false;
     }
 
-    /// <summary>Klavyeden veya GG'den değiştirilen sesi izler; panel açıkken sayfada, kapalıyken bildirimle görünür.</summary>
-    private async Task FollowVolumesAsync(CancellationToken ct)
+    private void Clear()
     {
+        if (_state is null)
+            return;
+        _state = null;
+        _ownsVolume = false;
+        _context!.Remove(SonarContent.ContentId);
+        _context.Remove(SonarContent.PresetsId);
+        _context.Log("Sonar bağlantısı kapandı");
+    }
+
+    private async Task WatchLineAsync(CancellationToken ct)
+    {
+        long start = Stopwatch.GetTimestamp();
+        await _client.WaitForCloseAsync(ct);
+        _lineClosed = true;
+        Wake();
+        if (MinLine - Stopwatch.GetElapsedTime(start) is var rest && rest > TimeSpan.Zero)
+            await Task.Delay(rest, ct);
+        _lineOpen = false;
+        Wake();
+    }
+
+    private void RefreshOutput()
+    {
+        try
+        {
+            _output ??= new DefaultOutput(OnVolume);
+            _output.Refresh();
+        }
+        catch (COMException e)
+        {
+            _context!.Log($"Ses çıkışı okunamadı: {e.Message}");
+        }
+    }
+
+    private void OnVolume()
+    {
+        _volumeChanged = true;
+        Wake();
+    }
+
+    /// <summary>Klavyeden veya GG'den değiştirilen sesi izler; panel açıkken sayfada, kapalıyken bildirimle görünür.</summary>
+    /// <returns>Sonar kapandıysa veya modu değiştiyse <c>false</c>: her şey yeniden okunmalı.</returns>
+    private async Task<bool> FollowVolumesAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            // Çıkış değiştiyse ses sayfası, değerler okunmadan önce el değiştirsin.
+            RefreshOutput();
+            if (_state is { } known)
+                Publish(known);
+        }
+        finally
+        {
+            _gate.Release();
+        }
         await Task.Delay(MasterDelay, ct);
+        try
+        {
+            if (await _client.ReadModeAsync(ct) != SonarMode.Classic)
+                return false;
+        }
+        catch (Exception e) when (SonarClient.IsUnavailable(e, ct))
+        {
+            return false;
+        }
         bool masterMoved = false;
         for (long last = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(last) < FollowTime; await Task.Delay(FollowInterval, ct))
         {
@@ -142,37 +214,36 @@ public sealed class SonarModule : IIslandModule
             try
             {
                 if (_state is not { Mode: SonarMode.Classic } state)
-                    return;
+                    return false;
                 var channels = await _client.ReadVolumesAsync(state.Channels.Any(c => c.Id == SonarJson.AuxId), ct);
                 if (channels.SequenceEqual(state.Channels))
                     continue;
                 last = Stopwatch.GetTimestamp();
                 masterMoved |= SonarContent.MasterChanged(state.Channels, channels);
-                if (!_open && !masterMoved && SonarContent.Notice(state.Channels, channels) is { } notice)
+                // Ses Sonar'a gitmiyorsa ana sesi değil, Windows'un sesini adanın kendisi gösterir.
+                var notice = !masterMoved ? SonarContent.Notice(state.Channels, channels)
+                    : _ownsVolume ? SonarContent.MasterNotice(state.Channels, channels) : null;
+                if (!_open && notice is not null)
                     _context!.Notify(notice, NoticeTime, transient: true);
                 Publish(state with { Channels = channels });
             }
             catch (Exception e) when (SonarClient.IsUnavailable(e, ct))
             {
-                // Bağlantı koptuysa panel açılınca yeniden kurulur.
-                return;
+                return false;
             }
             finally
             {
                 _gate.Release();
             }
         }
+        return true;
     }
 
     private void WatchOutputs()
     {
         try
         {
-            _outputs ??= new OutputWatch(VolumeContent.IsSonarDevice, () =>
-            {
-                _volumeChanged = true;
-                Wake();
-            });
+            _outputs ??= new OutputWatch(SonarContent.IsSonarDevice, OnVolume);
             _outputs.Refresh();
         }
         catch (COMException e)
@@ -183,12 +254,14 @@ public sealed class SonarModule : IIslandModule
 
     private void Publish(SonarState state)
     {
-        if (SonarContent.IsSame(_state, state))
+        bool ownsVolume = SonarContent.OwnsVolume(state, _output?.Name);
+        if (SonarContent.IsSame(_state, state) && ownsVolume == _ownsVolume)
             return;
+        _ownsVolume = ownsVolume;
         if (_state?.Mode != state.Mode)
             _context!.Log($"Sonar bağlı, mod: {state.Mode}");
         _state = state;
-        _context!.Publish(SonarContent.Build(state));
+        _context!.Publish(SonarContent.Build(state, ownsVolume));
         if (SonarContent.BuildPresets(state) is { } presets)
             _context.Publish(presets);
         else
@@ -278,6 +351,7 @@ public sealed class SonarModule : IIslandModule
         foreach (var watcher in _watchers)
             watcher.Dispose();
         _outputs?.Dispose();
+        _output?.Dispose();
         _client.Dispose();
         return ValueTask.CompletedTask;
     }

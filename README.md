@@ -11,11 +11,11 @@ Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 | Saat | Saat ve tarih |
 | Müzik | Spotify, tarayıcı ve öteki oynatıcılar: şarkı, kapak, sarma, düğmeler; birden çoksa ikonlarıyla aralarında geçiş |
 | Bildirimler | Windows bildirimleri: gelen hapta, son sekizi sayfada; aç, kopyala, 1 saat sustur, sil ve uygulamanın kendi düğmeleri |
-| SteelSeries Sonar | Ana ses ve kullanılan kanallar, klavyeden değişen kanalın bildirimi, sustur, ChatMix, medya EQ favorileri (klasik mod) |
-| Ses | Ses tuşlarının değiştirdiği ses; Sonar açıkken ana ses Sonar sayfasındadır |
+| SteelSeries (eklenti) | Arctis GameBuds pili; Sonar: ana ses ve kullanılan kanallar, klavyeden değişen kanalın bildirimi, sustur, ChatMix, medya EQ favorileri (klasik mod) |
+| Ses | Windows'un sesi. SteelSeries eklentisi, ses tuşları Sonar'ı değiştirirken bunun yerine geçer; GG kapanınca, yayıncı modunda veya çıkış başka aygıttayken Windows'unki geri gelir |
 | Uygulama sesleri | Ses çıkaran veya penceresi açık programların ayrı ayrı sesi, ses sayfasının altındaki ikinci menüde |
-| Pil | Laptop ve Arctis GameBuds |
-| G-Helper | Güç modu, ısı, fanlar, sonraki mod |
+| Pil | Laptop |
+| G-Helper (eklenti) | Güç modu, ısı, fanlar, sonraki mod |
 | Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
 
 Şarkı varken adanın tamamı kapağın rengini alır, çalarken panel müzik sayfasıyla açılır.
@@ -79,7 +79,7 @@ dotnet test tests/DynamicBaba.Tests
 ```
 
 `DynamicBaba.exe --test song,lyrics,countdown,mixer,fakeapps,open` ayrı bir deneme adası açar. Gerçek modüller adıyla
-eklenir: `spotify` (müzik), `sonar`, `volume`, `apps`, `battery`, `ghelper`, `bluetooth`.
+eklenir: `spotify` (müzik), `volume`, `apps`, `battery`, `bluetooth`. Eklentiler `plugins=<klasör>` ile gelir.
 
 ## Kaynaklar
 

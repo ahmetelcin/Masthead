@@ -75,12 +75,11 @@ public class LyricsTests
         Assert.Equal(["Spotify", "Zen"], apps.Sliders!.Select(s => s.Label));
         Assert.Equal("spotify", AppVolumeContent.MutedApp(apps.Sliders![0].Action!.Id));
         m.Publish(Apps, apps);
-        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false, VolumeSource.Windows)));
+        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false)));
         m.TogglePinned();
         Assert.Equal([Volume], m.Current.Contents.Select(c => c.Key));
         Assert.Equal(Apps, m.Current.Companion!.Key);
-        m.Publish(Volume, VolumeContent.Build(new("Sonar", 0.5, false, VolumeSource.Sonar)));
-        m.Publish(Sonar, new("mixer", "Sonar", PanelOnly: true));
+        m.Publish(Sonar, new("mixer", "Sonar", PanelOnly: true, Replaces: Volume));
         Assert.Equal([Sonar], m.Current.Contents.Select(c => c.Key));
         Assert.Equal(Apps, m.Current.Companion!.Key);
         m.TogglePinned();
@@ -114,7 +113,7 @@ public class LyricsTests
     {
         var m = new IslandStateMachine(new ContentOrder([]), page: Volume);
         ContentKey Shown() => m.Current.Contents[m.Current.PageIndex].Key;
-        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false, VolumeSource.Windows)));
+        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false)));
         m.Publish(Song, Playing(true));
         m.TogglePinned();
         Assert.Equal((Song, Volume), (Shown(), m.LastPage));
@@ -145,7 +144,7 @@ public class LyricsTests
             return page;
         }
         m.Publish(clock, new("now", "12:00"));
-        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false, VolumeSource.Windows)));
+        m.Publish(Volume, VolumeContent.Build(new("Hoparlör", 0.5, false)));
         Assert.Equal(Volume, Hover(clock)); // Saatin üstünde hatırlanan sayfa açılır.
         m.Publish(steam, new("progress", "Oyun", Progress: 0.4));
         m.Publish(Song, Playing(true));

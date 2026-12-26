@@ -1,7 +1,6 @@
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Power;
-using DynamicBaba.Core.Sonar;
 
 namespace DynamicBaba.Core.State;
 
@@ -38,8 +37,7 @@ public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Card
         Add(song ?? Find(e => e.Content.Layout == IslandLayout.Summary));
         if (song?.Content is { Lyrics: not null, Timeline: not null })
             Add(song, lyrics: true);
-        // Sonar açıkken ana ses onun sayfasındadır.
-        Add(Find(e => e.Key.ContentId == VolumeContent.ContentId) ?? Find(e => e.Key.ContentId == SonarContent.ContentId));
+        Add(Find(e => e.Key == VolumeContent.Page || e.Content.Replaces == VolumeContent.Page));
         Add(Find(e => e.Key.ContentId == BatteryContent.ContentId));
         // Tek sayıda kart kalınca ilki satırı doldurur.
         if (cards.Count % 2 == 1)

@@ -1,11 +1,9 @@
-using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
-using DynamicBaba.Core.Sonar;
 
 namespace DynamicBaba.App.Modules;
 
@@ -24,11 +22,8 @@ public static class PageList
         new(new(MediaModule.ModuleId, MediaModule.ContentId), "Müzik", "\uE8D6"),
         new(Clock, "Saat", "\uE823"),
         new(new(NotificationModule.ModuleId, NoticeContent.InboxId), "Bildirimler", "\uEA8F"),
-        new(new(SonarModule.ModuleId, SonarContent.ContentId), "Sonar", "\uE9E9"),
-        new(new(SonarModule.ModuleId, SonarContent.PresetsId), "Sonar EQ", "\uE9D9"),
-        new(new(VolumeModule.ModuleId, VolumeContent.ContentId), "Ses", "\uE767", "Sonar sayfasında"),
+        new(new(VolumeModule.ModuleId, VolumeContent.ContentId), "Ses", "\uE767"),
         new(new(BatteryModule.ModuleId, BatteryContent.ContentId), "Pil", "\uE83F"),
-        new(new(GHelperModule.ModuleId, AsusContent.ContentId), "G-Helper", "\uE945"),
         new(new(BluetoothModule.ModuleId, BluetoothContent.ContentId), "Bluetooth", "\uE702", "Pil sayfasında"),
     ];
 

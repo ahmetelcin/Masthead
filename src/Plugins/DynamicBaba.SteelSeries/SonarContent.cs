@@ -1,7 +1,8 @@
 using System.Globalization;
+using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Content;
 
-namespace DynamicBaba.Core.Sonar;
+namespace DynamicBaba.SteelSeries;
 
 /// <summary>Sonar durumunu panel sayfasına, kullanıcı hareketlerini Sonar isteklerine çevirir.</summary>
 public static class SonarContent
@@ -9,14 +10,27 @@ public static class SonarContent
     /// <summary>Sayfaya iki sıra kutu sığar.</summary>
     public const int MaxPresets = 6;
     public const string ContentId = "mixer", PresetsId = "eq";
-    public static ContentKey Page { get; } = new("sonar", ContentId);
+    private const string SonarDevice = "SteelSeries Sonar";
+
+    public static bool IsSonarDevice(string name) => name.Contains(SonarDevice, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Ses tuşları Sonar'ın ana sesini ancak klasik modda ve ses Sonar'ın aygıtına giderken değiştirir.
+    /// Öbür durumlarda ses adanın kendi Windows sayfasında kalır.
+    /// </summary>
+    /// <param name="output">Windows'un varsayılan çıkışı.</param>
+    public static bool OwnsVolume(SonarState state, string? output) =>
+        state.Mode == SonarMode.Classic && Master(state.Channels) is not null && output is not null && IsSonarDevice(output);
 
     public const string StreamerNote = "Yayıncı modu desteklenmiyor";
 
+    /// <summary>Hep aynı: kanaldan kanala geçince bildirimler sıraya girmez, yerinde değişir.</summary>
+    private const string NoticeId = "level";
     private const string ChatMixId = "chatMix", MutePrefix = "mute:", PresetPrefix = "eq:";
     private const string SoundGlyph = "\uE767", MuteGlyph = "\uE74F";
 
-    public static IslandContent Build(SonarState state)
+    /// <param name="ownsVolume">Bu sayfa adanın ses sayfasının yerine geçer.</param>
+    public static IslandContent Build(SonarState state, bool ownsVolume = false)
     {
         var icon = new IslandIcon("\uE9E9");
         if (state.Mode != SonarMode.Classic)
@@ -30,25 +44,38 @@ public static class SonarContent
         if (state.ChatMix is { } balance)
             sliders.Add(new IslandSlider(ChatMixId, "ChatMix", (balance + 1) / 2));
 
-        return new IslandContent(ContentId, "Sonar", Icon: icon, Sliders: sliders, PanelOnly: true);
+        return new IslandContent(ContentId, "Sonar", Icon: icon, Sliders: sliders, PanelOnly: true,
+            Facts: ownsVolume && Master(state.Channels) is { } master
+                ? [new(ClosedSlot.Volume, LevelText(master), VolumeContent.LevelIcon(master.Volume, master.Muted))] : null,
+            Replaces: ownsVolume ? VolumeContent.Page : null);
     }
 
-    /// <summary>Değişen kanalın sesi. Ana sesi ses modülü gösterir.</summary>
+    /// <summary>Ses tuşlarıyla değişen ana ses.</summary>
+    /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
+    public static IslandContent? MasterNotice(IReadOnlyList<SonarChannel> before, IReadOnlyList<SonarChannel> now) =>
+        Master(before) is { } old && Master(now) is { } master && (Percent(old), old.Muted) != (Percent(master), master.Muted)
+            ? new IslandContent(NoticeId, LevelText(master), "Sonar ana ses", VolumeContent.LevelIcon(master.Volume, master.Muted), master.Muted ? 0 : master.Volume)
+            : null;
+
+    /// <summary>Değişen kanalın sesi; ana ses ayrıca bildirilir.</summary>
     /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? Notice(IReadOnlyList<SonarChannel> before, IReadOnlyList<SonarChannel> now)
     {
         static (int, bool) Shown(SonarChannel c) => (Percent(c), c.Muted);
         var changed = now.FirstOrDefault(c => c.Id != SonarJson.MasterId
             && before.FirstOrDefault(b => b.Id == c.Id) is { } old && Shown(old) != Shown(c));
-        // Kimlik hep aynı: kanaldan kanala geçince bildirimler sıraya girmez, yerinde değişir.
-        return changed is null ? null : new IslandContent("channel",
-            changed.Muted ? "Sessiz" : string.Create(CultureInfo.InvariantCulture, $"%{Percent(changed)}"),
+        return changed is null ? null : new IslandContent(NoticeId, LevelText(changed),
             Label(changed.Id), new IslandIcon(changed.Muted ? MuteGlyph : Glyph(changed.Id)), changed.Muted ? 0 : changed.Volume);
     }
 
     /// <summary>Ana ses bütün kanalları birlikte oynatır; o zaman tek tek kanallar anlatılmaz.</summary>
     public static bool MasterChanged(IReadOnlyList<SonarChannel> before, IReadOnlyList<SonarChannel> now) =>
-        before.FirstOrDefault(c => c.Id == SonarJson.MasterId) != now.FirstOrDefault(c => c.Id == SonarJson.MasterId);
+        Master(before) != Master(now);
+
+    private static SonarChannel? Master(IReadOnlyList<SonarChannel> channels) => channels.FirstOrDefault(c => c.Id == SonarJson.MasterId);
+
+    private static string LevelText(SonarChannel channel) =>
+        channel.Muted ? "Sessiz" : string.Create(CultureInfo.InvariantCulture, $"%{Percent(channel)}");
 
     private static int Percent(SonarChannel channel) => (int)Math.Round(channel.Volume * 100);
 
@@ -85,10 +112,6 @@ public static class SonarContent
         sliderId == ChatMixId ? $"v1/chatMix?balance={Format(value * 2 - 1)}"
         : sliderId == SonarJson.MasterId || SonarJson.ChannelIds.Contains(sliderId) ? $"volumeSettings/classic/{sliderId}/Volume/{Format(value)}"
         : null;
-
-    public static string MasterVolumeRequest(double value) => $"volumeSettings/classic/master/Volume/{Format(value)}";
-
-    public static string MasterMuteRequest(bool muted) => $"volumeSettings/classic/master/Mute/{(muted ? "true" : "false")}";
 
     public static string? ActionRequest(string actionId, SonarState state)
     {

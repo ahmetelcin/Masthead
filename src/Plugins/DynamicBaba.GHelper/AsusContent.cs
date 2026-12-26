@@ -1,7 +1,7 @@
 using System.Globalization;
 using DynamicBaba.Core.Content;
 
-namespace DynamicBaba.Core.Asus;
+namespace DynamicBaba.GHelper;
 
 /// <param name="GpuAsleep">Kart kapalı; ısısı sorulmadı.</param>
 /// <param name="CpuFan">Dakikadaki devir.</param>

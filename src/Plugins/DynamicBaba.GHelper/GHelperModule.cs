@@ -1,10 +1,8 @@
 using System.IO;
-using DynamicBaba.App.Platform;
-using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Modules;
 
-namespace DynamicBaba.App.Modules;
+namespace DynamicBaba.GHelper;
 
 /// <summary>
 /// ASUS dizüstünün güç modu, ısısı ve fanları. Mod G-Helper'ın ayar dosyasından izlenir;
@@ -12,8 +10,6 @@ namespace DynamicBaba.App.Modules;
 /// </summary>
 public sealed class GHelperModule : IIslandModule
 {
-    public const string ModuleId = "ghelper";
-
     private static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(2), ClosedInterval = TimeSpan.FromSeconds(10);
     /// <summary>G-Helper dosyayı parça parça yazabilir.</summary>
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(200);
@@ -25,7 +21,7 @@ public sealed class GHelperModule : IIslandModule
     private bool _canSwitch;
     private (string?, AsusSensors?, bool)? _shown;
 
-    public string Id => ModuleId;
+    public string Id => "ghelper";
 
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {

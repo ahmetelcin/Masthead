@@ -28,6 +28,11 @@
     <Compile Include="..\..\src\Plugins\DynamicBaba.Downloads\ProgressItem.cs;..\..\src\Plugins\DynamicBaba.Downloads\SteamFiles.cs;..\..\src\Plugins\DynamicBaba.Downloads\TaskbarText.cs" LinkBase="Downloads" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\src\Plugins\DynamicBaba.GHelper\AsusContent.cs;..\..\src\Plugins\DynamicBaba.GHelper\GHelperConfig.cs" LinkBase="GHelper" />
+    <Compile Include="..\..\src\Plugins\DynamicBaba.SteelSeries\Sonar*.cs;..\..\src\Plugins\DynamicBaba.SteelSeries\EarbudContent.cs;..\..\src\Plugins\DynamicBaba.SteelSeries\GameBudsProtocol.cs" Exclude="..\..\src\Plugins\DynamicBaba.SteelSeries\SonarModule.cs;..\..\src\Plugins\DynamicBaba.SteelSeries\SonarClient.cs" LinkBase="SteelSeries" />
+  </ItemGroup>
+
   <!-- Örnek eklenti, gerçekte olacağı gibi kendi klasöründe durur. -->
   <Target Name="CopyTestPlugin" AfterTargets="Build">
     <ItemGroup>

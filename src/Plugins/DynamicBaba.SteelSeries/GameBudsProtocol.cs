@@ -1,4 +1,4 @@
-namespace DynamicBaba.Core.Power;
+namespace DynamicBaba.SteelSeries;
 
 /// <summary>
 /// Arctis GameBuds USB alıcısının durum sorgusu. Resmî belge yok; bayt düzeni

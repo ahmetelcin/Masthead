@@ -11,7 +11,6 @@ using DynamicBaba.App.Modules;
 using DynamicBaba.App.Platform;
 using DynamicBaba.App.Settings;
 using DynamicBaba.App.Tray;
-using DynamicBaba.Core.Asus;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Bluetooth;
 using DynamicBaba.Core.Content;
@@ -20,7 +19,6 @@ using DynamicBaba.Core.Modules;
 using DynamicBaba.Core.Notifications;
 using DynamicBaba.Core.Plugins;
 using DynamicBaba.Core.Power;
-using DynamicBaba.Core.Sonar;
 using DynamicBaba.Core.State;
 
 namespace DynamicBaba.App;
@@ -32,11 +30,9 @@ public partial class App : System.Windows.Application
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
         new(NotificationModule.ModuleId, "Bildirimler", () => new NotificationModule(notices, noticeApp)),
-        new(SonarModule.ModuleId, "SteelSeries Sonar", () => new SonarModule()),
         new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
         new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
         new(AppVolumeModule.ModuleId, "Uygulama sesleri", () => new AppVolumeModule()),
-        new(GHelperModule.ModuleId, "G-Helper", () => new GHelperModule()),
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
     ];
 

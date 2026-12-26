@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace DynamicBaba.App.Platform;
+namespace DynamicBaba.GHelper;
 
 /// <summary>G-Helper'ın "sonraki mod" kısayolu (Ctrl+Shift+F5). Ayarları G-Helper kendisi uygular.</summary>
 internal static partial class GHelperShortcut

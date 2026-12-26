@@ -1,8 +1,9 @@
-using DynamicBaba.Core.Asus;
+using DynamicBaba.GHelper;
 using DynamicBaba.Core.Audio;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Power;
 using DynamicBaba.Core.State;
+using DynamicBaba.SteelSeries;
 
 namespace DynamicBaba.Tests;
 
@@ -14,8 +15,11 @@ public class ClosedSlotTests
     public ClosedSlotTests()
     {
         _m.Publish(Clock, new("now", "14:32", Facts: [new(ClosedSlot.Time, "14:32"), new(ClosedSlot.Date, "26 Aralık")]));
-        _m.Publish(Battery, BatteryContent.Build(new(80, PowerState.Holding), new(90, 85))!);
+        _m.Publish(Battery, BatteryContent.Build(new(80, PowerState.Holding)));
+        _m.Publish(Earbuds, EarbudContent.Build(new(90, 85))!);
     }
+
+    private static readonly ContentKey Earbuds = new("sonar", EarbudContent.ContentId);
 
     private static IslandContent Music(bool playing = true) => new("now", "Yalan", Icon: new("\uE8D6"), Layout: IslandLayout.Media, Playing: playing);
 
@@ -33,7 +37,8 @@ public class ClosedSlotTests
     [Fact]
     public void Missing_source_leaves_its_slot_out()
     {
-        _m.Publish(Battery, BatteryContent.Build(new(80, PowerState.Holding), new(null, null))!);
+        _m.Publish(Battery, BatteryContent.Build(new(80, PowerState.Holding)));
+        _m.Publish(Earbuds, EarbudContent.Build(new(null, null))!);
         Assert.Null(_m.Current.Face!.Right);
         _m.Remove(Battery);
         Assert.Equal((null, "14:32", null), Texts(_m.Current.Face!));
@@ -91,7 +96,7 @@ public class ClosedSlotTests
     public void Modules_offer_short_facts()
     {
         Assert.Equal(["Turbo", "76°"], AsusContent.Build("Turbo", new(76, 51, false, 0, 0), false)!.Facts!.Select(f => f.Text));
-        var volume = new VolumeState("Hoparlör", 0.64, false, VolumeSource.Windows);
+        var volume = new VolumeState("Hoparlör", 0.64, false);
         Assert.Equal("%64", VolumeContent.Build(volume).Facts![0].Text);
         Assert.Equal("Sessiz", VolumeContent.Build(volume with { Muted = true }).Facts![0].Text);
         Assert.Null(ContentRules.Normalize(new("a", "a", Facts: [new(ClosedSlot.Time, " ")]))!.Facts);

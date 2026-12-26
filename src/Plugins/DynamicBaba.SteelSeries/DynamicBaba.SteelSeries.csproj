@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Windows ses arayüzünün tanımları adayla ortak. -->
+    <Compile Include="..\..\DynamicBaba.App\Platform\CoreAudio.cs" Link="CoreAudio.cs" />
+  </ItemGroup>
+
+</Project>

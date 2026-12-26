@@ -1,4 +1,4 @@
-using DynamicBaba.Core.Asus;
+using DynamicBaba.GHelper;
 
 namespace DynamicBaba.Tests;
 

@@ -1,7 +1,6 @@
 using System.IO;
-using DynamicBaba.Core.Asus;
 
-namespace DynamicBaba.App.Platform;
+namespace DynamicBaba.GHelper;
 
 internal static class GHelperFile
 {

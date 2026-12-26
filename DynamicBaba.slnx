@@ -5,6 +5,8 @@
   </Folder>
   <Folder Name="/src/Plugins/">
     <Project Path="src/Plugins/DynamicBaba.Downloads/DynamicBaba.Downloads.csproj" />
+    <Project Path="src/Plugins/DynamicBaba.GHelper/DynamicBaba.GHelper.csproj" />
+    <Project Path="src/Plugins/DynamicBaba.SteelSeries/DynamicBaba.SteelSeries.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DynamicBaba.TestPlugin/DynamicBaba.TestPlugin.csproj" />

@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
-using DynamicBaba.Core.Asus;
 using Microsoft.Win32.SafeHandles;
 
-namespace DynamicBaba.App.Platform;
+namespace DynamicBaba.GHelper;
 
 /// <summary>
 /// ASUS dizüstülerin ısı ve fan sensörleri. Yalnızca okur; mod, fan veya güç ayarı yazmaz.
@@ -67,6 +66,13 @@ internal sealed partial class NvidiaGpu : IDisposable
     private const string PciVendor = "VEN_10DE";
     private static readonly Guid DisplayClass = new("4d36e968-e325-11ce-bfc1-08002be10318");
     private static readonly PropertyKey PowerData = new() { Format = new("a45c254e-df1c-4efd-8020-67d146a850e0"), Id = 32 };
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyKey
+    {
+        public Guid Format;
+        public int Id;
+    }
 
     private string? _deviceId;
     private nint _device;

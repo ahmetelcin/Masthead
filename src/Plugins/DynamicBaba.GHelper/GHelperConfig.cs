@@ -1,11 +1,10 @@
 using System.Text.Json;
 
-namespace DynamicBaba.Core.Asus;
+namespace DynamicBaba.GHelper;
 
 /// <summary>G-Helper'ın ayar dosyasından okunanlar. Dosya yalnızca okunur, hiç yazılmaz.</summary>
-/// <param name="ChargeLimit">Şarj sınırı (yüzde).</param>
 /// <param name="HasDefaultShortcut">Mod değiştirme kısayolu Ctrl+Shift+F5; kullanıcı değiştirmemiş.</param>
-public sealed record GHelperConfig(int? Mode, string? ModeName, int? ChargeLimit, bool HasDefaultShortcut = true)
+public sealed record GHelperConfig(int? Mode, string? ModeName, bool HasDefaultShortcut = true)
 {
     /// <returns>Dosya yazılırken yarım okunduysa <c>null</c>.</returns>
     public static GHelperConfig? Parse(string json)
@@ -17,7 +16,6 @@ public sealed record GHelperConfig(int? Mode, string? ModeName, int? ChargeLimit
                 return null;
             int? mode = Number(doc.RootElement, "performance_mode");
             return new GHelperConfig(mode, mode is { } m ? Name(doc.RootElement, m) : null,
-                Number(doc.RootElement, "charge_limit") is >= 20 and <= 100 and var limit ? limit : null,
                 !doc.RootElement.TryGetProperty("keybind_profile", out _) && !doc.RootElement.TryGetProperty("modifier_keybind", out _));
         }
         catch (JsonException)

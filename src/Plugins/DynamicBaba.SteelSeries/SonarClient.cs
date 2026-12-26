@@ -1,10 +1,10 @@
 using System.IO;
 using System.Net.Http;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Text.Json;
-using DynamicBaba.Core.Sonar;
 
-namespace DynamicBaba.App.Modules;
+namespace DynamicBaba.SteelSeries;
 
 /// <summary>Sonar'ın bu bilgisayardaki arayüzüne bağlanır. Adresi SteelSeries GG'den öğrenir.</summary>
 internal sealed class SonarClient : IDisposable
@@ -39,6 +39,21 @@ internal sealed class SonarClient : IDisposable
     public bool IsConnected => _address is not null;
 
     public void Disconnect() => _address = null;
+
+    /// <summary>Sonar'a boş bir bağlantı açık tutar; Sonar kapanınca Windows onu hemen koparır, yoklama gerekmez.</summary>
+    /// <returns>Bağlantı kopunca biter. Sonar uzun süre boş duran bağlantıyı kendisi de kapatabilir.</returns>
+    public async Task WaitForCloseAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var line = new TcpClient();
+            await line.ConnectAsync(Address.Host, Address.Port, ct);
+            _ = await line.GetStream().ReadAsync(new byte[1], ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is SocketException or IOException or HttpRequestException)
+        {
+        }
+    }
 
     /// <returns>GG veya Sonar çalışmıyorsa <c>false</c>.</returns>
     public async Task<bool> ConnectAsync(CancellationToken ct)
@@ -92,9 +107,6 @@ internal sealed class SonarClient : IDisposable
     /// <summary>Tek istek: ses değişirken art arda okunabilecek kadar ucuz.</summary>
     public async Task<SonarChannel[]> ReadVolumesAsync(bool hasAux, CancellationToken ct) =>
         SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), hasAux);
-
-    public async Task<SonarChannel?> ReadMasterAsync(CancellationToken ct) =>
-        SonarJson.Master(await GetAsync("volumeSettings/classic", ct));
 
     public async Task<SonarPreset[]> ReadPresetsAsync(CancellationToken ct) =>
         SonarJson.Favorites(await ReadConfigsAsync("configs", ct));

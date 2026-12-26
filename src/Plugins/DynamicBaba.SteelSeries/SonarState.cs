@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace DynamicBaba.Core.Sonar;
+namespace DynamicBaba.SteelSeries;
 
 public enum SonarMode { Classic, Streamer, Unknown }
 

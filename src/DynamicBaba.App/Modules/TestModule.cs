@@ -140,7 +140,7 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
 
     /// <summary>Ses tuşuna basılmış gibi kısa gösterge.</summary>
     public void SendLevel(double level) => _context?.Notify(VolumeContent.Notice(
-        new VolumeState("Hoparlör", 0, false, VolumeSource.Windows), new VolumeState("Hoparlör", level, false, VolumeSource.Windows))!,
+        new VolumeState("Hoparlör", 0, false), new VolumeState("Hoparlör", level, false))!,
         TimeSpan.FromSeconds(1.5), transient: true);
 
     public void Split() => _context?.Publish(new IslandContent(ActivityId, "Test etkinliği", "Küçük hapta duran içerik",

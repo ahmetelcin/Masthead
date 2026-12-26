@@ -92,10 +92,10 @@ public class PageTests
     [Fact]
     public void Home_cards_fill_their_rows()
     {
-        static ContentEntry Entry(string id, IslandLayout layout = IslandLayout.Auto) => new(new("m", id), new(id, id, Layout: layout), 0);
-        ContentEntry song = Entry("song", IslandLayout.Media), clock = Entry("now", IslandLayout.Summary), mixer = Entry("mixer"), battery = Entry("battery");
+        static ContentEntry Entry(string id, IslandLayout layout = IslandLayout.Auto, ContentKey? replaces = null) => new(new(id, id), new(id, id, Layout: layout, Replaces: replaces), 0);
+        ContentEntry song = Entry("song", IslandLayout.Media), clock = Entry("now", IslandLayout.Summary), mixer = Entry("mixer", replaces: new("volume", "volume")), battery = Entry("battery");
         Assert.Equal([new(song, Wide: true), new(mixer), new(battery)], IslandMenu.Home([battery, clock, song, mixer]));
-        Assert.Equal([new(clock), new(Entry("volume"))], IslandMenu.Home([clock, mixer, Entry("volume")]), CardKeys);
+        Assert.Equal([new(clock), new(Entry("volume"))], IslandMenu.Home([clock, Entry("mixer"), Entry("volume")]), CardKeys);
         Assert.Empty(IslandMenu.Home([]));
     }
 

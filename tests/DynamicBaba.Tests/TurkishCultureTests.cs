@@ -1,7 +1,7 @@
 using System.Globalization;
 using DynamicBaba.Core.Content;
 using DynamicBaba.Core.Media;
-using DynamicBaba.Core.Sonar;
+using DynamicBaba.SteelSeries;
 
 namespace DynamicBaba.Tests;
 
