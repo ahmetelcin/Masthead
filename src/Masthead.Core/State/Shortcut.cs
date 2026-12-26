@@ -10,7 +10,7 @@ public enum ShortcutModifiers { None = 0, Alt = 1, Ctrl = 2, Shift = 4, Win = 8 
 /// <param name="Key">Windows'un sanal tuş kodu.</param>
 public sealed record Shortcut(ShortcutModifiers Modifiers, int Key)
 {
-    public static Shortcut Default { get; } = new(ShortcutModifiers.Ctrl | ShortcutModifiers.Alt, 'M');
+    public static Shortcut Default { get; } = new(ShortcutModifiers.Ctrl | ShortcutModifiers.Alt, 'J');
 
     /// <summary>Yazılış sırasıyla.</summary>
     private static readonly ShortcutModifiers[] Written = [ShortcutModifiers.Win, ShortcutModifiers.Ctrl, ShortcutModifiers.Alt, ShortcutModifiers.Shift];

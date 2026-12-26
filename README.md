@@ -43,7 +43,7 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 - Scroll over the open island to change pages, or select the dots on the right. Drag a dot to reorder its page.
 - The home icon opens the large menu, with every program at the top and wider pages below.
 - While a song is playing, the island takes on the color of its cover.
-- Ctrl+Alt+M opens and closes the island from any program. You can change or turn off the shortcut under **General**.
+- Ctrl+Alt+J opens and closes the island from any program. You can change or turn off the shortcut under **General**.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks through until you move away.
 - Animations follow Windows; under **General** you can also set them to full or reduced.
 - To open the settings, use the gear in the large menu or the tray icon.
