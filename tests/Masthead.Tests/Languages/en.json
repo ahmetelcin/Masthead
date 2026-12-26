@@ -1,0 +1,6 @@
+{
+  "test.two": "{a} ile {b}",
+  "test.files": "{count} dosyalar",
+  "test.files.one": "{count} dosya",
+  "test.fallback": "yalnızca İngilizcede"
+}

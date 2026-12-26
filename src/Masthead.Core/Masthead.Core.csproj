@@ -1,9 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <!-- Yeni dil: en.json'u kopyalayıp çevirmek yeter. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Languages\*.json" LogicalName="texts/%(Filename)%(Extension)" />
+  </ItemGroup>
 
 </Project>

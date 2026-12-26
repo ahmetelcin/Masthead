@@ -37,6 +37,10 @@
     <None Include="..\..\src\Masthead.App\Assets\Tones\*.wav" LinkBase="Tones" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Languages\*.json" LogicalName="texts/%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- Örnek eklenti, gerçekte olacağı gibi kendi klasöründe durur. -->
   <Target Name="CopyTestPlugin" AfterTargets="Build">
     <ItemGroup>

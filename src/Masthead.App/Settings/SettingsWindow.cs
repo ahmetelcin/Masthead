@@ -14,6 +14,7 @@ using Masthead.App.Platform;
 using Masthead.Core.Calendar;
 using Masthead.Core.Content;
 using Masthead.Core.Weather;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Notifications;
 using Masthead.Core.Plugins;
@@ -36,16 +37,17 @@ public sealed class SettingsWindow : Window
     private readonly CalendarLink _calendar;
     private readonly GoogleAccount _google;
     private readonly WeatherCity _city;
+    private readonly LanguageOption _language;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city) = (state, switches, notices, plugins, calendar, google, city);
-        Title = "Masthead ayarları";
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language) = (state, switches, notices, plugins, calendar, google, city, language);
+        Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -61,9 +63,10 @@ public sealed class SettingsWindow : Window
 
         (string Name, string Glyph, Func<UIElement> Build)[] sections =
         [
-            ("Menüler", "\uE80A", () => new MenusPage(state, switches, _view, _tint.Brush)),
-            ("Kapalı ada", "\uE7C4", () => new ClosedPage(state, _view, _tint.Brush)),
-            ("Müzik", "\uE8D6", Music), ("Bildirimler", "\uEA8F", Notices), ("Programlar", "\uE71D", Programs), ("Genel", "\uE713", General),
+            (Texts.Get("settings.menus"), "\uE80A", () => new MenusPage(state, switches, _view, _tint.Brush)),
+            (Texts.Get("settings.closed"), "\uE7C4", () => new ClosedPage(state, _view, _tint.Brush)),
+            (Texts.Get("settings.music"), "\uE8D6", Music), (Texts.Get("settings.notifications"), "\uEA8F", Notices),
+            (Texts.Get("settings.programs"), "\uE71D", Programs), (Texts.Get("settings.general"), "\uE713", General),
         ];
         _build = sections[0].Build;
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
@@ -83,7 +86,7 @@ public sealed class SettingsWindow : Window
         cross.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
         var close = new Button { Content = cross };
         close.SetResourceReference(StyleProperty, "PlainButton");
-        AutomationProperties.SetName(close, "Kapat");
+        AutomationProperties.SetName(close, Texts.Get("settings.close"));
         close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Right);
         var top = new DockPanel { Children = { close, tabs }, Margin = new Thickness(4, 0, 4, 14) };
@@ -250,51 +253,68 @@ public sealed class SettingsWindow : Window
     private StackPanel General() => Stack(
         Tiles(2,
         [
-            new SettingsTile("Adayı göster", "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
-            new SettingsTile("Windows ile başlat", "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
+            new SettingsTile(Texts.Get("general.show"), "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
+            new SettingsTile(Texts.Get("general.autostart"), "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
         ]),
-        Heading("Google Takvim"),
+        Heading(Texts.Get("general.language")),
+        LanguageSection(),
+        Heading(Texts.Get("general.google")),
         GoogleSection(),
-        Heading("Takvim bağlantısı"),
+        Heading(Texts.Get("general.address")),
         _calendar.Address is null ? CalendarField() : Stack(
-            Note(_switches.IsOn(CalendarContent.ModuleId) ? _calendar.Status : "Takvim programı kapalı; Programlar bölümünden açabilirsin."),
-            TextButton("Bağlantıyı kaldır", () =>
+            Note(_switches.IsOn(CalendarContent.ModuleId) ? _calendar.Status : Texts.Get("general.calendarOff")),
+            TextButton(Texts.Get("general.addressRemove"), () =>
             {
                 _calendar.Remove();
                 Rebuild();
             })),
-        Heading("Hava durumu"),
+        Heading(Texts.Get("general.weather")),
         _city.Query is null ? CityField() : Stack(
-            Note(_switches.IsOn(WeatherContent.ModuleId) ? _city.Status : "Hava durumu programı kapalı; Programlar bölümünden açabilirsin."),
-            TextButton("Şehri değiştir", () =>
+            Note(_switches.IsOn(WeatherContent.ModuleId) ? _city.Status : Texts.Get("general.weatherOff")),
+            TextButton(Texts.Get("general.cityChange"), () =>
             {
                 _city.Remove();
                 Rebuild();
             })));
 
+    private StackPanel LanguageSection()
+    {
+        // Diller kendi adlarıyla yazar; yanlış dilde kalan kendininkini bulabilsin.
+        var section = Stack(Chips(Texts.Get("general.language"), [("", Texts.Get("general.languageWindows")), .. LanguageOption.All], _language.Selected ?? "", code =>
+        {
+            _language.Set(code is "" ? null : code);
+            Rebuild();
+        }));
+        if (_language.NeedsRestart)
+        {
+            section.Children.Add(Note(Texts.Get("general.languageRestart")));
+            section.Children.Add(TextButton(Texts.Get("general.restart"), _language.Restart));
+        }
+        return section;
+    }
+
     private StackPanel GoogleSection()
     {
         var section = new StackPanel();
         if (!_google.Available)
-            section.Children.Add(Note("Bu derlemede Google girişi yok; aşağıdaki bağlantı yine çalışır."));
+            section.Children.Add(Note(Texts.Get("general.googleMissing")));
         else if (_google.SignedIn)
         {
-            section.Children.Add(Note(_switches.IsOn(CalendarContent.ModuleId) ? _google.Status is "" ? "Bağlı" : _google.Status : "Takvim programı kapalı; Programlar bölümünden açabilirsin."));
-            section.Children.Add(TextButton("Google'dan çıkış yap", () => _ = _google.SignOutAsync()));
+            section.Children.Add(Note(_switches.IsOn(CalendarContent.ModuleId) ? _google.Status is "" ? Texts.Get("general.connected") : _google.Status : Texts.Get("general.calendarOff")));
+            section.Children.Add(TextButton(Texts.Get("general.googleSignOut"), () => _ = _google.SignOutAsync()));
         }
         else
         {
             if (_google.Status is not "")
                 section.Children.Add(Note(_google.Status));
-            section.Children.Add(_google.SigningIn ? TextButton("Vazgeç", _google.CancelSignIn) : TextButton("Google ile giriş yap", () => _ = _google.SignInAsync()));
-            section.Children.Add(Note("Etkinliklerin adada görünür, \"Google'a ekle\" tarayıcı açmadan ana takvimine yazar. "
-                + "Parolanı Google'ın kendi sayfasında yazarsın; ada yalnızca kendi eklediği etkinlikleri siler."));
+            section.Children.Add(_google.SigningIn ? TextButton(Texts.Get("general.googleCancel"), _google.CancelSignIn) : TextButton(Texts.Get("general.googleSignIn"), () => _ = _google.SignInAsync()));
+            section.Children.Add(Note(Texts.Get("general.googleNote")));
         }
         return section;
     }
 
     private StackPanel CityField() => Stack(
-        Field("Şehir", "Göster", text =>
+        Field(Texts.Get("general.cityField"), Texts.Get("general.cityAdd"), text =>
         {
             if (_city.Set(text) is { } error)
                 return error;
@@ -303,19 +323,18 @@ public sealed class SettingsWindow : Window
             Rebuild();
             return null;
         }),
-        Note("Şehrini yaz, ör. İzmir. Yalnızca şehir adı ve onun yaklaşık konumu Open-Meteo.com'a gider; Windows'un konum izni kullanılmaz."));
+        Note(Texts.Get("general.cityNote")));
 
     private StackPanel CalendarField() => Stack(
-        Note("Giriş yapmadan, yalnızca okumak için. Başka takvimleri göstermek için de kullanabilirsin."),
-        Field("Takvimin gizli iCal adresi", "Bağla", text =>
+        Note(Texts.Get("general.addressUse")),
+        Field(Texts.Get("general.addressField"), Texts.Get("general.addressAdd"), text =>
         {
             if (_calendar.Set(text) is { } error)
                 return error;
             Rebuild();
             return null;
         }),
-        Note("Google Takvim'i tarayıcıda aç: Ayarlar › takvimin adı › Takvimi entegre et › \"iCal biçimindeki gizli adres\". Kopyalayıp buraya yapıştır. "
-            + "Bu adresi bilen takvimini okuyabilir; ada onu şifreleyip yalnızca bu bilgisayarda saklar ve takvimini değiştiremez."));
+        Note(Texts.Get("general.addressNote")));
 
     private static void SetAutoStart(bool enabled)
     {

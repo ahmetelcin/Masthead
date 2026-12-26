@@ -1,0 +1,42 @@
+{
+  "language.name": "English",
+
+  "settings.title": "Masthead settings",
+  "settings.close": "Close",
+  "settings.menus": "Menus",
+  "settings.closed": "Closed island",
+  "settings.music": "Music",
+  "settings.notifications": "Notifications",
+  "settings.programs": "Programs",
+  "settings.general": "General",
+
+  "general.show": "Show the island",
+  "general.autostart": "Start with Windows",
+  "general.language": "Language",
+  "general.languageWindows": "Same as Windows",
+  "general.languageRestart": "The language changes when Masthead restarts. Clipboard history and the file shelf are cleared when it does.",
+  "general.restart": "Restart now",
+
+  "general.google": "Google Calendar",
+  "general.googleMissing": "This build doesn't include Google sign-in. The calendar address below still works.",
+  "general.googleSignIn": "Sign in with Google",
+  "general.googleSignOut": "Sign out of Google",
+  "general.googleCancel": "Cancel",
+  "general.googleNote": "Your events appear on the island, and \"Add to Google\" writes to your main calendar without opening a browser. You type your password on Google's own page. The island deletes only the events it added.",
+  "general.connected": "Connected",
+  "general.calendarOff": "The calendar is turned off. You can turn it on under Programs.",
+
+  "general.address": "Calendar address",
+  "general.addressRemove": "Remove the address",
+  "general.addressUse": "For reading only, without signing in. You can also use it to show other calendars.",
+  "general.addressField": "The calendar's secret iCal address",
+  "general.addressAdd": "Connect",
+  "general.addressNote": "Open Google Calendar in a browser, then go to Settings › your calendar's name › Integrate calendar › \"Secret address in iCal format\". Copy it and paste it here. Anyone with this address can read your calendar. The island stores it encrypted, only on this PC, and can't change your calendar with it.",
+
+  "general.weather": "Weather",
+  "general.weatherOff": "Weather is turned off. You can turn it on under Programs.",
+  "general.cityChange": "Change city",
+  "general.cityField": "City",
+  "general.cityAdd": "Show",
+  "general.cityNote": "Type your city, for example London. Only the city's name and approximate location are sent to Open-Meteo.com. Windows' location permission isn't used."
+}

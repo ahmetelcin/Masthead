@@ -1,0 +1,42 @@
+{
+  "language.name": "Türkçe",
+
+  "settings.title": "Masthead ayarları",
+  "settings.close": "Kapat",
+  "settings.menus": "Menüler",
+  "settings.closed": "Kapalı ada",
+  "settings.music": "Müzik",
+  "settings.notifications": "Bildirimler",
+  "settings.programs": "Programlar",
+  "settings.general": "Genel",
+
+  "general.show": "Adayı göster",
+  "general.autostart": "Windows ile başlat",
+  "general.language": "Dil",
+  "general.languageWindows": "Windows ile aynı",
+  "general.languageRestart": "Dil, Masthead yeniden başlayınca değişir. Pano geçmişi ve dosya rafı o sırada boşalır.",
+  "general.restart": "Yeniden başlat",
+
+  "general.google": "Google Takvim",
+  "general.googleMissing": "Bu derlemede Google girişi yok; aşağıdaki bağlantı yine çalışır.",
+  "general.googleSignIn": "Google ile giriş yap",
+  "general.googleSignOut": "Google'dan çıkış yap",
+  "general.googleCancel": "Vazgeç",
+  "general.googleNote": "Etkinliklerin adada görünür, \"Google'a ekle\" tarayıcı açmadan ana takvimine yazar. Parolanı Google'ın kendi sayfasında yazarsın; ada yalnızca kendi eklediği etkinlikleri siler.",
+  "general.connected": "Bağlı",
+  "general.calendarOff": "Takvim programı kapalı; Programlar bölümünden açabilirsin.",
+
+  "general.address": "Takvim bağlantısı",
+  "general.addressRemove": "Bağlantıyı kaldır",
+  "general.addressUse": "Giriş yapmadan, yalnızca okumak için. Başka takvimleri göstermek için de kullanabilirsin.",
+  "general.addressField": "Takvimin gizli iCal adresi",
+  "general.addressAdd": "Bağla",
+  "general.addressNote": "Google Takvim'i tarayıcıda aç: Ayarlar › takvimin adı › Takvimi entegre et › \"iCal biçimindeki gizli adres\". Kopyalayıp buraya yapıştır. Bu adresi bilen takvimini okuyabilir; ada onu şifreleyip yalnızca bu bilgisayarda saklar ve takvimini değiştiremez.",
+
+  "general.weather": "Hava durumu",
+  "general.weatherOff": "Hava durumu programı kapalı; Programlar bölümünden açabilirsin.",
+  "general.cityChange": "Şehri değiştir",
+  "general.cityField": "Şehir",
+  "general.cityAdd": "Göster",
+  "general.cityNote": "Şehrini yaz, ör. İzmir. Yalnızca şehir adı ve onun yaklaşık konumu Open-Meteo.com'a gider; Windows'un konum izni kullanılmaz."
+}

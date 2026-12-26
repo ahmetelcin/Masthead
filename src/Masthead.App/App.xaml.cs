@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
@@ -20,6 +22,7 @@ using Masthead.Core.Calendar;
 using Masthead.Core.Controls;
 using Masthead.Core.Display;
 using Masthead.Core.Indicators;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Notifications;
 using Masthead.Core.Plugins;
@@ -79,6 +82,7 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        WaitForPrevious(e.Args);
         // Deneme kipi: tray simgesi olmadan, sahte içeriklerle ayrı bir ada açar.
         // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" ve "sonar" gerçek modülleri çalıştırır.
         string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
@@ -111,6 +115,9 @@ public partial class App : System.Windows.Application
         string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
+        // Modül adları dahil bütün metinlerden önce.
+        Language.Use(settings.Language, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture);
+        var language = new LanguageOption(settings.Language, () => Restart(e.Args));
         // "tonefile=dosya" verilmeyen denemede Windows'un seslerine dokunulmaz.
         WindowsTones.Start(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "windows-tones.json") : Option("tonefile="));
         // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
@@ -162,8 +169,9 @@ public partial class App : System.Windows.Application
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins));
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected });
             notices.Changed += _save;
+            language.Changed += _save;
             state.LyricsChanged += _save;
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
@@ -171,7 +179,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         if (test is null || test.Contains("flyout"))
@@ -311,6 +319,38 @@ public partial class App : System.Windows.Application
                 break;
         }
         return 0;
+    }
+
+    private const string RestartArgument = "--restart";
+
+    /// <summary>Yenisi, bu kopya kapanıp ayarları yazana kadar bekler.</summary>
+    private void Restart(string[] args)
+    {
+        try
+        {
+            string[] kept = [.. args.TakeWhile(a => a != RestartArgument), RestartArgument, Environment.ProcessId.ToString(CultureInfo.InvariantCulture)];
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, kept) { UseShellExecute = false })?.Dispose();
+            Shutdown();
+        }
+        catch (Win32Exception e)
+        {
+            FileLog.Write("app", "Yeniden başlatılamadı", e);
+        }
+    }
+
+    private static void WaitForPrevious(string[] args)
+    {
+        if (args is not [.., RestartArgument, var id] || !int.TryParse(id, CultureInfo.InvariantCulture, out int previous))
+            return;
+        try
+        {
+            using var process = Process.GetProcessById(previous);
+            process.WaitForExit(TimeSpan.FromSeconds(10));
+        }
+        catch (ArgumentException)
+        {
+            // Çoktan kapanmış.
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
