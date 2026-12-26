@@ -17,10 +17,13 @@ public sealed class CalendarPage : Page
     private static readonly string[] DayNames = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
 
     private readonly List<(Button Button, TextBlock Label, Ellipse Dot)> _days = [];
-    private readonly List<(FrameworkElement Root, TextBlock Time, TextBlock Title, TextBlock Place)> _events = [];
+    private readonly List<(FrameworkElement Root, TextBlock Time, TextBlock Title, TextBlock Place, ActionButton? Remove)> _events = [];
     private readonly TextBlock _dayTitle, _empty;
     private readonly TextBlock? _month;
     private readonly ActionButton? _today;
+
+    /// <summary>Yalnızca büyük menüde; küçük sayfada yer yok.</summary>
+    public ReplyBox? Reply { get; }
 
     public CalendarPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
@@ -59,8 +62,23 @@ public sealed class CalendarPage : Page
         var month = new StackPanel { Width = MonthWidth, Children = { new DockPanel { Height = 28, Margin = new Thickness(6, 0, 0, 4), Children = { tools, _month } }, grid } };
         DockPanel.SetDock(month, Dock.Left);
         _dayTitle.Margin = new Thickness(0, 6, 0, 6);
-        list.Margin = new Thickness(18, 0, 4, 0);
         Body.Children.Add(month);
+        if (entry.Content.Reply is { } reply)
+        {
+            var box = Reply = new ReplyBox(view, input, Key, reply, showSend: false);
+            var send = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { Send("Adaya ekle", null), Send("Google'a ekle", CalendarContent.GoogleReply) } };
+            var add = new StackPanel { Margin = new Thickness(18, 8, 4, 2), Children = { box, send } };
+            DockPanel.SetDock(add, Dock.Bottom);
+            Body.Children.Add(add);
+
+            ActionButton Send(string name, string? id)
+            {
+                var button = new ActionButton(view, "IslandButton", showLabel: true, _ => box.Send(id)) { Margin = new Thickness(0, 0, 6, 0) };
+                button.Set(new("add", name));
+                return button;
+            }
+        }
+        list.Margin = new Thickness(18, 0, 4, 0);
         Body.Children.Add(list);
 
         ActionButton Tool(IslandAction action, bool label = false)
@@ -98,8 +116,16 @@ public sealed class CalendarPage : Page
         var place = View.Text(11.5, ContentView.Secondary, FontWeights.Normal);
         place.Margin = new Thickness(7, 0, 0, 0);
         title.MaxWidth = wide ? 160 : 150;
-        var root = new DockPanel { Height = wide ? 23 : 18, Children = { time, title, place } };
-        _events.Add((root, time, title, place));
+        ActionButton? remove = wide ? new ActionButton(View, "IslandSmallButton", showLabel: false, id => Input.Action(Key, id), 9) : null;
+        var root = new DockPanel { Height = wide ? 23 : 18 };
+        if (remove is not null)
+        {
+            DockPanel.SetDock(remove, Dock.Right);
+            root.Children.Add(remove);
+        }
+        foreach (var text in new[] { time, title, place })
+            root.Children.Add(text);
+        _events.Add((root, time, title, place, remove));
         return root;
     }
 
@@ -136,13 +162,18 @@ public sealed class CalendarPage : Page
         _empty.Visibility = c.Events.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         for (int i = 0; i < _events.Count; i++)
         {
-            var (root, time, title, place) = _events[i];
+            var (root, time, title, place, remove) = _events[i];
             root.Visibility = i < c.Events.Count ? Visibility.Visible : Visibility.Collapsed;
             if (i >= c.Events.Count)
                 continue;
             ContentView.SetText(time, c.Events[i].Text);
             ContentView.SetText(title, c.Events[i].Label);
             ContentView.SetText(place, c.Events[i].Note ?? "");
+            if (remove is null)
+                continue;
+            remove.Visibility = c.Events[i].Action is null ? Visibility.Collapsed : Visibility.Visible;
+            if (c.Events[i].Action is { } action)
+                remove.Set(new(action, $"{c.Events[i].Label} etkinliğini sil", new("\uE711")));
         }
     }
 }

@@ -14,10 +14,21 @@ internal sealed class SecretFile(string? path)
     {
         try
         {
-            return path is not null && File.Exists(path)
-                ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser)) : null;
+            if (path is null || !File.Exists(path))
+                return null;
+            byte[] saved = File.ReadAllBytes(path);
+            try
+            {
+                return Encoding.UTF8.GetString(ProtectedData.Unprotect(saved, null, DataProtectionScope.CurrentUser));
+            }
+            catch (CryptographicException)
+            {
+                // Bir sonraki kayıt üstüne yazacak; açılamayan dosya elde kalsın.
+                File.WriteAllBytes(path + ".bozuk", saved);
+                return null;
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -36,7 +47,9 @@ internal sealed class SecretFile(string? path)
                 return true;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
+            // Yazarken kapanırsa eski dosya sağlam kalsın.
+            File.WriteAllBytes(path + ".tmp", ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
+            File.Move(path + ".tmp", path, overwrite: true);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)

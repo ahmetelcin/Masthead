@@ -10,10 +10,12 @@ using Microsoft.Win32;
 namespace DynamicBaba.App.Modules;
 
 /// <summary>
-/// Windows takvimi ve kullanıcının bağladığı iCal takvimi. Hiçbir şey yazmaz; internete yalnızca bağlantı
-/// verildiyse, yalnızca o adrese çıkar.
+/// Windows takvimi ve kullanıcının bağladığı iCal takvimi. Onlara hiçbir şey yazmaz; internete yalnızca bağlantı
+/// verildiyse, yalnızca o adrese çıkar. Kullanıcının adadan ekledikleri bu bilgisayarda durur.
 /// </summary>
-internal sealed class CalendarModule(CalendarLink link) : IIslandModule
+/// <param name="ownFile">Adadan eklenen etkinliklerin şifreli dosyası; <c>null</c> ise saklanmaz.</param>
+/// <param name="openPage">Google Takvim sayfasını tarayıcıda açar.</param>
+internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<Uri> openPage) : IIslandModule
 {
     private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(30), OpenRefresh = TimeSpan.FromMinutes(5), Retry = TimeSpan.FromMinutes(1), NoticeTime = TimeSpan.FromSeconds(10);
     /// <summary>Zamanlayıcı birkaç ms erken uyanabilir.</summary>
@@ -24,14 +26,15 @@ internal sealed class CalendarModule(CalendarLink link) : IIslandModule
     private readonly Lock _gate = new();
     private readonly WindowsCalendar _windows = new();
     private readonly HashSet<string> _told = [];
+    private readonly OwnEvents _own = new(ownFile);
     private IIslandContext? _context;
     private IcalReader? _online;
     private Uri? _address;
-    private CalendarEvent[] _events = [];
+    private CalendarEvent[] _read = [], _events = [];
     private DateOnly _selected = Today;
     private long _readAt;
     private TimeSpan _readAgain;
-    private int _notices;
+    private int _notices, _attempt;
     private volatile bool _open;
 
     public string Id => CalendarContent.ModuleId;
@@ -102,13 +105,12 @@ internal sealed class CalendarModule(CalendarLink link) : IIslandModule
         }
         lock (_gate)
         {
-            // Aynı takvim hem Windows'a hem bağlantıya eklenmiş olabilir.
-            _events = [.. events.DistinctBy(e => (e.Title, e.Start.UtcTicks, e.End.UtcTicks))];
+            _read = [.. events];
             Show();
             var now = DateTimeOffset.Now;
             foreach (var soon in CalendarReminders.Due(_events, _told, now))
             {
-                _told.Add(soon.Id);
+                _told.Add(CalendarReminders.Key(soon));
                 _context!.Notify(CalendarContent.Soon(soon, ++_notices, now), NoticeTime);
             }
         }
@@ -119,10 +121,12 @@ internal sealed class CalendarModule(CalendarLink link) : IIslandModule
     /// <summary>Kilit altında çağrılır.</summary>
     private void Show()
     {
+        // Aynı etkinlik birkaç yerden gelebilir. Takvimden gelen önce: adadan silinse de orada kalacağı için silme düğmesi olmaz.
+        _events = [.. _read.Concat(_own.All).DistinctBy(e => (e.Title, e.Start.UtcTicks, e.End.UtcTicks))];
         string empty = _events.Length > 0 || _online is not null ? "Etkinlik yok"
             : link.Address is null ? "Etkinlik yok. Google Takvim'i Ayarlar › Genel'den bağlayabilirsin."
             : link.Status;
-        _context!.Publish(CalendarContent.Build(_events, _selected, _selected, DateTimeOffset.Now, empty));
+        _context!.Publish(CalendarContent.Build(_events, _selected, _selected, DateTimeOffset.Now, empty, _own.All.Select(e => e.Id).ToHashSet(StringComparer.Ordinal), _attempt));
     }
 
     private TimeSpan NextWake()
@@ -148,6 +152,13 @@ internal sealed class CalendarModule(CalendarLink link) : IIslandModule
     {
         lock (_gate)
         {
+            if (CalendarContent.Removed(actionId) is { } removed)
+            {
+                if (!_own.Remove(removed))
+                    _context!.Log("Etkinlik silinemedi");
+                Show();
+                return Task.CompletedTask;
+            }
             var (before, month) = (_selected, new DateOnly(_selected.Year, _selected.Month, 1));
             _selected = actionId switch
             {
@@ -162,6 +173,31 @@ internal sealed class CalendarModule(CalendarLink link) : IIslandModule
             if ((before.Year, before.Month) != (_selected.Year, _selected.Month))
                 Wake();
         }
+        return Task.CompletedTask;
+    }
+
+    public Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct)
+    {
+        CalendarEvent? added;
+        lock (_gate)
+        {
+            added = EventEntry.Parse(text, _selected, DateTime.Now, Guid.NewGuid().ToString("N"));
+            if (added is null || !_own.Add(added))
+            {
+                if (added is not null)
+                    _context!.Log("Etkinlik saklanamadı");
+                (added, _attempt) = (null, _attempt + 1);
+            }
+            else
+            {
+                // Eklenen, başka bir gündeyse de hemen görünsün.
+                (_selected, _attempt) = (DateOnly.FromDateTime(added.Start.LocalDateTime), 0);
+            }
+            Show();
+        }
+        if (added is not null && replyId == CalendarContent.GoogleReply)
+            openPage(EventEntry.GooglePage(added));
+        Wake();
         return Task.CompletedTask;
     }
 

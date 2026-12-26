@@ -20,7 +20,10 @@ public static class CalendarReminders
 
     /// <summary>Başlamasına az kalan ve henüz haber verilmeyenler. Bütün gün süren etkinlik hatırlatılmaz.</summary>
     public static CalendarEvent[] Due(IEnumerable<CalendarEvent> events, IReadOnlySet<string> told, DateTimeOffset now) =>
-        [.. events.Where(e => !e.AllDay && e.Start > now && e.Start - now <= Before && !told.Contains(e.Id)).OrderBy(e => e.Start)];
+        [.. events.Where(e => !e.AllDay && e.Start > now && e.Start - now <= Before && !told.Contains(Key(e))).OrderBy(e => e.Start)];
+
+    /// <summary>Adadan eklenen etkinlik sonra Google'dan da gelir; kimliği değişse de bir kez hatırlatılır.</summary>
+    public static string Key(CalendarEvent e) => $"{e.Start.UtcTicks} {e.Title}";
 
     /// <returns>Sıradaki hatırlatmaya kalan süre; yoksa <c>null</c>.</returns>
     public static TimeSpan? Next(IEnumerable<CalendarEvent> events, DateTimeOffset now) =>

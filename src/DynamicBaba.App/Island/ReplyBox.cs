@@ -22,7 +22,8 @@ public sealed class ReplyBox : Border
     private readonly ContentKey _key;
     private readonly string _id;
 
-    public ReplyBox(ContentView view, IslandInput input, ContentKey key, IslandReply reply)
+    /// <param name="showSend">Gönderme düğmesi kutunun dışındaysa <c>false</c>.</param>
+    public ReplyBox(ContentView view, IslandInput input, ContentKey key, IslandReply reply, bool showSend = true)
     {
         (_input, _key, _id) = (input, key, reply.Id);
         Height = 28;
@@ -64,7 +65,7 @@ public sealed class ReplyBox : Border
         _text.TextChanged += (_, _) =>
         {
             _hint.Visibility = _text.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _send.Visibility = string.IsNullOrWhiteSpace(_text.Text) ? Visibility.Collapsed : Visibility.Visible;
+            _send.Visibility = !showSend || string.IsNullOrWhiteSpace(_text.Text) ? Visibility.Collapsed : Visibility.Visible;
         };
         _text.PreviewKeyDown += OnKey;
     }
@@ -91,13 +92,17 @@ public sealed class ReplyBox : Border
         e.Handled = true;
     }
 
-    private void Send()
+    /// <param name="id">Verilirse yanıtın kendi kimliği yerine gönderilir.</param>
+    public void Send(string? id = null)
     {
         string text = _text.Text.Trim();
         if (text.Length == 0)
+        {
+            Focus();
             return;
+        }
         _text.Clear();
-        _input.Submit(_key, _id, text);
+        _input.Submit(_key, id ?? _id, text);
         _input.SetTyping(false);
     }
 

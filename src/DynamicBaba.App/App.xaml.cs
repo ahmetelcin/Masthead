@@ -32,7 +32,7 @@ namespace DynamicBaba.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, CalendarLink calendar) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar) =>
     [
         new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
         new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
@@ -46,7 +46,7 @@ public partial class App : System.Windows.Application
         new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
         new(ControlsContent.ModuleId, "Hızlı denetimler", () => new ControlsModule(microphones, closePanel)),
         new(ShelfContent.ModuleId, "Dosya rafı", () => new ShelfModule(drops)),
-        new(CalendarContent.ModuleId, "Takvim", () => new CalendarModule(calendar)),
+        new(CalendarContent.ModuleId, "Takvim", calendar),
         new(ClipContent.ModuleId, "Pano geçmişi", () => new ClipboardModule(), StartsOff: true),
     ];
 
@@ -54,7 +54,7 @@ public partial class App : System.Windows.Application
     private static PluginList Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), new CalendarLink(null)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException()).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
@@ -136,7 +136,17 @@ public partial class App : System.Windows.Application
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
-            () => Dispatcher.BeginInvoke(state.Close), drops, calendar);
+            () => Dispatcher.BeginInvoke(state.Close), drops,
+            () => new CalendarModule(calendar, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage));
+
+        // Denemede tarayıcı açılmaz.
+        void OpenPage(Uri page)
+        {
+            if (test is null)
+                Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            else
+                FileLog.Write("test", $"Sayfa açılacaktı: {page.AbsoluteUri}");
+        }
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
                 .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);

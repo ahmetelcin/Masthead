@@ -104,7 +104,49 @@ public class CalendarTests
         Assert.Equal(TimeSpan.FromMinutes(1), CalendarReminders.Next(events, Local(26, 15, 19)));
         var due = Assert.Single(CalendarReminders.Due(events, new HashSet<string>(), Local(26, 15, 20)));
         Assert.Equal("10 dakika sonra · 15:30 · Oda 3", CalendarContent.Soon(due, 1, Local(26, 15, 20)).Text);
-        Assert.Empty(CalendarReminders.Due(events, new HashSet<string> { "a" }, Local(26, 15, 21)));
+        Assert.Empty(CalendarReminders.Due(events, new HashSet<string> { CalendarReminders.Key(due) }, Local(26, 15, 21)));
         Assert.Empty(CalendarReminders.Due(events, new HashSet<string>(), Local(26, 15, 30)));
+    }
+
+    [Theory] // 26 Aralık 2026 cumartesi 14:00; takvimde 30 Aralık seçili.
+    [InlineData("15:00 toplantı", "Toplantı 30.12 15:00 60")]
+    [InlineData("toplantı 15:00-16:30", "Toplantı 30.12 15:00 90")]
+    [InlineData("yarın 19:30 maç", "Maç 27.12 19:30 60")]
+    [InlineData("Dişçi bugün saat 9", "Dişçi 26.12 09:00 60")]
+    [InlineData("istanbul uçuşu 28 aralık 08:15", "İstanbul uçuşu 28.12 08:15 60")]
+    [InlineData("3.1 sınav 10:00'da", "Sınav 03.01 10:00 60")]
+    [InlineData("gece vardiyası 23:00-01:00", "Gece vardiyası 30.12 23:00 120")]
+    [InlineData("SALI 18:00 spor", "Spor 29.12 18:00 60")]
+    [InlineData("cumartesi 13:00 kahvaltı", "Kahvaltı 02.01 13:00 60")]
+    [InlineData("haftalık cuma toplantısı 11:00", "Haftalık cuma toplantısı 30.12 11:00 60")]
+    [InlineData("25:00 film", "25:00 film 30.12 gün")]
+    [InlineData("doğum günü 5 mayıs", "Doğum günü 05.05 gün")]
+    public void Typed_text_becomes_an_event(string text, string expected)
+    {
+        var e = EventEntry.Parse(text, new(2026, 12, 30), new(2026, 12, 26, 14, 0, 0), "x")!;
+        string time = e.AllDay ? "gün" : string.Create(CultureInfo.InvariantCulture, $"{e.Start:HH:mm} {(e.End - e.Start).TotalMinutes}");
+        Assert.Equal(expected, $"{e.Title} {e.Start.ToString("dd.MM", CultureInfo.InvariantCulture)} {time}");
+    }
+
+    [Theory]
+    [InlineData("15:00")]
+    [InlineData("  ")]
+    public void Event_needs_a_name(string text) => Assert.Null(EventEntry.Parse(text, new(2026, 12, 30), new(2026, 12, 26), "x"));
+
+    [Fact]
+    public void Google_page_is_filled_in()
+    {
+        var e = new CalendarEvent("x", "Maç & çay", new(2026, 12, 27, 19, 30, 0, TimeSpan.FromHours(3)), new(2026, 12, 27, 20, 30, 0, TimeSpan.FromHours(3)));
+        Assert.Equal("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Ma%C3%A7%20%26%20%C3%A7ay&dates=20261227T163000Z/20261227T173000Z", EventEntry.GooglePage(e).AbsoluteUri);
+        var day = EventEntry.Parse("tatil", new(2026, 12, 30), new(2026, 12, 26), "x")!;
+        Assert.EndsWith("&dates=20261230/20261231", EventEntry.GooglePage(day).AbsoluteUri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_own_events_can_be_removed()
+    {
+        CalendarEvent[] events = [new("a", "Bende", Local(26, 15), Local(26, 16)), new("b", "Google", Local(26, 17), Local(26, 18))];
+        var rows = CalendarContent.Build(events, new(2026, 12, 26), new(2026, 12, 26), Local(26, 14), own: new HashSet<string> { "a" }).Calendar!.Events;
+        Assert.Equal(["a", null], rows.Select(r => r.Action is null ? null : CalendarContent.Removed(r.Action)));
     }
 }

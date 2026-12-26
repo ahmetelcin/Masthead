@@ -59,7 +59,7 @@ public sealed class WidePage
 
     public StackPanel Root { get; }
 
-    public ReplyBox? Reply => (_extraPage as DetailPage)?.Reply;
+    public ReplyBox? Reply => (_extraPage as DetailPage)?.Reply ?? (_page as CalendarPage)?.Reply;
 
     /// <param name="extra">Sayfaya eşlik eden içerik.</param>
     public void Update(ContentEntry page, ContentEntry? extra)
