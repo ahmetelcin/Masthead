@@ -31,6 +31,19 @@ public static class PrivacyContent
         };
     }
 
+    /// <summary>Kullanmaya yeni başlayanların hapı.</summary>
+    public static IslandContent Started(IReadOnlyList<SensorApp> apps)
+    {
+        var all = apps.Aggregate(SensorUse.None, (sum, a) => sum | a.Uses);
+        string what = all switch
+        {
+            SensorUse.Microphone => "Mikrofonu",
+            SensorUse.Camera => "Kamerayı",
+            _ => "Mikrofonu ve kamerayı",
+        };
+        return new IslandContent("started", string.Join(", ", apps.Select(a => a.Name)), $"{what} kullanıyor", Icon(all));
+    }
+
     private static string Name(SensorUse uses) => uses switch
     {
         SensorUse.Microphone => "Mikrofon",

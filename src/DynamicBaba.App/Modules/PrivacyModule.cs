@@ -12,9 +12,10 @@ namespace DynamicBaba.App.Modules;
 /// </summary>
 public sealed class PrivacyModule : IIslandModule
 {
-    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2), NoticeTime = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly SensorAlerts _alerts = new();
     private CameraMonitor? _camera;
 
     public string Id => PrivacyContent.ModuleId;
@@ -48,6 +49,8 @@ public sealed class PrivacyModule : IIslandModule
                         context.Remove(PrivacyContent.ContentId);
                     shown = next;
                 }
+                if (_alerts.Check(apps, DateTimeOffset.Now) is { } started)
+                    context.Notify(started, NoticeTime, transient: true);
                 error = null;
             }
             catch (COMException e)

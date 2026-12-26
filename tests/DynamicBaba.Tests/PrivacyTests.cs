@@ -18,6 +18,21 @@ public class PrivacyTests
     }
 
     [Fact]
+    public void Start_of_use_is_announced_once()
+    {
+        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var alerts = new SensorAlerts();
+        Assert.Null(alerts.Check([Zoom], now)); // Ada açıldığında zaten sürüyordu.
+        var notice = alerts.Check([Zoom, Mic], now.AddSeconds(2))!;
+        Assert.Equal(("Discord", "Mikrofonu kullanıyor"), (notice.Title, notice.Text));
+        Assert.Null(alerts.Check([Mic], now.AddSeconds(4)));
+        Assert.Null(alerts.Check([], now.AddSeconds(6)));
+        Assert.Null(alerts.Check([Mic], now.AddSeconds(20))); // Kısa ara.
+        Assert.Equal("Kamerayı kullanıyor", alerts.Check([Mic with { Uses = SensorUse.Microphone | SensorUse.Camera }], now.AddSeconds(22))!.Text);
+        Assert.NotNull(alerts.Check([Mic], now.AddMinutes(2)));
+    }
+
+    [Fact]
     public void Nobody_using_means_no_page() => Assert.Null(PrivacyContent.Build(PrivacyContent.Merge([])));
 
     [Fact]
