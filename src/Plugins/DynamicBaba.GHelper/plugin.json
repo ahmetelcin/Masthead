@@ -1,8 +1,0 @@
-{
-  "id": "ghelper",
-  "name": "G-Helper",
-  "version": "1.0",
-  "api": 1,
-  "file": "DynamicBaba.GHelper.dll",
-  "pages": [{ "id": "power", "name": "G-Helper", "glyph": "\uE945" }]
-}

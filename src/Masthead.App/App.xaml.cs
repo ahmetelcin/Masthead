@@ -1,0 +1,321 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Masthead.App.Island;
+using Masthead.App.Logging;
+using Masthead.App.Modules;
+using Masthead.App.Platform;
+using Masthead.App.Settings;
+using Masthead.App.Tray;
+using Masthead.Core.Audio;
+using Masthead.Core.Bluetooth;
+using Masthead.Core.Content;
+using Masthead.Core.Clipboard;
+using Masthead.Core.Calendar;
+using Masthead.Core.Controls;
+using Masthead.Core.Display;
+using Masthead.Core.Indicators;
+using Masthead.Core.Modules;
+using Masthead.Core.Notifications;
+using Masthead.Core.Plugins;
+using Masthead.Core.Power;
+using Masthead.Core.Privacy;
+using Masthead.Core.Shelf;
+using Masthead.Core.State;
+using Masthead.Core.Timers;
+using Masthead.Core.Weather;
+
+namespace Masthead.App;
+
+public partial class App : System.Windows.Application
+{
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather) =>
+    [
+        new(ClockModule.ModuleId, "Saat", () => new ClockModule()),
+        new(MediaModule.ModuleId, "Müzik", () => new MediaModule(wantsLyrics)),
+        new(NotificationModule.ModuleId, "Bildirimler", () => new NotificationModule(notices, noticeApp)),
+        new(TimerContent.ModuleId, "Zamanlayıcı", () => new TimerModule(timerFile)),
+        new(BatteryModule.ModuleId, "Pil", () => new BatteryModule()),
+        new(VolumeModule.ModuleId, "Ses", () => new VolumeModule()),
+        new(AppVolumeModule.ModuleId, "Uygulama sesleri", () => new AppVolumeModule()),
+        new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
+        new(PrivacyContent.ModuleId, "Mikrofon ve kamera", () => new PrivacyModule(microphones)),
+        new(IndicatorContent.ModuleId, "Küçük göstergeler", () => new IndicatorModule()),
+        new(ControlsContent.ModuleId, "Hızlı denetimler", () => new ControlsModule(microphones, closePanel)),
+        new(ShelfContent.ModuleId, "Dosya rafı", () => new ShelfModule(drops)),
+        new(CalendarContent.ModuleId, "Takvim", calendar),
+        new(WeatherContent.ModuleId, "Hava durumu", weather, StartsOff: true),
+        new(ClipContent.ModuleId, "Pano geçmişi", () => new ClipboardModule(), StartsOff: true),
+    ];
+
+    /// <summary>Tanıtım dosyalarını okur; DLL'ler ancak açık olan eklentiler başlarken yüklenir.</summary>
+    private static PluginList Plugins(string root)
+    {
+        // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException()).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var found = PluginLoader.Scan(root, taken);
+        foreach (var bad in found.Where(p => p.Error is not null))
+            FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
+        var plugins = new PluginList(root, found);
+        PageList.Add(plugins.Usable.SelectMany(p => p.Pages));
+        return plugins;
+    }
+
+    private Mutex? _singleInstance;
+    private IslandStateMachine? _state;
+    private ModuleHost? _modules;
+    private Func<SettingsWindow>? _settings;
+    private SettingsWindow? _settingsWindow;
+    private FullscreenWatcher? _fullscreen;
+    private WindowsFlyout? _flyout;
+    private TrayIcon? _tray;
+    private Action? _save;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        // Deneme kipi: tray simgesi olmadan, sahte içeriklerle ayrı bir ada açar.
+        // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" ve "sonar" gerçek modülleri çalıştırır.
+        string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
+        _singleInstance = new Mutex(initiallyOwned: true, test is null ? @"Local\Masthead" : @"Local\Masthead.Test", out bool first);
+        if (!first)
+        {
+            Shutdown();
+            return;
+        }
+
+        // Saydam pencerede WPF her kareyi ekran kartından geri okur. Bu kadar küçük bir pencerede
+        // yazılımsal çizim daha ucuz: ölçümde animasyon CPU'su ~%40, özel bellek ~%70 azaldı.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+
+        AppDomain.CurrentDomain.UnhandledException += (_, a) =>
+        {
+            WindowsBanner.Release();
+            _flyout?.Release();
+            WindowsTones.Release();
+            FileLog.Write("app", "Beklenmeyen hata", a.ExceptionObject as Exception);
+        };
+        TaskScheduler.UnobservedTaskException += (_, a) =>
+        {
+            FileLog.Write("app", "Gözlenmeyen görev hatası", a.Exception);
+            a.SetObserved();
+        };
+
+        // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
+        string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
+        var file = path is null ? null : new SettingsFile(path);
+        var settings = file?.Load() ?? IslandSettings.Empty;
+        // "tonefile=dosya" verilmeyen denemede Windows'un seslerine dokunulmaz.
+        WindowsTones.Start(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "windows-tones.json") : Option("tonefile="));
+        // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
+        string? pluginFolder = test is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Masthead", "plugins") : Option("plugins=");
+        var plugins = pluginFolder is null ? new PluginList("", []) : Plugins(pluginFolder);
+        var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
+            layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write);
+        state.SliderChanged += _modules.ChangeSlider;
+        state.Seeked += _modules.Seek;
+        state.PanelChanged += _modules.SetPanelOpen;
+        state.LayoutsChanged += SendSlots;
+        SendSlots();
+        var input = new IslandInput(_modules.InvokeAction, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
+            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
+        var window = new IslandWindow(new IslandTheme(), input,
+            test?.Contains("second") == true ? NativeMethods.SecondaryMonitor : NativeMethods.PrimaryMonitor);
+        _ = new IslandController(state, window);
+
+        var drops = new FileDrops();
+        drops.Attach(window, state, ShelfContent.Page);
+
+        var calendar = new CalendarLink(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "calendar.bin") : Option("calendarfile="));
+        var city = new WeatherCity(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "weather.json") : Option("weatherfile="));
+        var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
+        // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
+        var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
+            test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
+            new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
+            () => Dispatcher.BeginInvoke(state.Close), drops,
+            () => new CalendarModule(calendar, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
+            () => new WeatherModule(city, Option("weatherhost=")));
+
+        // Denemede tarayıcı açılmaz.
+        void OpenPage(Uri page)
+        {
+            if (test is null)
+                Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            else
+                FileLog.Write("test", $"Sayfa açılacaktı: {page.AbsoluteUri}");
+        }
+        var switches = new ModuleSwitches(_modules,
+            [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
+                .. plugins.Usable.Select(p => new ModuleChoice(p.Id, p.Name, () => PluginLoader.Create(plugins.Folder, p), IsPlugin: true))], settings.DisabledModules, settings.EnabledPlugins);
+        if (file is not null)
+        {
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins));
+            notices.Changed += _save;
+            state.LyricsChanged += _save;
+            state.LayoutsChanged += _save;
+            state.PagesChanged += _save;
+            switches.Changed += _save;
+            // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
+            state.PanelChanged += open => { if (!open) _save(); };
+        }
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, city) { ShowActivated = test is null };
+        switches.StartEnabled();
+        WarmSettings();
+        if (test is null || test.Contains("flyout"))
+        {
+            var flyout = _flyout = new WindowsFlyout();
+            // Windows'un tek penceresi hem sesi hem parlaklığı gösterir; ada ikisini de gösterebiliyorsa gizlenir.
+            void Update() => flyout.Set(state.Hidden == HideReasons.None && switches.IsOn(VolumeModule.ModuleId) && switches.IsOn(IndicatorContent.ModuleId));
+            state.Changed += _ => Update();
+            switches.Changed += Update;
+            switches.Faulted += Update;
+            Update();
+        }
+        var testModule = new TestModule(test ?? []);
+        _modules.Start(testModule);
+        if (test is not null)
+        {
+            window.Closed += (_, _) => Shutdown();
+            var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
+            source.AddHook(TestWheel);
+            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool _) =>
+            {
+                if (msg == 0x8000 + 7)
+                    window.FocusReply();
+                if (msg == 0x8000 + 8)
+                    OpenSettings();
+                if (msg == 0x8000 + 10)
+                    state.SetHovered(wParam != 0, window.ContentAt(new Point((short)lParam, (short)(lParam >> 16))));
+                if (msg == 0x8000 + 9)
+                    _settingsWindow?.TestDrag((int)wParam, new Point((short)lParam, (short)(lParam >> 16)));
+                if (msg == 0x8000 + 11)
+                    FileLog.Write("test", $"Bırakma {wParam}: {TestDrop.Run(source.Handle, (int)wParam, (ushort)lParam | (lParam >> 16 << 32), Option("dropfiles=")?.Split('|') ?? [])}");
+                return 0;
+            });
+            source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
+            if (test.Contains("covered"))
+                _fullscreen = Watch(state, window);
+            if (test.Contains("open"))
+                state.TogglePinned();
+            return;
+        }
+        _fullscreen = Watch(state, window);
+        _tray = new TrayIcon(state, testModule, OpenSettings, Shutdown);
+        FileLog.Write("app", "Başladı");
+    }
+
+    /// <summary>
+    /// Ayarlar penceresinin ilk açılışı, kodu ve stilleri o an yüklendiği için yavaştır. Ada açılınca
+    /// boş bir anda ekranın dışında bir kez açılıp kapatılır.
+    /// </summary>
+    private async void WarmSettings()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (_settingsWindow is not null)
+                return;
+            var window = _settings!();
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = window.Top = -20000;
+            window.ShowActivated = window.ShowInTaskbar = false;
+            window.ContentRendered += (_, _) => window.Close();
+            window.Show();
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is null)
+        {
+            long start = Stopwatch.GetTimestamp();
+            _settingsWindow = _settings!();
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.ContentRendered += (_, _) =>
+                FileLog.Write("settings", $"Pencere {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms'de açıldı");
+            _settingsWindow.Show();
+        }
+        if (_settingsWindow.WindowState == WindowState.Minimized)
+            _settingsWindow.WindowState = WindowState.Normal;
+        if (_settingsWindow.ShowActivated)
+            _settingsWindow.Activate();
+        // Ada odak almadığı için Windows bu isteği geri çevirebilir, pencere başkalarının arkasında kalır.
+        // Bir an "her zaman üstte" olmak onu odaktan bağımsız olarak en öne getirir.
+        _settingsWindow.Topmost = true;
+        _settingsWindow.Topmost = false;
+    }
+
+    private static FullscreenWatcher Watch(IslandStateMachine state, IslandWindow window) =>
+        new(hidden => state.SetHidden(HideReasons.Fullscreen, hidden),
+            // Sözün durabileceği bant: üst orta, kapalı adanın altı ve iki yanı.
+            (bounds, scale) => IslandPlacement.TopCenter(bounds, scale, 700, 76), state.SetCovered, window.KeepOnTop);
+
+    /// <summary>Modüller, kapalı adada görünmeyen bilgi için boşuna çalışmasın.</summary>
+    private void SendSlots() => _modules!.SetSlots([.. _state!.Layouts.Idle.All.Concat(_state.Layouts.Music.All).Distinct()]);
+
+    /// <summary>
+    /// WPF tekerleği yalnızca gerçek imleç üstündeyken dinler. Deneme kipinde aynı olay WM_APP ile de
+    /// başlatılır (wParam: hareket, lParam: pencere içi konum); böylece imleç oynatılmaz.
+    /// </summary>
+    private static nint TestWheel(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        const int WM_APP = 0x8000;
+        if (msg != WM_APP || HwndSource.FromHwnd(hwnd)?.RootVisual is not UIElement root)
+            return 0;
+        var target = root.InputHitTest(new Point((short)lParam, (short)(lParam >> 16))) ?? root;
+        target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, (int)wParam)
+        {
+            RoutedEvent = Mouse.PreviewMouseWheelEvent,
+        });
+        FileLog.Write("test", $"Tekerlek {wParam}: {target.GetType().Name}");
+        handled = true;
+        return 0;
+    }
+
+    /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu).</summary>
+    private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
+    {
+        switch (msg - 0x8000)
+        {
+            case 1:
+                state.MovePage((int)wParam);
+                break;
+            case 2 when wParam >= 0 && wParam < switches.Choices.Count:
+                string id = switches.Choices[(int)wParam].Id;
+                switches.Set(id, !switches.IsOn(id));
+                break;
+            case 3:
+                state.TogglePinned();
+                break;
+            case 4:
+                test.SendNotification();
+                break;
+            case 6:
+                test.SendLevel(wParam / 100.0);
+                break;
+            case 5 when (state.Current.Menu?.Page ?? state.Current.Page) is { Content.Rows: { } rows } page && wParam >= 0 && wParam < rows.Count && rows[(int)wParam].Peek is { } peek:
+                modules.InvokeAction(page.Key, peek);
+                break;
+        }
+        return 0;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _save?.Invoke();
+        _tray?.Dispose();
+        _fullscreen?.Dispose();
+        _flyout?.Dispose();
+        // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
+        _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+        _singleInstance?.Dispose();
+        base.OnExit(e);
+    }
+}

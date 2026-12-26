@@ -1,0 +1,8 @@
+{
+  "id": "ornek",
+  "name": "Örnek eklenti",
+  "version": "1.0",
+  "api": 1,
+  "file": "Masthead.TestPlugin.dll",
+  "pages": [{ "id": "sayac", "name": "Sayaç", "glyph": "\uE8EF" }]
+}

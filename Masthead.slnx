@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Masthead.App/Masthead.App.csproj" />
+    <Project Path="src/Masthead.Core/Masthead.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Plugins/">
+    <Project Path="src/Plugins/Masthead.Downloads/Masthead.Downloads.csproj" />
+    <Project Path="src/Plugins/Masthead.GHelper/Masthead.GHelper.csproj" />
+    <Project Path="src/Plugins/Masthead.SteelSeries/Masthead.SteelSeries.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Masthead.TestPlugin/Masthead.TestPlugin.csproj" />
+    <Project Path="tests/Masthead.Tests/Masthead.Tests.csproj" />
+  </Folder>
+</Solution>

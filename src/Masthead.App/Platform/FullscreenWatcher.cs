@@ -1,0 +1,195 @@
+using System.Diagnostics;
+using System.Windows.Threading;
+using Masthead.App.Logging;
+using Masthead.Core.Display;
+
+namespace Masthead.App.Platform;
+
+/// <summary>
+/// Ana monitörde tam ekran pencere olup olmadığını izler. Yoklama yapmaz; konum olaylarını
+/// yalnızca öndeki pencerenin (ve adayı gizleyen pencerenin) thread'inden dinler, çünkü genel
+/// dinlenirse her fare hareketi olay üretir.
+/// </summary>
+public sealed class FullscreenWatcher : IDisposable
+{
+    // Pencereler tam ekrana birkaç adımda geçer; ikinci bakış geç değişen stilleri yakalar.
+    private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan RecheckDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>Tüm ekranı kaplayabilen ama uygulama olmayan kabuk pencereleri.</summary>
+    private static readonly HashSet<string> ShellClasses =
+    [
+        "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "XamlExplorerHostIslandWindow",
+        "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow", "TopLevelWindowForOverflowXamlIsland",
+    ];
+
+    private readonly Action<bool> _changed, _coveredChanged;
+    private readonly Action _windowsMoved;
+    private readonly Func<PixelRect, double, PixelRect> _area;
+    private readonly NativeMethods.WinEventProc _callback;
+    private readonly DispatcherTimer _settle = new() { Interval = SettleDelay };
+    private readonly DispatcherTimer _recheck = new() { Interval = RecheckDelay };
+    private readonly nint _foregroundHook;
+    private WindowWatch? _foreground, _hiding;
+
+    /// <param name="area">Monitör ve ölçeğinden, sözün duracağı yer.</param>
+    /// <param name="coveredChanged">O yerde bir pencere var mı.</param>
+    /// <param name="windowsMoved">Öndeki pencere değişti veya oynadı.</param>
+    public FullscreenWatcher(Action<bool> changed, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged, Action windowsMoved)
+    {
+        _changed = changed;
+        _area = area;
+        _coveredChanged = coveredChanged;
+        _windowsMoved = windowsMoved;
+        _callback = OnEvent;
+        _settle.Tick += (_, _) => { _settle.Stop(); Evaluate(); };
+        _recheck.Tick += (_, _) => { _recheck.Stop(); Evaluate(); };
+        _foregroundHook = NativeMethods.HookEvents(
+            NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND, _callback);
+        Evaluate();
+    }
+
+    private void OnEvent(nint hook, uint evt, nint hwnd, int objectId, int childId, uint thread, uint time)
+    {
+        if (evt == NativeMethods.EVENT_SYSTEM_FOREGROUND)
+        {
+            _recheck.Stop();
+            _recheck.Start();
+        }
+        else if (objectId != NativeMethods.OBJID_WINDOW || (hwnd != _foreground?.Hwnd && hwnd != _hiding?.Hwnd))
+        {
+            return;
+        }
+        // Çalışıyorsa yeniden başlatılmaz: pencere sürüklenirken de en geç 120 ms'de bir bakılır.
+        if (!_settle.IsEnabled)
+            _settle.Start();
+    }
+
+    private void Evaluate()
+    {
+        _windowsMoved();
+        nint monitor = NativeMethods.PrimaryMonitor();
+        var (bounds, scale) = NativeMethods.Describe(monitor);
+        _coveredChanged(IsCovered(_area(bounds, scale)));
+        nint front = NativeMethods.GetForegroundWindow();
+        bool wasHidden = _hiding is not null;
+
+        nint hiding;
+        if (IsAppOn(front, monitor))
+            hiding = IsFullscreen(front, bounds) ? front : 0;
+        else // Odak öteki monitörde veya kabukta: video hâlâ açık olabilir.
+            hiding = _hiding is { } h && IsFullscreen(h.Hwnd, bounds) ? h.Hwnd : 0;
+
+        Watch(ref _hiding, hiding, withLifetime: true);
+        Watch(ref _foreground, front == hiding ? 0 : front, withLifetime: false);
+
+        if (wasHidden == (hiding != 0))
+            return;
+        if (hiding != 0)
+            FileLog.Write("fullscreen", $"Gizleniyor: program {ProcessName(hiding)}, sınıf {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
+        _changed(hiding != 0);
+    }
+
+    private static bool IsCovered(PixelRect area)
+    {
+        nint hwnd = NativeMethods.GetTopWindow(0);
+        // Pencereler gezilirken sıra değişebilir; sınır sonsuz döngüyü önler.
+        for (int i = 0; hwnd != 0 && i < 2000; i++, hwnd = NativeMethods.GetWindow(hwnd, NativeMethods.GW_HWNDNEXT))
+        {
+            const nint overlay = NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE;
+            if (NativeMethods.IsWindowVisible(hwnd) && !NativeMethods.IsIconic(hwnd)
+                && (NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE) & overlay) == 0
+                && NativeMethods.GetWindowRect(hwnd, out var rect) && rect.Intersects(area)
+                && !NativeMethods.IsCloaked(hwnd) && !ShellClasses.Contains(NativeMethods.GetClassName(hwnd)))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsAppOn(nint hwnd, nint monitor)
+    {
+        if (hwnd == 0 || NativeMethods.MonitorOf(hwnd) != monitor)
+            return false;
+        NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
+        return pid != Environment.ProcessId && !ShellClasses.Contains(NativeMethods.GetClassName(hwnd));
+    }
+
+    private static bool IsFullscreen(nint hwnd, PixelRect monitor)
+    {
+        if (!NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || NativeMethods.IsCloaked(hwnd))
+            return false;
+        return ReadFacts(hwnd) is { } facts && FullscreenRule.IsFullscreen(facts, monitor);
+    }
+
+    private static WindowFacts? ReadFacts(nint hwnd)
+    {
+        if (!NativeMethods.GetWindowRect(hwnd, out var rect))
+            return null;
+        nint style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_STYLE);
+        return new WindowFacts(rect, NativeMethods.IsZoomed(hwnd),
+            (style & NativeMethods.WS_CAPTION) == NativeMethods.WS_CAPTION,
+            (style & NativeMethods.WS_THICKFRAME) != 0,
+            (NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_TRANSPARENT) != 0);
+    }
+
+    private static string ProcessName(nint hwnd)
+    {
+        NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            return process.ProcessName;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) // Bu arada kapanmış.
+        {
+            return $"pid {pid}";
+        }
+    }
+
+    private void Watch(ref WindowWatch? watch, nint hwnd, bool withLifetime)
+    {
+        if ((watch?.Hwnd ?? 0) == hwnd)
+            return;
+        watch?.Dispose();
+        watch = hwnd == 0 ? null : new WindowWatch(hwnd, _callback, withLifetime);
+    }
+
+    public void Dispose()
+    {
+        _settle.Stop();
+        _recheck.Stop();
+        NativeMethods.UnhookWinEvent(_foregroundHook);
+        _foreground?.Dispose();
+        _hiding?.Dispose();
+        GC.KeepAlive(_callback);
+    }
+
+    private sealed class WindowWatch : IDisposable
+    {
+        private readonly nint _location, _lifetime;
+
+        public WindowWatch(nint hwnd, NativeMethods.WinEventProc callback, bool withLifetime)
+        {
+            Hwnd = hwnd;
+            uint tid = NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
+            // Süreç alınamazsa 0 genel dinleme demektir; o durumda hiç bağlanma.
+            if (tid == 0 || pid == 0)
+                return;
+            _location = NativeMethods.HookEvents(
+                NativeMethods.EVENT_OBJECT_LOCATIONCHANGE, NativeMethods.EVENT_OBJECT_LOCATIONCHANGE, callback, pid, tid);
+            if (withLifetime)
+                _lifetime = NativeMethods.HookEvents(
+                    NativeMethods.EVENT_OBJECT_DESTROY, NativeMethods.EVENT_OBJECT_HIDE, callback, pid, tid);
+        }
+
+        public nint Hwnd { get; }
+
+        public void Dispose()
+        {
+            if (_location != 0)
+                NativeMethods.UnhookWinEvent(_location);
+            if (_lifetime != 0)
+                NativeMethods.UnhookWinEvent(_lifetime);
+        }
+    }
+}

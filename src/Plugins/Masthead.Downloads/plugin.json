@@ -1,0 +1,8 @@
+{
+  "id": "downloads",
+  "name": "İndirmeler",
+  "version": "1.0",
+  "api": 1,
+  "file": "Masthead.Downloads.dll",
+  "pages": [{ "id": "progress", "name": "İndirmeler", "glyph": "\uE896" }]
+}

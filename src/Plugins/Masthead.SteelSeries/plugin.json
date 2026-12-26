@@ -1,0 +1,11 @@
+{
+  "id": "sonar",
+  "name": "SteelSeries",
+  "version": "1.0",
+  "api": 1,
+  "file": "Masthead.SteelSeries.dll",
+  "pages": [
+    { "id": "mixer", "name": "Sonar", "glyph": "\uE9E9" },
+    { "id": "eq", "name": "Sonar EQ", "glyph": "\uE9D9" }
+  ]
+}

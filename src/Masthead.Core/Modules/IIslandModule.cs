@@ -1,0 +1,56 @@
+using Masthead.Core.Content;
+
+namespace Masthead.Core.Modules;
+
+/// <summary>Adaya içerik veren kaynak. Görünüm üretmez, yalnızca veri yayınlar.</summary>
+public interface IIslandModule : IAsyncDisposable
+{
+    string Id { get; }
+
+    /// <summary>
+    /// Modülü çalıştırır. Dönen görev modülün ömrü boyunca sürebilir; arka plan döngüleri
+    /// burada beklenmelidir ki hataları ada tarafından yakalanabilsin. Arayüz thread'inde çağrılmaz.
+    /// </summary>
+    Task StartAsync(IIslandContext context, CancellationToken ct);
+
+    /// <summary>Kullanıcı bu modülün içeriğindeki bir butona bastı.</summary>
+    Task OnActionAsync(string contentId, string actionId, CancellationToken ct);
+
+    /// <summary>Kullanıcı <see cref="IslandReply"/> kutusuna yazıp gönderdi.</summary>
+    Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// Kullanıcı kaydırıcıyı oynatıyor. Çağrılar sırayla gelir; modül yetişemezse ara değerler
+    /// atlanır, son değer her zaman gelir. Modül uyguladığı değeri yeniden yayınlamalıdır.
+    /// </summary>
+    Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>Açık panel göründü veya kapandı. Yoklama gereken modüller yalnızca açıkken okumalı.</summary>
+    Task OnPanelAsync(bool open, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// Kullanıcının kapalı adada seçtiği bilgiler. Panel kapalıyken yalnızca burada olan bilgi
+    /// için yoklama yapılabilir, o da seyrek.
+    /// </summary>
+    Task OnSlotsAsync(IReadOnlyCollection<ClosedSlot> slots, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>Kullanıcı süre çubuğunu bıraktı. Yalnızca <c>CanSeek</c> verildiyse gelir.</summary>
+    Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => Task.CompletedTask;
+}
+
+/// <summary>Modülün adaya erişebildiği tek yer. Her thread'den çağrılabilir.</summary>
+public interface IIslandContext
+{
+    /// <summary>İçeriği ekler; aynı kimlik varsa günceller. Nerede duracağına ada karar verir.</summary>
+    void Publish(IslandContent content);
+
+    /// <summary>İçeriği ve aynı kimlikli bildirimi kaldırır.</summary>
+    void Remove(string contentId);
+
+    /// <summary>Aynı kimlikli bildirim eskisinin yerine geçer.</summary>
+    /// <param name="transient">Ada o an gösteremiyorsa sıraya girmez, atılır.</param>
+    /// <param name="dropWhenHidden">Ada tam ekran yüzünden gizliyse sıraya girmez.</param>
+    void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false, bool dropWhenHidden = false);
+
+    void Log(string message, Exception? error = null);
+}

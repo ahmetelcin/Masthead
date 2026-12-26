@@ -1,0 +1,8 @@
+{
+  "id": "ghelper",
+  "name": "G-Helper",
+  "version": "1.0",
+  "api": 1,
+  "file": "Masthead.GHelper.dll",
+  "pages": [{ "id": "power", "name": "G-Helper", "glyph": "\uE945" }]
+}

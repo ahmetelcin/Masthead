@@ -1,0 +1,102 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Masthead.Core.Content;
+using Masthead.Core.Notifications;
+
+namespace Masthead.Core.State;
+
+/// <summary>Diske kaydedilen kullanıcı tercihleri.</summary>
+/// <param name="Order">Sayfa sırası; o an yayında olmayan içerikler de yerini korur.</param>
+/// <param name="Page">Panelde son açık kalan sayfa.</param>
+/// <param name="Closed">Kapalı adanın bölümleri; hiç kaydedilmediyse <c>null</c>.</param>
+/// <param name="DisabledModules">Kullanıcının kapattıkları. Kapalılar yazılır ki sonradan eklenen modüller açık gelsin.</param>
+/// <param name="EnabledPlugins">Kullanıcının açtığı eklentiler ve kapalı başlayan modüller; yeni gelen kapalı başlar.</param>
+public sealed record IslandSettings(
+    IReadOnlyList<ContentKey> Order,
+    ContentKey? Page,
+    IReadOnlyList<string> DisabledModules,
+    ClosedLayouts? Closed = null,
+    LyricsSettings? Lyrics = null,
+    NoticeSettings? Notices = null,
+    PageChoices? Pages = null,
+    IReadOnlyList<string>? EnabledPlugins = null)
+{
+    public static IslandSettings Empty { get; } = new([], null, []);
+
+    /// <summary>Dosya biçimi; alanlar eksik olabilir.</summary>
+    private sealed record Saved(Key?[]? Order, Key? Page, string?[]? DisabledModules, Slots? ClosedIdle = null, Slots? ClosedMusic = null,
+        string? LyricsMode = null, string? LyricsPlace = null,
+        App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
+        Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null,
+        bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null);
+
+    /// <summary>Adanın sesi yerine Windows'unki.</summary>
+    private const string WindowsTone = "windows";
+
+    private sealed record App(string? Id, string? Name);
+
+    private sealed record Slots(string? Left, string? Center, string? Right)
+    {
+        public static Slots? From(ClosedLayout? layout) => layout is null ? null
+            : new(layout.Left.ToString(), layout.Center.ToString(), layout.Right.ToString());
+
+        /// <summary>Tanınmayan bölüm varsayılana döner.</summary>
+        public ClosedLayout Read(ClosedLayout fallback) =>
+            new(ReadName(Left, fallback.Left), ReadName(Center, fallback.Center), ReadName(Right, fallback.Right));
+    }
+
+    private static T ReadName<T>(string? name, T fallback) where T : struct, Enum =>
+        Enum.TryParse<T>(name, out var value) && Enum.IsDefined(value) ? value : fallback;
+
+    private sealed record Key(string? Module, string? Content)
+    {
+        [JsonIgnore]
+        public ContentKey? Valid => string.IsNullOrEmpty(Module) || string.IsNullOrEmpty(Content) ? null : new(Module, Content);
+    }
+
+    private static readonly JsonSerializerOptions Format = new(JsonSerializerOptions.Web) { WriteIndented = true };
+
+    public string Serialize() => JsonSerializer.Serialize(new Saved(
+        [.. Order.Select(k => new Key(k.ModuleId, k.ContentId))],
+        Page is { } p ? new Key(p.ModuleId, p.ContentId) : null,
+        [.. DisabledModules], Slots.From(Closed?.Idle), Slots.From(Closed?.Music),
+        Lyrics?.Mode.ToString(), Lyrics?.Place.ToString(),
+        Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false,
+        Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []],
+        ShowWindowsBanners: Notices is { HideBanners: false },
+        NoticeTone: Notices is null ? null : Notices.Tone ?? WindowsTone, NoticeVolume: Notices?.Volume.ToString()), Format);
+
+    private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
+
+    private static ContentKey[] Read(Key?[]? keys) => [.. (keys ?? []).Select(k => k?.Valid).OfType<ContentKey>().Distinct()];
+
+    private static string[] Ids(string?[]? ids) => [.. (ids ?? []).OfType<string>().Distinct(StringComparer.Ordinal)];
+
+    /// <returns>Dosya bozuksa <c>null</c>; geçersiz tek tek kayıtlar atlanır.</returns>
+    public static IslandSettings? Parse(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Saved>(json, Format) is { } saved
+                ? new IslandSettings(
+                    Read(saved.Order),
+                    saved.Page?.Valid,
+                    Ids(saved.DisabledModules),
+                    saved.ClosedIdle is null && saved.ClosedMusic is null ? null : new ClosedLayouts(
+                        saved.ClosedIdle?.Read(ClosedLayouts.Default.Idle) ?? ClosedLayouts.Default.Idle,
+                        saved.ClosedMusic?.Read(ClosedLayouts.Default.Music) ?? ClosedLayouts.Default.Music),
+                    saved.LyricsMode is null && saved.LyricsPlace is null ? null : new LyricsSettings(
+                        ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)),
+                    new NoticeSettings([.. (saved.HiddenNoticeApps ?? []).Where(a => !string.IsNullOrEmpty(a?.Id))
+                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText, !saved.ShowWindowsBanners,
+                        saved.NoticeTone == WindowsTone ? null : Notifications.NoticeTone.All.FirstOrDefault(t => t.Id == saved.NoticeTone)?.Id ?? NoticeSettings.DefaultTone,
+                        ReadName(saved.NoticeVolume, NoticeSettings.Default.Volume)),
+                    new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins))
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}

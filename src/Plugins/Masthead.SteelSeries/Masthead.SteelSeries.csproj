@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Windows ses arayüzünün tanımları adayla ortak. -->
+    <Compile Include="..\..\Masthead.App\Platform\CoreAudio.cs" Link="CoreAudio.cs" />
+    <Compile Include="..\..\Masthead.App\Platform\OutputDevices.cs" Link="OutputDevices.cs" />
+  </ItemGroup>
+
+</Project>

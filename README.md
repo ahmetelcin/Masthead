@@ -1,4 +1,4 @@
-# DynamicBaba
+# Masthead
 
 Windows 11 için ekranın üstünde duran, fareyle açılan küçük bir ada. C#, .NET 10, WPF.
 
@@ -82,16 +82,16 @@ tıklamayı engellemez. Ne zaman ve nerede duracağı ayarlardaki **Müzik** bö
 Sözler [LRCLIB](https://lrclib.net)'den alınır. Bunun için oraya yalnızca şarkı ve sanatçı adı gönderilir;
 **Kapalı** seçilirse hiçbir şey gönderilmez. Spotify dışındaki oynatıcılar için söz aranmaz.
 
-Tercihler `%LOCALAPPDATA%\DynamicBaba\settings.json` dosyasındadır.
+Tercihler `%LOCALAPPDATA%\Masthead\settings.json` dosyasındadır.
 
 ## Derleme ve deneme
 
 ```powershell
-dotnet build src/DynamicBaba.App -c Release
-dotnet test tests/DynamicBaba.Tests
+dotnet build src/Masthead.App -c Release
+dotnet test tests/Masthead.Tests
 ```
 
-`DynamicBaba.exe --test song,lyrics,countdown,mixer,fakeapps,open` ayrı bir deneme adası açar. Gerçek modüller adıyla
+`Masthead.exe --test song,lyrics,countdown,mixer,fakeapps,open` ayrı bir deneme adası açar. Gerçek modüller adıyla
 eklenir: `spotify` (müzik), `volume`, `apps`, `battery`, `bluetooth`, `timer`. Eklentiler `plugins=<klasör>` ile gelir.
 
 ## Kaynaklar
