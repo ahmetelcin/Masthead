@@ -51,6 +51,6 @@ public class GoogleCalendarTests
         Assert.Contains("&timeMin=2026-12-28T16:30:00Z&timeMax=2026-12-28T17:30:00Z", GoogleCalendar.ListQuery(Start, Start.AddHours(1), null), StringComparison.Ordinal);
         Assert.EndsWith("&pageToken=a%2Fb%3D", GoogleCalendar.ListQuery(Start, Start, "a/b="), StringComparison.Ordinal);
         string query = GoogleCalendar.SignInQuery("id", "http://127.0.0.1:5/", "s", "c");
-        Assert.Contains("&redirect_uri=http%3A%2F%2F127.0.0.1%3A5%2F&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events&", query, StringComparison.Ordinal);
+        Assert.Contains("&redirect_uri=http%3A%2F%2F127.0.0.1%3A5%2F&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events.owned&", query, StringComparison.Ordinal);
     }
 }

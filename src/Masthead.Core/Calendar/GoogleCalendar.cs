@@ -10,7 +10,8 @@ public sealed record GoogleEvent(CalendarEvent Event, bool Ours);
 /// <summary>Google'a giden ve gelen metinler. Bağlantıyı kurmaz.</summary>
 public static class GoogleCalendar
 {
-    public const string Scope = "https://www.googleapis.com/auth/calendar.events";
+    /// <summary>Yalnızca kullanıcının sahibi olduğu takvimler; başkalarının paylaştıkları dışarıda kalır.</summary>
+    public const string Scope = "https://www.googleapis.com/auth/calendar.events.owned";
     private const string IdPrefix = "google:", Mark = "masthead";
     private const string DayFormat = "yyyy-MM-dd";
 
