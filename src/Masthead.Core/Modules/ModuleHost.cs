@@ -15,6 +15,13 @@ public sealed class ModuleHost(
     Action<string, string, Exception?> log) : IAsyncDisposable
 {
     public static readonly TimeSpan DefaultNotification = TimeSpan.FromSeconds(4);
+
+    /// <summary>Bir modülün bir saniyede gönderebileceği ileti (yayın, bildirim, günlük); aşan kapatılır.</summary>
+    public const int MaxPerSecond = 300;
+    /// <summary>Bir modülün aynı anda yayında tutabileceği içerik.</summary>
+    public const int MaxContents = 100;
+    private const int MaxLogMessage = 1000;
+
     private static readonly TimeSpan MinNotification = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxNotification = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(2);
@@ -105,7 +112,43 @@ public sealed class ModuleHost(
     {
         private readonly CancellationTokenSource _cts = new();
         private readonly LatestWorkQueue _values = new();
-        private int _stopped;
+        private readonly HashSet<string> _published = new(StringComparer.Ordinal);
+        private long _second;
+        private int _stopped, _sent;
+
+        /// <summary>Çok hızlı gönderen modül arayüzü meşgul etmesin; kapatılması öteki hatalarla aynı yoldan olur.</summary>
+        private bool Allowed()
+        {
+            if (_stopped != 0)
+                return false;
+            lock (_published)
+            {
+                long now = Environment.TickCount64;
+                if (now - _second >= 1000)
+                    (_second, _sent) = (now, 0);
+                if (++_sent <= MaxPerSecond)
+                    return true;
+                if (_sent == MaxPerSecond + 1)
+                    _ = Task.Run(() => Guard("Messages", () => throw new Plugins.PluginException(Languages.Texts.Get("module.tooMany"))));
+                return false;
+            }
+        }
+
+        /// <returns>Temizlenmiş içerik; bozuksa <c>null</c>. Listesi okunurken hata veren içerik modülü de adayı da düşürmez.</returns>
+        private IslandContent? Check(IslandContent content)
+        {
+            try
+            {
+                if (ContentRules.Normalize(content) is { } valid)
+                    return valid;
+                host._log(id, "Ignored content with an invalid id", null);
+            }
+            catch (Exception e)
+            {
+                host._log(id, $"Ignored broken content: {e.GetType().Name}", null);
+            }
+            return null;
+        }
 
         // Modül kodu hep havuzda çalışır: içinde beklese bile arayüzü dondurmaz.
         public void Start() => _ = Task.Run(() => Guard("StartAsync", () => module.StartAsync(this, _cts.Token)));
@@ -178,34 +221,46 @@ public sealed class ModuleHost(
 
         public void Publish(IslandContent content)
         {
-            if (ContentRules.Normalize(content) is { } valid)
+            if (!Allowed() || Check(content) is not { } valid)
+                return;
+            lock (_published)
             {
-                // Arayüz kuyruğunda geçen süre konumu geciktirmesin diye an burada alınır.
-                var entry = new ContentEntry(new ContentKey(id, valid.Id), valid, TimeProvider.System.GetTimestamp());
-                Send(() => host._state.Publish(entry));
+                if (_published.Count >= MaxContents && !_published.Contains(valid.Id))
+                {
+                    host._log(id, $"Ignored content: more than {MaxContents} at once", null);
+                    return;
+                }
+                _published.Add(valid.Id);
             }
-            else
-            {
-                Log("Ignored content with an invalid id");
-            }
+            // Arayüz kuyruğunda geçen süre konumu geciktirmesin diye an burada alınır.
+            var entry = new ContentEntry(new ContentKey(id, valid.Id), valid, TimeProvider.System.GetTimestamp());
+            Send(() => host._state.Publish(entry));
         }
 
-        public void Remove(string contentId) => Send(() => host._state.Remove(new ContentKey(id, contentId)));
+        public void Remove(string contentId)
+        {
+            if (contentId is null || !Allowed())
+                return;
+            lock (_published)
+                _published.Remove(contentId);
+            Send(() => host._state.Remove(new ContentKey(id, contentId)));
+        }
 
         public void Notify(IslandContent content, TimeSpan? duration = null, bool transient = false, bool dropWhenHidden = false)
         {
-            if (ContentRules.Normalize(content) is not { } valid)
-            {
-                Log("Ignored a notification with an invalid id");
+            if (!Allowed() || Check(content) is not { } valid)
                 return;
-            }
             var time = duration ?? DefaultNotification;
             time = time < MinNotification ? MinNotification : time > MaxNotification ? MaxNotification : time;
             var entry = new NotificationEntry(new ContentKey(id, valid.Id), valid, time, TimeProvider.System.GetTimestamp());
             Send(() => host._state.Notify(entry, transient, dropWhenHidden));
         }
 
-        public void Log(string message, Exception? error = null) => host._log(id, message, error);
+        public void Log(string message, Exception? error = null)
+        {
+            if (Allowed())
+                host._log(id, message is { Length: > MaxLogMessage } ? message[..MaxLogMessage] + "…" : message ?? "", error);
+        }
 
         private void Send(Action action)
         {

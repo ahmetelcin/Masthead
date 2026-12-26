@@ -3,8 +3,8 @@ using Masthead.Core.Media;
 namespace Masthead.Core.Content;
 
 /// <summary>
-/// Adada gösterilen tek içerik modeli. Yerleşik modüller de ileride pipe'tan bağlanacak
-/// eklentiler de bunu kullanır; bu yüzden yalnızca serileştirilebilir veri taşır.
+/// Adada gösterilen tek içerik modeli. Yerleşik modüller de eklentiler de bunu kullanır;
+/// eklentiler ayrı süreçlere taşınabilsin diye yalnızca serileştirilebilir veri taşır.
 /// </summary>
 /// <param name="PanelOnly">Yalnızca açık panelde sayfa olarak durur, haplarda yer kaplamaz.</param>
 /// <param name="Layout">Sayfanın düzeni; verilmezse içerikte ne varsa ona göre seçilir.</param>

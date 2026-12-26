@@ -1,18 +1,17 @@
 using Masthead.App.Platform;
 using Masthead.Core.Clipboard;
 using Masthead.Core.Modules;
+using Microsoft.Win32;
 
 namespace Masthead.App.Modules;
 
 /// <summary>Son kopyalananlar. Kapatılınca veya ada kapanınca silinir; günlüğe de yazılmaz.</summary>
 public sealed class ClipboardModule(ClipOptions options) : IIslandModule
 {
-    /// <summary>Süresi dolanlar en geç bu kadar gecikmeyle silinir.</summary>
-    private static readonly TimeSpan ExpireCheck = TimeSpan.FromSeconds(20);
-
     private readonly Lock _gate = new();
     private readonly ClipHistory _history = new();
     private ClipboardWatch? _watch;
+    private Timer? _timer;
     private IIslandContext? _context;
     private int? _peeked, _copied;
 
@@ -21,37 +20,71 @@ public sealed class ClipboardModule(ClipOptions options) : IIslandModule
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
         _context = context;
-        _watch = new ClipboardWatch(Add, image => Change(() => _history.Add(image, DateTimeOffset.Now)), m => context.Log(m));
+        using var timer = _timer = new Timer(_ => Expire());
+        _watch = new ClipboardWatch(options, Add, image => Change(() => _history.Add(image, DateTimeOffset.Now)), Skipped, Cleared, m => context.Log(m));
         Change(() => { });
         options.Changed += Expire; // Süre kısalınca beklenmez.
+        SystemEvents.SessionSwitch += OnSession;
         try
         {
-            using var timer = new PeriodicTimer(ExpireCheck);
-            while (await timer.WaitForNextTickAsync(ct))
-                Expire();
+            await Task.Delay(Timeout.Infinite, ct);
         }
         finally
         {
             options.Changed -= Expire;
+            SystemEvents.SessionSwitch -= OnSession;
+            lock (_gate)
+                _timer = null;
         }
     }
 
     private void Add(string text)
     {
-        if (options.Settings.SkipSecrets && ClipSecret.IsIn(text))
-            _context!.Log("Skipped a copy that contains a card number or an access key");
+        if (options.Settings.SkipSecrets && ClipSecret.Find(text) is { } rule)
+            Skipped(rule);
         else
-            Change(() => _history.Add(text, DateTimeOffset.Now));
+            Change(() => _history.Add(text, DateTimeOffset.Now, options.Settings.MaskSuspects && ClipSuspect.IsIn(text)));
+    }
+
+    /// <param name="rule">Günlüğe yalnızca kuralın adı girer.</param>
+    private void Skipped(string rule)
+    {
+        lock (_gate)
+            _history.Leave();
+        _context!.Log($"Skipped a copy, rule: {rule}");
+    }
+
+    private void Cleared()
+    {
+        lock (_gate)
+        {
+            if (!_history.Cleared(DateTimeOffset.Now))
+                return;
+            Show();
+        }
+        _context!.Log("Removed a copy, rule: clipboard-cleared");
+    }
+
+    private void OnSession(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock && options.Settings.ClearOnLock)
+            Change(_history.ClearAll);
     }
 
     private void Expire()
     {
         lock (_gate)
         {
-            if (options.Settings.Lifetime is { } lifetime && _history.Expire(DateTimeOffset.Now - lifetime))
+            if (_history.Expire(DateTimeOffset.Now, options.Settings.Lifetime))
                 Show();
+            else
+                Schedule();
         }
     }
+
+    /// <summary>Yoklama yok: sıradaki silinecek ana kurulur.</summary>
+    private void Schedule() => _timer?.Change(_history.NextEnd(options.Settings.Lifetime) is { } end
+        ? TimeSpan.FromMilliseconds(Math.Max(50, (end - DateTimeOffset.Now).TotalMilliseconds + 50)) : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
     private void Change(Action change)
     {
@@ -64,6 +97,7 @@ public sealed class ClipboardModule(ClipOptions options) : IIslandModule
 
     private void Show()
     {
+        Schedule();
         _context!.Publish(ClipContent.List(_history.Items, _copied, DateTimeOffset.Now));
         if (_history.Find(_peeked) is { } clip)
             _context.Publish(ClipContent.Detail(clip, clip.Id == _copied));
@@ -97,6 +131,8 @@ public sealed class ClipboardModule(ClipOptions options) : IIslandModule
             {
                 if (actionId == ClipContent.CopyAction)
                     copy = _history.Find(id);
+                else if (actionId == ClipContent.KeepAction)
+                    _history.Keep(id);
                 else if (actionId == ClipContent.PinAction)
                     _history.TogglePin(id);
                 else if (actionId == ClipContent.DeleteAction)
@@ -105,7 +141,11 @@ public sealed class ClipboardModule(ClipOptions options) : IIslandModule
             Show();
         }
         if (copy is not null && await _watch!.CopyAsync(copy))
-            Change(() => _copied = copy.Id);
+            Change(() =>
+            {
+                _copied = copy.Id;
+                _history.Leave();
+            });
     }
 
     public ValueTask DisposeAsync()

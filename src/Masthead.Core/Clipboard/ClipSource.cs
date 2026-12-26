@@ -17,14 +17,21 @@ public static class ClipSource
     /// <summary>İpucu ve küçük kutular eklenti penceresinden küçüktür.</summary>
     private const int MinPanelSide = 250;
 
-    /// <summary>Program adında geçenler; boşluklar sayılmaz.</summary>
-    private static readonly string[] PasswordManagers = ["bitwarden", "1password", "keepass", "protonpass", "lastpass", "dashlane", "enpass", "nordpass", "roboform", "keeperpassword"];
+    /// <summary>Başlangıçta listede olan şifre yöneticileri.</summary>
+    public static IReadOnlyList<string> DefaultPrograms { get; } =
+        ["1Password", "Bitwarden", "KeePass", "KeePassXC", "Dashlane", "Enpass", "Keeper Password Manager", "LastPass", "NordPass", "Proton Pass", "RoboForm"];
 
-    public static bool IsPasswordManager(string program)
+    /// <param name="program">Sürecin adı, uzantısız.</param>
+    /// <returns>Adı listedekilerden biriyle başlıyor; yardımcı süreçler de sayılsın diye (<c>1Password-Helper</c>).</returns>
+    public static bool IsListed(string program, IReadOnlyList<string> programs)
     {
-        string name = program.Replace(" ", "", StringComparison.Ordinal);
-        return PasswordManagers.Any(p => name.Contains(p, StringComparison.OrdinalIgnoreCase));
+        string name = Plain(program);
+        return programs.Any(p => Plain(p) is { Length: > 0 } listed
+            // Kısa adla başlayan ilgisiz program çoktur.
+            && (listed.Length < 4 ? name.Equals(listed, StringComparison.OrdinalIgnoreCase) : name.StartsWith(listed, StringComparison.OrdinalIgnoreCase)));
     }
+
+    private static string Plain(string program) => program.Replace(" ", "", StringComparison.Ordinal);
 
     public static bool IsExtension(ReadOnlySpan<byte> url)
     {

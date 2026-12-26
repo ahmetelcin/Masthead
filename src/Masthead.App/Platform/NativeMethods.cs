@@ -130,14 +130,20 @@ internal static partial class NativeMethods
     public static string ProcessName(nint hwnd)
     {
         GetWindowThreadProcessId(hwnd, out uint pid);
+        return ProcessName((int)pid) ?? $"pid {pid}";
+    }
+
+    /// <returns>Bu arada kapandıysa <c>null</c>.</returns>
+    public static string? ProcessName(int pid)
+    {
         try
         {
-            using var process = Process.GetProcessById((int)pid);
+            using var process = Process.GetProcessById(pid);
             return process.ProcessName;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) // Bu arada kapanmış.
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
-            return $"pid {pid}";
+            return null;
         }
     }
 

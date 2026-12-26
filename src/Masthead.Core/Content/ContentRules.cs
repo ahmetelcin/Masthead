@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Masthead.Core.Content;
 
-/// <summary>Modüllerden gelen veriyi adanın çizebileceği sınırlara indirger. Asla hata fırlatmaz.</summary>
+/// <summary>Modüllerden gelen veriyi adanın çizebileceği sınırlara indirger. Verinin kendisi hata fırlatmıyorsa hata fırlatmaz.</summary>
 public static class ContentRules
 {
     public const int MaxId = 64;
@@ -18,6 +18,7 @@ public static class ContentRules
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
     public const int MaxFactText = 24;
+    public const int MaxFiles = 100, MaxPath = 32_767;
     public const double MaxRate = 16;
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);
     public const int MaxPngBytes = 256 * 1024;
@@ -43,10 +44,32 @@ public static class ContentRules
             Rows = Normalize(content.Rows, content.Layout == IslandLayout.Inbox),
             Facts = Normalize(content.Facts),
             Sources = Normalize(content.Sources),
-            Calendar = content.Calendar is { Days.Count: Calendar.CalendarContent.GridDays } calendar ? calendar with { Events = Normalize(calendar.Events, inbox: true) ?? [] } : null,
-            Weather = content.Weather is { } weather ? weather with { Hours = Normalize(weather.Hours, inbox: false) ?? [], Days = Normalize(weather.Days, inbox: false) ?? [] } : null,
+            Layout = Enum.IsDefined(content.Layout) ? content.Layout : IslandLayout.Auto,
+            JoinTo = Normalize(content.JoinTo),
+            CompanionOf = Normalize(content.CompanionOf),
+            Replaces = Normalize(content.Replaces),
+            Calendar = Normalize(content.Calendar),
+            Weather = content.Weather is { } weather ? weather with { Place = Clip(weather.Place, MaxTitle) ?? "", Feels = Clip(weather.Feels, MaxTitle) ?? "", Hours = Normalize(weather.Hours, inbox: false) ?? [], Days = Normalize(weather.Days, inbox: false) ?? [] } : null,
             OfRow = IsValidId(content.OfRow) ? content.OfRow : null,
             Reply = content.Reply is { } reply && IsValidId(reply.Id) ? reply with { Placeholder = Clip(reply.Placeholder, MaxRowText) ?? "" } : null,
+        };
+    }
+
+    private static ContentKey? Normalize(ContentKey? key) => key is { } k && IsValidId(k.ModuleId) && IsValidId(k.ContentId) ? k : null;
+
+    private static IslandCalendar? Normalize(IslandCalendar? calendar)
+    {
+        // Izgara tam altı haftadır; eksik veya boş gün varsa hiç çizilmez.
+        if (calendar?.Days?.Take(Calendar.CalendarContent.GridDays + 1).ToArray() is not { Length: Calendar.CalendarContent.GridDays } days
+            || days.Any(d => d is null || !IsValidId(d.Id)))
+            return null;
+        return calendar with
+        {
+            Month = Clip(calendar.Month, MaxTitle) ?? "",
+            Days = [.. days.Select(d => d with { Label = Clip(d.Label, MaxLabel) ?? "", Name = Clip(d.Name, MaxTitle) ?? "" })],
+            DayTitle = Clip(calendar.DayTitle, MaxTitle) ?? "",
+            Events = Normalize(calendar.Events, inbox: true) ?? [],
+            Empty = Clip(calendar.Empty, MaxTitle) ?? "",
         };
     }
 
@@ -89,6 +112,7 @@ public static class ContentRules
                 Note = Clip(r.Note, MaxRowText),
                 Action = IsValidId(r.Action) ? r.Action : null,
                 Peek = IsValidId(r.Peek) ? r.Peek : null,
+                Files = r.Files?.Where(f => f is { Length: > 0 and <= MaxPath }).Take(MaxFiles).ToArray(),
                 Value = r.Value is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : null,
             })
             .ToArray();

@@ -248,10 +248,32 @@ internal sealed class SettingsWindow : Window
         Heading(Texts.Get("page.clipboard")),
         Tiles(1, [new SettingsTile(Texts.Get("clip.skipSecrets"), "\uE72E", _clips.Settings.SkipSecrets, on => _clips.Set(_clips.Settings with { SkipSecrets = on }))
             { Note = Texts.Get("clip.skipSecretsNote") }]),
+        Tiles(1, [new SettingsTile(Texts.Get("clip.maskSuspects"), "\uED1A", _clips.Settings.MaskSuspects, on => _clips.Set(_clips.Settings with { MaskSuspects = on }))
+            { Note = Texts.Get("clip.maskSuspectsNote") }]),
+        Tiles(1, [new SettingsTile(Texts.Get("clip.clearOnLock"), "\uE7E8", _clips.Settings.ClearOnLock, on => _clips.Set(_clips.Settings with { ClearOnLock = on }))
+            { Note = Texts.Get("clip.clearOnLockNote") }]),
         Note(Texts.Get("clip.keep")),
         Chips(Texts.Get("clip.keep"), [(ClipKeep.TenMinutes, Texts.Get("clip.keepMinutes")), (ClipKeep.Hour, Texts.Get("clip.keepHour")), (ClipKeep.Day, Texts.Get("clip.keepDay")), (ClipKeep.UntilClosed, Texts.Get("clip.keepAll"))],
             _clips.Settings.Keep, v => _clips.Set(_clips.Settings with { Keep = v })),
-        Note(Texts.Get("clip.keepNote")));
+        Note(Texts.Get("clip.keepNote")),
+        ClipPrograms());
+
+    /// <summary>Listedekiler ve kapatılan hazır olanlar; altında, eklenebilecek açık programlar.</summary>
+    private StackPanel ClipPrograms()
+    {
+        var listed = _clips.Settings.Programs;
+        SettingsTile Tile(string name, bool on) => new(name, null, on, add =>
+        {
+            _clips.Set(_clips.Settings with { Programs = add ? [.. listed, name] : [.. listed.Where(p => p != name)] });
+            Rebuild();
+        });
+        string[] open = [.. NativeMethods.WindowProcesses().Where(id => id != Environment.ProcessId).Select(NativeMethods.ProcessName).OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase).Where(p => !ClipSource.IsListed(p, listed) && !ClipSource.IsListed(p, ClipSource.DefaultPrograms)).Order(StringComparer.CurrentCultureIgnoreCase)];
+        return Stack(
+            Note(Texts.Get("clip.programs")),
+            Tiles(3, ClipSource.DefaultPrograms.Union(listed).Select(p => Tile(p, listed.Contains(p)))),
+            open.Length == 0 ? new StackPanel() : Stack(Note(Texts.Get("clip.programsOpen")), Tiles(3, open.Select(p => Tile(p, false)))));
+    }
 
     private StackPanel BrokenPlugins()
     {

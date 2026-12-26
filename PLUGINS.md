@@ -36,6 +36,11 @@ A plugin must therefore not write to its own folder; keep its data elsewhere.
 This catches a plugin that was replaced without your knowledge. It doesn't make a plugin you approved safe, and it doesn't
 protect against malware that already runs under your account, which could change the island's settings too.
 
+A plugin can send at most 300 messages (contents, notifications, log lines) a second and keep 100 contents at once. Texts and lists
+that are too long are cut, and broken content is ignored. A plugin that sends faster is turned off.
+
+There is no permission list: code that runs inside the island could get around it. See [SECURITY.md](SECURITY.md).
+
 ## Languages
 
 A plugin carries its own texts: `Languages/en.json` and one more file per language. In `plugin.json`, `name` is the English

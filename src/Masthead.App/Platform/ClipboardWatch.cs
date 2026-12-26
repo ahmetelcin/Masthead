@@ -21,22 +21,26 @@ internal sealed partial class ClipboardWatch : IDisposable
     /// <summary>Programlar bir kopyalamada panoyu art arda birkaç kez yazabilir.</summary>
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(120);
 
-    /// <summary>Şifre yöneticilerinin "bunu kaydetme" işaretleri; ilk ikisinin varlığı yeter.</summary>
+    /// <summary>"Bunu kaydetme" işaretleri. İlk ikisinin varlığı yeter, öteki ikisi 0 ise geçerlidir.</summary>
     private static readonly uint Excluded = RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"),
         Ignored = RegisterClipboardFormatW("Clipboard Viewer Ignore");
-    private const string AllowFormat = "CanIncludeInClipboardHistory", PngFormat = "PNG";
+    private const string AllowFormat = "CanIncludeInClipboardHistory", CloudFormat = "CanUploadToCloudClipboard", PngFormat = "PNG";
 
     private readonly Action<string> _text;
     private readonly Action<ClipImage> _image;
-    private readonly Action<string> _log;
+    private readonly Action<string> _skipped, _log;
+    private readonly Action _cleared;
+    private readonly ClipOptions _options;
     private readonly Dispatcher _dispatcher;
     private uint _own;
-    private bool _private;
+    private bool _program, _extension;
 
+    /// <param name="skipped">Geçmişe girmeyen kopyanın takıldığı kural.</param>
+    /// <param name="cleared">Pano boşaltıldı.</param>
     /// <param name="log">Yalnızca hatanın türü yazılır, kopyalanan şey asla.</param>
-    public ClipboardWatch(Action<string> text, Action<ClipImage> image, Action<string> log)
+    public ClipboardWatch(ClipOptions options, Action<string> text, Action<ClipImage> image, Action<string> skipped, Action cleared, Action<string> log)
     {
-        (_text, _image, _log) = (text, image, log);
+        (_options, _text, _image, _skipped, _cleared, _log) = (options, text, image, skipped, cleared, log);
         var ready = new TaskCompletionSource<Dispatcher>();
         var thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "Clipboard" };
         thread.SetApartmentState(ApartmentState.STA);
@@ -55,7 +59,8 @@ internal sealed partial class ClipboardWatch : IDisposable
             {
                 if (msg == ClipboardUpdate)
                 {
-                    _private |= PrivateWindow(); // Okunana kadar kapanmış olabilir.
+                    _program |= FromListed(); // Okunana kadar kapanmış olabilir.
+                    _extension |= ExtensionPanel();
                     settle.Stop();
                     settle.Start();
                 }
@@ -102,22 +107,37 @@ internal sealed partial class ClipboardWatch : IDisposable
 
     private void Read()
     {
-        bool hidden = _private || PrivateWindow();
-        _private = false;
-        if (GetClipboardSequenceNumber() == _own || IsClipboardFormatAvailable(Excluded) || IsClipboardFormatAvailable(Ignored))
+        bool program = _program || FromListed(), extension = _extension || ExtensionPanel();
+        _program = _extension = false;
+        if (GetClipboardSequenceNumber() == _own)
             return;
+        // Kurallar sırayla; ilk uyan geçerlidir. İçerik ancak hepsi geçilince okunur.
+        if (IsClipboardFormatAvailable(Excluded) || IsClipboardFormatAvailable(Ignored))
+        {
+            _skipped("marked-private");
+            return;
+        }
+        if (CountClipboardFormats() == 0)
+        {
+            _cleared();
+            return;
+        }
         try
         {
-            if (System.Windows.Clipboard.GetDataObject() is not { } data || Forbidden(data))
+            if (System.Windows.Clipboard.GetDataObject() is not { } data)
                 return;
-            if (hidden || data.GetDataPresent(ClipSource.UrlFormat) && data.GetData(ClipSource.UrlFormat) is MemoryStream url && ClipSource.IsExtension(url.ToArray()))
+            if (Forbidden(data, AllowFormat) || Forbidden(data, CloudFormat))
+                _skipped("marked-private");
+            else if (program)
+                _skipped("program");
+            else if (extension || data.GetDataPresent(ClipSource.UrlFormat) && data.GetData(ClipSource.UrlFormat) is MemoryStream url && ClipSource.IsExtension(url.ToArray()))
+                _skipped("browser-extension");
+            else if (data.GetDataPresent(DataFormats.UnicodeText))
             {
-                _log("Skipped a copy from a password manager or browser extension");
-                return;
-            }
-            if (data.GetDataPresent(DataFormats.UnicodeText))
-            {
-                if (data.GetData(DataFormats.UnicodeText) is string text)
+                // Kimi program panoyu boş yazıyla temizler.
+                if (data.GetData(DataFormats.UnicodeText) is not string { Length: > 0 } text)
+                    _cleared();
+                else
                     _text(text);
             }
             else if (ReadImage(data) is { } image)
@@ -132,22 +152,23 @@ internal sealed partial class ClipboardWatch : IDisposable
     }
 
     /// <summary>Program, geçmişe girmesin diye 0 yazmış; okunamayan değer de öyle sayılır.</summary>
-    private static bool Forbidden(IDataObject data)
+    private static bool Forbidden(IDataObject data, string format)
     {
-        if (!data.GetDataPresent(AllowFormat))
+        if (!data.GetDataPresent(format))
             return false;
-        return data.GetData(AllowFormat) is not MemoryStream { Length: >= sizeof(int) } stream || BitConverter.ToInt32(stream.ToArray()) == 0;
+        return data.GetData(format) is not MemoryStream { Length: >= sizeof(int) } stream || BitConverter.ToInt32(stream.ToArray()) == 0;
     }
 
     /// <summary>
-    /// Önde şifre yöneticisi var. Firefox da kopyanın kaynağını yazmaz; öndeki penceresinde eklentininki açıksa oradan
-    /// gelmiş sayılır.
+    /// Panoyu yazan veya öndeki program kullanıcının listesinde. İkisine de bakılır: kimi program panoyu yardımcı süreciyle yazar.
     /// </summary>
-    private static bool PrivateWindow()
+    private bool FromListed() => new[] { GetClipboardOwner(), NativeMethods.GetForegroundWindow() }
+        .Any(w => w != 0 && ClipSource.IsListed(NativeMethods.ProcessName(w), _options.Settings.Programs));
+
+    /// <summary>Firefox kopyanın kaynağını yazmaz; öndeki penceresinde eklentininki açıksa oradan gelmiş sayılır.</summary>
+    private static bool ExtensionPanel()
     {
         nint front = NativeMethods.GetForegroundWindow();
-        if (ClipSource.IsPasswordManager(NativeMethods.ProcessName(front)))
-            return true;
         for (nint panel = 0; (panel = FindWindowExW(0, panel, ClipSource.PanelClass, null)) != 0;)
         {
             if (NativeMethods.IsWindowVisible(panel) && GetWindow(panel, Owner) == front
@@ -212,6 +233,12 @@ internal sealed partial class ClipboardWatch : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial uint GetClipboardSequenceNumber();
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetClipboardOwner();
+
+    [LibraryImport("user32.dll")]
+    private static partial int CountClipboardFormats();
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint FindWindowExW(nint parent, nint after, string className, string? title);
