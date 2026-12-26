@@ -47,8 +47,8 @@ public static partial class UpdateRules
         }
     }
 
-    /// <summary>Derlemenin sürümü: <c>1.2.0+9cb9ec1</c>.</summary>
-    public static Version ParseProduct(string? text) => ParseTag(text?.Split('+')[0])?.Version ?? new Version(0, 0, 0);
+    /// <summary>Derlemenin sürümü: <c>1.2.0+9cb9ec1</c>. Kurulum dosyasında sonu boşlukla doldurulur.</summary>
+    public static Version ParseProduct(string? text) => ParseTag(text?.Split('+')[0].TrimEnd())?.Version ?? new Version(0, 0, 0);
 
     /// <summary>Exe'nin içindeki sürüm imzanın kapsamındadır: imzalı eski bir exe yeni etiketle sunulsa da kurulmaz.</summary>
     public static bool Fits(Version inside, Version offered, Version current) => inside == offered && inside > current;

@@ -12,23 +12,24 @@ namespace Masthead.App.Updates;
 internal sealed class UpdateException(string message) : Exception(message);
 
 /// <summary>
-/// Günde bir kez GitHub'daki son sürüme bakar. İndirilen exe'nin özeti, imzası ve içindeki sürüm tutmazsa dosya silinir,
-/// kurulmaz. İnen sürüm uygulama kapanırken yerine konur: çalışan exe'nin adı değiştirilebilir. Yalnızca arayüz thread'inden kullanılır.
+/// Günde bir kez GitHub'daki son sürüme bakar. İndirilen kurulum programının özeti, imzası ve içindeki sürüm tutmazsa dosya
+/// silinir, kurulmaz. Uygulama kapanırken sessizce çalıştırılır. Yalnızca arayüz thread'inden kullanılır.
 /// </summary>
 internal sealed class Updater
 {
-    private const string Repo = "https://github.com/ahmetelcin/Masthead", ExeName = "Masthead.exe";
+    private const string Repo = "https://github.com/ahmetelcin/Masthead", SetupName = "Masthead-Setup.exe";
     private const long MaxExe = 500L * 1024 * 1024;
     private const int MaxText = 4096;
     private static readonly TimeSpan DownloadTime = TimeSpan.FromMinutes(20), CheckTime = TimeSpan.FromSeconds(30);
 
     private readonly HttpClient _http = new() { Timeout = Timeout.InfiniteTimeSpan };
-    private readonly string _exe = Environment.ProcessPath!;
     private readonly string? _file;
+    private readonly string _setup;
     private readonly string _latest = "https://api.github.com/repos/ahmetelcin/Masthead/releases/latest", _files = Repo + "/releases/download", _key = UpdateKey.PublicKey;
     private readonly TimeSpan _startDelay = TimeSpan.FromSeconds(30), _tick = TimeSpan.FromMinutes(5);
     private UpdateState _state;
     private DateTimeOffset _retryAt;
+    private (string Hash, string Signature)? _checked;
     private bool _ready, _restart;
 
     /// <param name="file">Son bakılan zamanın yazıldığı dosya; <c>null</c> ise saklanmaz.</param>
@@ -37,6 +38,7 @@ internal sealed class Updater
     public Updater(string? file, UpdateMode mode, string? testHost = null, string? testKey = null)
     {
         (_file, Mode) = (file, mode);
+        _setup = Path.Combine(Path.GetDirectoryName(file) ?? Path.GetTempPath(), "update", SetupName);
         bool testing = false;
 #if DEBUG
         if (testHost is not null && testKey is not null)
@@ -45,9 +47,9 @@ internal sealed class Updater
             _startDelay = _tick = TimeSpan.FromSeconds(1);
         }
 #endif
-        Current = UpdateRules.ParseProduct(FileVersionInfo.GetVersionInfo(_exe).ProductVersion);
-        // Geliştirme derlemesi exe ve DLL'lerdir; tek exe ile değiştirilirse bozulur.
-        IsAvailable = _key.Length > 0 && !File.Exists(Path.Combine(AppContext.BaseDirectory, "Masthead.dll")) && (testing || file is not null);
+        Current = UpdateRules.ParseProduct(FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).ProductVersion);
+        // Kaldırma programı yalnızca kurulan kopyanın yanındadır; elle derlenen kopya kendini güncellemez.
+        IsAvailable = _key.Length > 0 && File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe")) && (testing || file is not null);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"Masthead/{Current}"); // GitHub bunu şart koşar.
         _state = UpdateState.Parse(Read(file));
     }
@@ -75,7 +77,7 @@ internal sealed class Updater
     /// <summary>Yeni sürüm sorulur; o an gösterilemiyorsa <c>false</c>.</summary>
     public Func<Version, bool> Ask { get; init; } = _ => false;
 
-    /// <summary>Uygulamayı kapatır; <see cref="Finish"/> yenisini yerine koyup açar.</summary>
+    /// <summary>Uygulamayı kapatır; <see cref="Finish"/> yenisini kurdurur.</summary>
     public Action Close { get; init; } = () => { };
 
     public event Action? Changed;
@@ -96,9 +98,8 @@ internal sealed class Updater
         if (!IsAvailable)
             return;
         await Task.Delay(_startDelay);
-        // Yeni sürüm bir süre çalıştı; öncekine gerek kalmadı.
-        Delete(Old);
-        Delete(New);
+        // Yeni sürüm bir süre çalıştı; kurulum dosyasına gerek kalmadı.
+        Delete(_setup);
         using var timer = new PeriodicTimer(_tick);
         do
         {
@@ -185,10 +186,12 @@ internal sealed class Updater
         try
         {
             using var stop = new CancellationTokenSource(DownloadTime);
-            string address = $"{_files}/{release.Tag}/{ExeName}";
+            string address = $"{_files}/{release.Tag}/{SetupName}";
             string hash = await TextAsync(address + ".sha256", stop.Token), signature = await TextAsync(address + ".sig", stop.Token);
-            await FileAsync(address, New, stop.Token);
+            Directory.CreateDirectory(Path.GetDirectoryName(_setup)!);
+            await FileAsync(address, _setup, stop.Token);
             await Task.Run(() => Verify(hash, signature, release.Version), stop.Token);
+            _checked = (hash, signature);
             _ready = true;
             Report(Texts.Format("update.ready", ("version", release.Version)));
             return true;
@@ -208,15 +211,15 @@ internal sealed class Updater
         {
             Busy = false;
         }
-        Delete(New);
+        Delete(_setup);
         Report(problem);
         return false;
     }
 
     private void Verify(string hash, string signature, Version offered)
     {
-        var check = UpdateSignature.Verify(New, hash, signature, _key);
-        var inside = UpdateRules.ParseProduct(FileVersionInfo.GetVersionInfo(New).ProductVersion);
+        var check = UpdateSignature.Verify(_setup, hash, signature, _key);
+        var inside = UpdateRules.ParseProduct(FileVersionInfo.GetVersionInfo(_setup).ProductVersion);
         bool fits = UpdateRules.Fits(inside, offered, Current);
         if (check == UpdateCheck.Valid && fits)
             return;
@@ -231,58 +234,32 @@ internal sealed class Updater
     }
 
     /// <summary>
-    /// Uygulama kapanırken en son çağrılır. Tek exe, içindeki kitaplıkları çalışırken kendi dosyasından okur; dosya
-    /// değiştikten sonra yapılacak iş kalmamalı.
+    /// Uygulama kapanırken en son çağrılır. Kurulum programı bu kopyanın kapanmasını bekler; kullanıcı kurdurduysa bitince
+    /// uygulamayı kendisi açar.
     /// </summary>
-    /// <param name="args">Kullanıcı kurdurduysa yeniden açılırken verilecekler.</param>
-    public void Finish(string[] args)
+    public void Finish()
     {
-        if (!_ready)
+        if (!_ready || _checked is not { } known)
             return;
-        // Aşağıda gerekecek kitaplıklar şimdiden yüklensin.
-        using var self = Process.GetCurrentProcess();
-        var start = new ProcessStartInfo(_exe, args) { UseShellExecute = false };
-        bool swapped = Swap();
-        if (!_restart)
-            return;
+        // Kurulum yarıda kalırsa her açılışta yeniden denenmesin; yarın yine bakılır.
+        Save(_state with { Checked = DateTimeOffset.Now, Tag = null });
         try
         {
-            Process.Start(start)?.Dispose();
+            // İndikten sonra değiştirilmiş olabilir: kilitlenir, yeniden denetlenir ve kilitliyken başlatılır.
+            using var held = new FileStream(_setup, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (UpdateSignature.Verify(_setup, known.Hash, known.Signature, _key) != UpdateCheck.Valid)
+            {
+                FileLog.Write("update", "The update was refused: it changed after the download");
+                return;
+            }
+            string[] args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", .. _restart ? Array.Empty<string>() : ["/NOSTART"]];
+            Process.Start(new ProcessStartInfo(_setup, args) { UseShellExecute = false })?.Dispose();
         }
-        catch (Win32Exception) when (swapped)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            File.Move(Old, _exe, overwrite: true);
-            Process.Start(start)?.Dispose();
+            FileLog.Write("update", $"Couldn't start the installer: {e.GetType().Name}");
         }
     }
-
-    private bool Swap()
-    {
-        try
-        {
-            File.Move(_exe, Old, overwrite: true);
-            try
-            {
-                File.Move(New, _exe);
-            }
-            catch
-            {
-                File.Move(Old, _exe);
-                throw;
-            }
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            FileLog.Write("update", $"Couldn't replace the program: {e.GetType().Name}");
-            Save(_state with { Checked = DateTimeOffset.Now, Tag = null }); // Her açılışta yeniden denenmesin.
-            return false;
-        }
-    }
-
-    private string New => _exe + ".new";
-
-    private string Old => _exe + ".old";
 
     private async Task<string> TextAsync(string address, CancellationToken ct)
     {
@@ -341,7 +318,7 @@ internal sealed class Updater
         }
     }
 
-    /// <summary>Eski kopya hâlâ kapanıyor olabilir; silinemezse sonraki açılışta silinir.</summary>
+    /// <summary>Kurulum programı hâlâ kapanıyor olabilir; silinemezse sonraki açılışta silinir.</summary>
     private static void Delete(string path)
     {
         try

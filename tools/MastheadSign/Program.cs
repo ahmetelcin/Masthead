@@ -36,7 +36,7 @@ static int Usage()
 {
     Console.Error.WriteLine("Usage:");
     Console.Error.WriteLine("  MastheadSign keygen [--key <path>] [--source <UpdateKey.cs>]");
-    Console.Error.WriteLine("  MastheadSign sign <Masthead.exe> [--key <path>] [--no-key-check]");
+    Console.Error.WriteLine("  MastheadSign sign <Masthead-Setup.exe> [--key <path>] [--no-key-check]");
     return 2;
 }
 

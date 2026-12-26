@@ -88,6 +88,15 @@ The sign-in token, the iCal address and events kept on the island are stored enc
 Time-synced lyrics for the song playing in Spotify, in the second menu or in a small pill that doesn't block clicks. They come
 from [LRCLIB](https://lrclib.net), which receives only the song and artist names. If you turn lyrics off, nothing is sent.
 
+## Install and uninstall
+
+`Masthead-Setup.exe` installs Masthead for your Windows account only. It asks nothing and doesn't need administrator rights or
+.NET. Windows may show "Windows protected your PC", because the file has no paid publisher certificate: choose **More info**, then
+**Run anyway**. Download it only from this repository's releases.
+
+To uninstall, use **Installed apps** in Windows Settings. The Windows notification sounds, hidden Windows pop-ups and microphones
+that Masthead muted go back to how they were. You're asked whether to delete your settings and plugins too.
+
 ## Updates
 
 Once a day Masthead asks GitHub for the newest version. Under **General** in the settings, choose whether it asks you first,
@@ -112,13 +121,14 @@ dotnet test tests/Masthead.Tests
 
 Settings are stored in `%LOCALAPPDATA%\Masthead\settings.json`.
 
-**Release build:** one `Masthead.exe` that also runs without .NET installed. The version is in `Masthead.App.csproj`.
+**Installer:** needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or later. This creates `artifacts/Masthead-Setup.exe`,
+which also works without .NET installed. The version is in `Masthead.App.csproj`.
 
 ```powershell
-dotnet publish src/Masthead.App -c Release -r win-x64 -o artifacts/release
+installer/build.ps1
 ```
 
-`tools/MastheadSign` creates the signing key (`keygen`) and signs the exe (`sign`). The key is encrypted with a passphrase and
+`tools/MastheadSign` creates the signing key (`keygen`) and signs the installer (`sign`). The key is encrypted with a passphrase and
 can't be saved inside a git repository. A fork that publishes its own updates needs its own key and address.
 
 **Google sign-in (optional):** create an OAuth client of type **Desktop app** in Google Cloud, then save its JSON as

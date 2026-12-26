@@ -24,11 +24,10 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
-  <!-- Yayınlanan tek exe: dotnet publish src/Masthead.App -c Release -r win-x64. .NET kurulu olması gerekmez. -->
+  <!-- Kurulum programının paketlediği klasör: installer/build.ps1. .NET kurulu olması gerekmez. Tek exe kitaplıkları
+       kendi dosyasından belleğe açtığı için daha çok bellek kullanıyordu. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>

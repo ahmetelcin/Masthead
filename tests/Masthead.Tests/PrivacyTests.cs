@@ -93,4 +93,14 @@ public class PrivacyTests
         m.Publish(PrivacyContent.Page, PrivacyContent.Build([Zoom])!);
         Assert.Equal(SensorUse.Camera, m.Current.Sensors);
     }
+
+    [Fact]
+    public void Uninstalling_unmutes_only_what_the_island_muted()
+    {
+        var mute = new MicMute(["ours"], ["late"]);
+        var changes = mute.Release([new("ours", true), new("late", true), new("theirs", true, Default: true), new("open", false)]);
+        Assert.Equal(["late", "ours"], changes.Keys.Order());
+        Assert.DoesNotContain(true, changes.Values);
+        Assert.Empty(mute.Held);
+    }
 }

@@ -27,7 +27,7 @@ rule. It can also be cleared when the screen locks (off by default).
 from a plugin is limited in size, number and speed; broken content is dropped, and a plugin that sends too much is turned off.
 
 **Updates.** An update is installed only if its SHA-256 hash and Ed25519 signature match the public key built into the app, and the
-version inside the signed file is the one offered and newer than yours. So someone who takes over the download page can't install
+version inside the signed file is the one offered and newer than yours. The file is checked again right before it runs. So someone who takes over the download page can't install
 their own program, or bring back an old version. The private key is kept offline, encrypted, and not on GitHub.
 
 **Crash reports** leave out error messages, because those can contain file names or text. Nothing is sent without you.

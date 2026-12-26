@@ -73,7 +73,9 @@ public partial class App : System.Windows.Application
         return plugins;
     }
 
+    /// <summary>Süreç bitene kadar tutulur: kurulum programı buna bakarak bekler.</summary>
     private Mutex? _singleInstance;
+    private QuitSignal? _quitSignal;
     private IslandStateMachine? _state;
     private ModuleHost? _modules;
     private Func<SettingsWindow>? _settings;
@@ -85,11 +87,16 @@ public partial class App : System.Windows.Application
     private Updater? _updater;
     private SetupFlow? _setup;
     private bool _quitting;
-    private string[] _args = [];
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is [ResetArgument, ..])
+        {
+            WindowsReset.Run(e.Args.ElementAtOrDefault(1));
+            Shutdown();
+            return;
+        }
         WaitForPrevious(e.Args);
         // Deneme kipi: tray simgesi olmadan, sahte içeriklerle ayrı bir ada açar.
         // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" ve "sonar" gerçek modülleri çalıştırır.
@@ -101,13 +108,14 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        _quitSignal = new QuitSignal(test is null ? @"Local\Masthead.Quit" : @"Local\Masthead.Test.Quit", () => Dispatcher.BeginInvoke(Quit));
+
         // Saydam pencerede WPF her kareyi ekran kartından geri okur. Bu kadar küçük bir pencerede
         // yazılımsal çizim daha ucuz: ölçümde animasyon CPU'su ~%40, özel bellek ~%70 azaldı.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
         string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
-        _args = e.Args;
         var crash = new CrashFile(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "crash.txt") : Option("crashfile="));
         AppDomain.CurrentDomain.UnhandledException += (_, a) =>
         {
@@ -447,6 +455,8 @@ public partial class App : System.Windows.Application
     }
 
     private const string RestartArgument = "--restart";
+    /// <summary>Kaldırma programı verir.</summary>
+    private const string ResetArgument = "--reset-windows";
 
     /// <summary>Yenisi, bu kopya kapanıp ayarları yazana kadar bekler.</summary>
     private void Restart(string[] args)
@@ -488,8 +498,9 @@ public partial class App : System.Windows.Application
         _flyout?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
-        _singleInstance?.Dispose();
+        _quitSignal?.Dispose();
         base.OnExit(e);
-        _updater?.Finish(RestartArgs(_args));
+        _updater?.Finish();
+        GC.KeepAlive(_singleInstance);
     }
 }

@@ -39,6 +39,16 @@ public sealed class MicMute(IEnumerable<string> held, IEnumerable<string> owed)
         return changes;
     }
 
+    /// <summary>Uygulama kaldırılırken: yalnızca adanın susturdukları açılır.</summary>
+    /// <inheritdoc cref="Set"/>
+    public IReadOnlyDictionary<string, bool> Release(IReadOnlyList<Mic> mics)
+    {
+        var changes = mics.Where(m => m.Muted && (_held.Contains(m.Id) || _owed.Contains(m.Id))).ToDictionary(m => m.Id, _ => false, StringComparer.Ordinal);
+        _held.Clear();
+        _owed.Clear();
+        return changes;
+    }
+
     /// <summary>Düzenli çağrılır: takılan mikrofonu da susturur, dışarıdan açılana uyar.</summary>
     /// <inheritdoc cref="Set"/>
     public IReadOnlyDictionary<string, bool> Step(IReadOnlyList<Mic> mics)

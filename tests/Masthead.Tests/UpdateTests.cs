@@ -84,6 +84,7 @@ public sealed class UpdateTests : IDisposable
         Assert.False(UpdateRules.Fits(old, old, now));
         Assert.False(UpdateRules.Fits(now, now, now));
         Assert.Equal(next, UpdateRules.ParseProduct("1.2.0+13056c9"));
+        Assert.Equal(next, UpdateRules.ParseProduct("1.2.0        "));
         Assert.Equal(new Version(0, 0, 0), UpdateRules.ParseProduct(null));
     }
 

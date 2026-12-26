@@ -35,6 +35,10 @@ internal sealed class Microphones(string? file)
         Changed?.Invoke();
     }
 
+    /// <summary>Adanın susturduklarını açar; kullanıcının kendi susturduğuna dokunmaz.</summary>
+    /// <exception cref="COMException">Aygıt o anda çıkarıldı.</exception>
+    public void Release() => Run(_mute.Release);
+
     private bool? Run(Func<IReadOnlyList<Mic>, IReadOnlyDictionary<string, bool>> decide)
     {
         lock (_gate)
