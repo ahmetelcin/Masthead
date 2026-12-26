@@ -296,3 +296,67 @@ public class UnderTests
         Assert.Equal("", ToastXml.Parse("<toast/>").Scenario);
     }
 }
+
+public class NoticeToneTests
+{
+    private static NoticeBurst Burst(bool rings) => new("n1", [new(1, new("chat", "Sohbet"), "", "", DateTimeOffset.UnixEpoch, Rings: rings)]);
+
+    [Theory]
+    [InlineData("<toast/>", true)]
+    [InlineData("<toast><audio/></toast>", true)]
+    [InlineData("<toast><audio silent='false'/></toast>", true)]
+    [InlineData("<toast><audio silent='true'/></toast>", false)]
+    [InlineData("<toast><audio src='ms-winsoundevent:Notification.IM'/></toast>", true)]
+    [InlineData("<toast><audio src='ms-winsoundevent:Notification.Looping.Call2'/></toast>", false)]
+    [InlineData("<toast><audio src='ms-appx:///ding.wav'/></toast>", false)]
+    [InlineData("<toast scenario='reminder'/>", true)]
+    [InlineData("<toast scenario='incomingCall'/>", false)]
+    [InlineData("<toast scenario='alarm'/>", false)]
+    public void Only_the_standard_windows_sound_is_replaced(string xml, bool standard) =>
+        Assert.Equal(standard, ToastXml.Parse(xml).PlaysStandardSound);
+
+    [Fact]
+    public void Rings_once_for_a_flood_and_never_for_a_silent_notice()
+    {
+        Assert.True(NoticeTone.Rings([Burst(false), Burst(true)], null));
+        Assert.False(NoticeTone.Rings([Burst(true)], TimeSpan.FromSeconds(1)));
+        Assert.True(NoticeTone.Rings([Burst(true)], TimeSpan.FromSeconds(3)));
+        Assert.False(NoticeTone.Rings([Burst(false)], null));
+        Assert.False(NoticeTone.Rings([], null));
+    }
+
+    [Fact]
+    public void Volume_changes_samples_but_not_the_header()
+    {
+        byte[] wav = [.. Enumerable.Repeat((byte)7, 44), .. BitConverter.GetBytes((short)-1000), .. BitConverter.GetBytes((short)500)];
+        byte[] half = NoticeTone.Scale(wav, 0.5);
+        Assert.Equal(wav[..44], half[..44]);
+        Assert.Equal((-500, 250), (BitConverter.ToInt16(half, 44), BitConverter.ToInt16(half, 46)));
+    }
+
+    [Theory]
+    [InlineData(null, "uclu-pes")]
+    [InlineData("jeton", "jeton")]
+    [InlineData("silinmis", "uclu-pes")]
+    [InlineData("windows", null)]
+    public void Saved_tone_is_read(string? saved, string? expected)
+    {
+        string json = saved is null ? "{}" : $$"""{"noticeTone":"{{saved}}","noticeVolume":"High"}""";
+        var read = IslandSettings.Parse(json)!.Notices!;
+        Assert.Equal(expected, read.Tone);
+        Assert.Equal(read, IslandSettings.Parse(new IslandSettings([], null, [], Notices: read).Serialize())!.Notices! with { Hidden = read.Hidden });
+    }
+
+    [Fact]
+    public void Every_tone_has_a_16_bit_mono_recording()
+    {
+        Assert.Contains(NoticeTone.All, t => t.Id == NoticeSettings.DefaultTone);
+        string folder = Path.Combine(AppContext.BaseDirectory, "Tones");
+        Assert.Equal(NoticeTone.All.Select(t => t.Id).Order(StringComparer.Ordinal), Directory.GetFiles(folder).Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal));
+        Assert.All(Directory.GetFiles(folder), f =>
+        {
+            byte[] wav = File.ReadAllBytes(f);
+            Assert.Equal((1, 16, "data"), (wav[22], wav[34], System.Text.Encoding.ASCII.GetString(wav, 36, 4)));
+        });
+    }
+}

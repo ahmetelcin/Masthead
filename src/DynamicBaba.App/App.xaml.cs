@@ -80,6 +80,7 @@ public partial class App : System.Windows.Application
         AppDomain.CurrentDomain.UnhandledException += (_, a) =>
         {
             WindowsBanner.Release();
+            WindowsTones.Release();
             FileLog.Write("app", "Beklenmeyen hata", a.ExceptionObject as Exception);
         };
         TaskScheduler.UnobservedTaskException += (_, a) =>
@@ -93,6 +94,8 @@ public partial class App : System.Windows.Application
         string? path = test is null ? SettingsFile.DefaultPath : Option("settings=");
         var file = path is null ? null : new SettingsFile(path);
         var settings = file?.Load() ?? IslandSettings.Empty;
+        // "tonefile=dosya" verilmeyen denemede Windows'un seslerine dokunulmaz.
+        WindowsTones.Start(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "windows-tones.json") : Option("tonefile="));
         // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
         string? pluginFolder = test is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicBaba", "plugins") : Option("plugins=");
         var plugins = pluginFolder is null ? new PluginList("", []) : Plugins(pluginFolder);

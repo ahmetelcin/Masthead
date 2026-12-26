@@ -158,6 +158,11 @@ public sealed class SettingsWindow : Window
             Tiles(1, [new SettingsTile("Metni gizle", "\uED1A", _notices.Settings.HideText, on => _notices.Set(_notices.Settings with { HideText = on }))
                 { Note = "Gönderen ve mesaj yerine yalnızca uygulamanın adı görünür" }]),
             Note("Windows'ta Rahatsız etmeyin açıkken ada da bildirim göstermez; gelenler Bildirimler sayfasında birikir."),
+            Heading("Bildirim sesi"),
+            Chips("Bildirim sesi", [(null, "Windows'un sesi"), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v => SetTone(_notices.Settings with { Tone = v })),
+            Heading("Ses düzeyi"),
+            Chips("Ses düzeyi", [(NoticeVolume.Low, "Kısık"), (NoticeVolume.Medium, "Orta"), (NoticeVolume.High, "Yüksek")], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })),
+            Note("Seçince duyarsın. Yalnızca Windows'un standart bildirim sesinin yerine geçer; kendi sesini çalan uygulamalar, aramalar ve alarmlar değişmez."),
             Heading("Bildirimi görünecek uygulamalar"),
             apps.Count == 0 ? Note("Henüz bildirim gönderen uygulama yok; gönderdikçe burada listelenir.")
                 : Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>
@@ -165,6 +170,13 @@ public sealed class SettingsWindow : Window
                     if (on != _notices.Settings.Shows(app.Id))
                         _notices.Set(_notices.Settings.Toggle(app));
                 }))));
+    }
+
+    private void SetTone(NoticeSettings settings)
+    {
+        _notices.Set(settings);
+        if (settings.Tone is { } tone)
+            TonePlayer.Play(tone, settings.Volume);
     }
 
     private StackPanel Programs() => Stack(

@@ -3,8 +3,12 @@ namespace DynamicBaba.Core.Notifications;
 /// <param name="Hidden">Bildirimi adada hiç görünmeyen uygulamalar.</param>
 /// <param name="HideText">Gönderen ve metin yerine yalnızca uygulamanın adı.</param>
 /// <param name="HideBanners">Windows'un kendi balonu görünmez, bildirimi yalnızca ada gösterir.</param>
-public sealed record NoticeSettings(IReadOnlyList<NoticeApp> Hidden, bool HideText = false, bool HideBanners = true)
+/// <param name="Tone">Windows'un standart sesinin yerine çalan <see cref="NoticeTone"/>; <c>null</c> ise Windows'unki çalar.</param>
+public sealed record NoticeSettings(IReadOnlyList<NoticeApp> Hidden, bool HideText = false, bool HideBanners = true,
+    string? Tone = NoticeSettings.DefaultTone, NoticeVolume Volume = NoticeVolume.Medium)
 {
+    public const string DefaultTone = "uclu-pes";
+
     public static NoticeSettings Default { get; } = new([]);
 
     public bool Shows(string appId) => !Hidden.Any(a => a.Id == appId);

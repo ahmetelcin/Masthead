@@ -28,7 +28,10 @@ public sealed record IslandSettings(
         string? LyricsMode = null, string? LyricsPlace = null,
         App?[]? HiddenNoticeApps = null, bool HideNoticeText = false,
         Key?[]? HiddenInSmall = null, Key?[]? HiddenInBig = null, string?[]? EnabledPlugins = null,
-        bool ShowWindowsBanners = false);
+        bool ShowWindowsBanners = false, string? NoticeTone = null, string? NoticeVolume = null);
+
+    /// <summary>Adanın sesi yerine Windows'unki.</summary>
+    private const string WindowsTone = "windows";
 
     private sealed record App(string? Id, string? Name);
 
@@ -60,7 +63,8 @@ public sealed record IslandSettings(
         Lyrics?.Mode.ToString(), Lyrics?.Place.ToString(),
         Notices is null ? null : [.. Notices.Hidden.Select(a => new App(a.Id, a.Name))], Notices?.HideText ?? false,
         Keys(Pages?.HiddenInSmall), Keys(Pages?.HiddenInBig), [.. EnabledPlugins ?? []],
-        ShowWindowsBanners: Notices is { HideBanners: false }), Format);
+        ShowWindowsBanners: Notices is { HideBanners: false },
+        NoticeTone: Notices is null ? null : Notices.Tone ?? WindowsTone, NoticeVolume: Notices?.Volume.ToString()), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -84,7 +88,9 @@ public sealed record IslandSettings(
                     saved.LyricsMode is null && saved.LyricsPlace is null ? null : new LyricsSettings(
                         ReadName(saved.LyricsMode, LyricsSettings.Default.Mode), ReadName(saved.LyricsPlace, LyricsSettings.Default.Place)),
                     new NoticeSettings([.. (saved.HiddenNoticeApps ?? []).Where(a => !string.IsNullOrEmpty(a?.Id))
-                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText, !saved.ShowWindowsBanners),
+                        .Select(a => new NoticeApp(a!.Id!, a.Name ?? a.Id!)).DistinctBy(a => a.Id)], saved.HideNoticeText, !saved.ShowWindowsBanners,
+                        saved.NoticeTone == WindowsTone ? null : Notifications.NoticeTone.All.FirstOrDefault(t => t.Id == saved.NoticeTone)?.Id ?? NoticeSettings.DefaultTone,
+                        ReadName(saved.NoticeVolume, NoticeSettings.Default.Volume)),
                     new PageChoices(Read(saved.HiddenInSmall), Read(saved.HiddenInBig)), Ids(saved.EnabledPlugins))
                 : null;
         }

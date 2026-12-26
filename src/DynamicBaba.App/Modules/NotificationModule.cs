@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using DynamicBaba.App.Platform;
@@ -24,6 +25,8 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
     private IIslandContext? _context;
     private uint? _peeked, _copied;
     private string? _error;
+    private bool _ringing;
+    private long? _rangAt;
     private IReadOnlyList<RecentToast> _recent = [];
     private IReadOnlySet<uint> _readable = new HashSet<uint>();
 
@@ -44,12 +47,15 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
 
         options.Changed += OnOptions;
         WindowsBanner.Reopen();
+        WindowsTones.Reopen();
         try
         {
             using var timer = new PeriodicTimer(_reader.CanWatch ? Watch : Poll);
             bool again = true;
             do
             {
+                // Bildirimin sesli olup olmadığı ancak veritabanından bilinir; o yoksa Windows'un sesi kalır.
+                _ringing = WindowsTones.Set(silent: _reader.CanWatch && options.Settings.Tone is not null);
                 // Veritabanı dinleyiciden biraz önce değişebilir; bir sonraki turda bir kez daha okunur.
                 bool changed = _reader.Changed();
                 if (changed || again)
@@ -83,6 +89,11 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
                 Withdraw(gone);
             // Rahatsız etmeyin açıkken gelenler yalnızca sayfada birikir.
             bool quiet = fresh.Count > 0 && DoNotDisturb.IsOn;
+            if (!quiet && _ringing && settings.Tone is { } tone && NoticeTone.Rings(fresh, _rangAt is { } at ? Stopwatch.GetElapsedTime(at) : null))
+            {
+                _rangAt = Stopwatch.GetTimestamp();
+                TonePlayer.Play(tone, settings.Volume);
+            }
             foreach (var burst in quiet ? [] : fresh.Reverse())
             {
                 if (NoticeContent.Buttons(burst, new(ModuleId, burst.ContentId), settings) is { } buttons)
@@ -290,6 +301,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
     public ValueTask DisposeAsync()
     {
         WindowsBanner.Release();
+        WindowsTones.Release();
         _reader?.Dispose();
         return ValueTask.CompletedTask;
     }

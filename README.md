@@ -19,6 +19,10 @@ Her biri ayarlardaki **Programlar** bölümünden açılıp kapatılır.
 | G-Helper (eklenti) | Güç modu, ısı, fanlar, sonraki mod |
 | Bluetooth | Bağlı aygıtlar ve pilleri; Pil açıksa onun sayfasında |
 
+Bildirim gelince ada kendi sesini çalar (ayarlarda on ses, ya da Windows'unki). Bunun için Windows'un standart bildirim
+sesleri ada açıkken "Yok" yapılır, kapanınca geri konur; ada çökerse sonraki açılışta düzelir. Kendi sesini çalan
+uygulamalara, aramalara ve alarmlara dokunulmaz.
+
 Şarkı varken adanın tamamı kapağın rengini alır, çalarken panel müzik sayfasıyla açılır.
 
 Panelde tekerlek sayfa değiştirir; sağdaki noktalara da tıklanabilir. Sayfayı sıralamak için noktasını

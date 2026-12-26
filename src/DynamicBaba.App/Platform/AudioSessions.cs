@@ -109,6 +109,8 @@ internal sealed class AudioSessions
     /// <returns>Programın kimliği; gösterilmeyecekse <c>null</c>.</returns>
     private static string? Describe(int pid)
     {
+        if (pid == Environment.ProcessId)
+            return null; // Adanın bildirim sesi.
         try
         {
             using var process = Process.GetProcessById(pid);

@@ -19,8 +19,9 @@ public sealed record ToastTarget(string Label, ToastActivation Activation, strin
 public sealed record ToastReply(string InputId, string Placeholder, string Argument);
 
 /// <summary>Bildirimin kendi tanımındaki tıklama hedefi ve düğmeler.</summary>
+/// <param name="PlaysStandardSound">Windows'un standart bildirim sesiyle gelir; sessiz, kendi sesi olan veya sürekli çalan değil.</param>
 /// <param name="Scenario">Uygulamanın seçtiği tür (ör. <c>reminder</c>); normal bildirimde boş.</param>
-public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Buttons, ToastReply? Reply = null, string Scenario = "")
+public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Buttons, ToastReply? Reply = null, string Scenario = "", bool PlaysStandardSound = true)
 {
     public static ToastXml Empty { get; } = new(null, []);
 
@@ -59,7 +60,19 @@ public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Bu
         return new ToastXml(
             Target("", (string?)root.Attribute("activationType"), (string?)root.Attribute("launch") ?? ""),
             [.. actions.Where(a => a.Input is null && a.Target!.Label.Length > 0 && (clear || a.Target.Activation == ToastActivation.Uri)).Select(a => a.Target!)],
-            reply, (string?)root.Attribute("scenario") ?? "");
+            reply, (string?)root.Attribute("scenario") ?? "", IsStandard(root));
+    }
+
+    private static bool IsStandard(XElement root)
+    {
+        const string windows = "ms-winsoundevent:Notification.";
+        // Aramanın ve alarmın sesi yazılmasa da süreklidir.
+        if ((string?)root.Attribute("scenario") is "incomingCall" or "alarm")
+            return false;
+        var audio = root.Element("audio");
+        return !string.Equals((string?)audio?.Attribute("silent"), "true", StringComparison.OrdinalIgnoreCase)
+            && (audio?.Attribute("src") is not { Value: { Length: > 0 } src }
+                || src.StartsWith(windows, StringComparison.OrdinalIgnoreCase) && !src.StartsWith(windows + "Looping", StringComparison.OrdinalIgnoreCase));
     }
 
     private static ToastTarget? Target(string? label, string? type, string? argument) => type switch

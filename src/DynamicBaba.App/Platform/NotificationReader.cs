@@ -126,8 +126,16 @@ internal sealed class NotificationReader : IDisposable
         var reply = _activator.Resolve(appId, toast.Reply, package);
         return new Entry(
             new AppNotice(source.Id, new NoticeApp(appId, name), lines.Count > 0 ? lines[0] : "", string.Join(" ", lines.Skip(1)), source.CreationTime,
-                icon, open is not null, [.. buttons.Select(b => b.Label)], reply is null ? null : toast.Reply!.Placeholder),
+                icon, open is not null, [.. buttons.Select(b => b.Label)], reply is null ? null : toast.Reply!.Placeholder,
+                toast.PlaysStandardSound && !IsSilenced(appId)),
             open, [.. buttons.Select(b => b.Press!)], reply);
+    }
+
+    /// <summary>Windows ayarlarında bu uygulamanın bildirim sesi kapatılmış.</summary>
+    private static bool IsSilenced(string appId)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\{appId}");
+        return key?.GetValue("SoundFile") is "";
     }
 
     private static string? PackageFolder(AppInfo? info)
