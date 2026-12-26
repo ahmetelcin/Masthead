@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using Masthead.App.Platform;
 using Masthead.Core.Calendar;
 using Masthead.Core.Modules;
@@ -10,12 +11,13 @@ using Microsoft.Win32;
 namespace Masthead.App.Modules;
 
 /// <summary>
-/// Windows takvimi ve kullanıcının bağladığı iCal takvimi. Onlara hiçbir şey yazmaz; internete yalnızca bağlantı
-/// verildiyse, yalnızca o adrese çıkar. Kullanıcının adadan ekledikleri bu bilgisayarda durur.
+/// Windows takvimi, kullanıcının bağladığı iCal takvimi ve giriş yaptıysa Google Takvim'i. İnternete yalnızca bağlantı
+/// verildiyse veya giriş yapıldıysa çıkar. Yalnızca Google'a, yalnızca kullanıcı isteyince yazar; Masthead'in
+/// eklemediği hiçbir etkinliği silmez. Yalnızca adaya eklenenler bu bilgisayarda durur.
 /// </summary>
 /// <param name="ownFile">Adadan eklenen etkinliklerin şifreli dosyası; <c>null</c> ise saklanmaz.</param>
-/// <param name="openPage">Google Takvim sayfasını tarayıcıda açar.</param>
-internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<Uri> openPage) : IIslandModule
+/// <param name="openPage">Giriş yapılmamışken Google Takvim sayfasını tarayıcıda açar.</param>
+internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, string? ownFile, Action<Uri> openPage) : IIslandModule
 {
     private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(30), OpenRefresh = TimeSpan.FromMinutes(5), Retry = TimeSpan.FromMinutes(1), NoticeTime = TimeSpan.FromSeconds(10);
     /// <summary>Zamanlayıcı birkaç ms erken uyanabilir.</summary>
@@ -34,7 +36,14 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
     private DateOnly _selected = Today;
     private long _readAt;
     private TimeSpan _readAgain;
-    private int _notices, _attempt;
+    private string? _problem;
+    private GoogleEvent[] _google = [];
+    /// <summary>Google'dan silinenler; iCal bağlantısı onları saatlerce daha verebilir.</summary>
+    private readonly HashSet<(string, long, long)> _deleted = [];
+    private DateOnly? _googleMonth;
+    private long _googleAt;
+    private TimeSpan _googleAgain;
+    private int _notices, _attempt, _googleEdits;
     private volatile bool _open;
 
     public string Id => CalendarContent.ModuleId;
@@ -46,6 +55,7 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
         _context = context;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("calendar-client/1.0");
         link.Changed += Wake;
+        google.Changed += OnAccount;
         SystemEvents.TimeChanged += OnTimeChanged;
         lock (_gate)
             Show();
@@ -54,7 +64,7 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
             // Bildirimler ve sayfa, yavaş bir bağlantıyı beklemesin.
             if (_online is null && link.Address is not null)
                 await ReadEventsAsync();
-            await DownloadAsync(ct);
+            await Task.WhenAll(DownloadAsync(ct), ReadGoogleAsync(ct));
             await ReadEventsAsync();
             await _wake.WaitAsync(NextWake(), ct);
         }
@@ -87,6 +97,156 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
         if (link.Address == address)
             link.Report(status);
     }
+
+    private void OnAccount()
+    {
+        lock (_gate)
+        {
+            (_google, _googleMonth) = ([], null);
+            _googleEdits++;
+            Show();
+        }
+        Wake();
+    }
+
+    private async Task ReadGoogleAsync(CancellationToken ct)
+    {
+        while (google.SignedIn)
+        {
+            DateOnly shown;
+            int edits;
+            lock (_gate)
+            {
+                shown = new DateOnly(_selected.Year, _selected.Month, 1);
+                edits = _googleEdits;
+                if (shown == _googleMonth && Stopwatch.GetElapsedTime(_googleAt) < (_open && _googleAgain > OpenRefresh ? OpenRefresh : _googleAgain))
+                    return;
+            }
+            string status;
+            TimeSpan again;
+            GoogleEvent[]? events = null;
+            try
+            {
+                events = await FetchAsync(shown, ct);
+                if (events is null)
+                    return; // İzin kaldırılmış; hesap bunu söyledi.
+                (status, again) = ("Bağlı", Refresh);
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
+            {
+                bool refused = (e as HttpRequestException)?.StatusCode == HttpStatusCode.Forbidden;
+                (status, again) = (refused ? "Google Takvim isteği kabul etmiyor." : "Google Takvim'e şu an ulaşılamıyor, yeniden denenecek.", refused ? Refresh : Retry);
+                _context!.Log($"Google Takvim okunamadı: {GoogleAccount.Reason(e)}");
+            }
+            lock (_gate)
+            {
+                // Okurken ekleme, silme veya çıkış yapıldıysa bu liste eskidir.
+                if (edits != _googleEdits)
+                    continue;
+                (_google, _googleMonth, _googleAt, _googleAgain) = (events ?? _google, shown, Stopwatch.GetTimestamp(), again);
+            }
+            google.Report(status);
+            return;
+        }
+    }
+
+    /// <summary>Görünen ayın altı haftası ile bugün ve yarın.</summary>
+    private async Task<GoogleEvent[]?> FetchAsync(DateOnly shown, CancellationToken ct)
+    {
+        var (first, today) = (CalendarContent.GridStart(shown), Today);
+        bool covered = today >= first && today.AddDays(2) <= first.AddDays(CalendarContent.GridDays);
+        var events = new List<GoogleEvent>();
+        foreach (var (from, days) in covered ? [(first, CalendarContent.GridDays)] : new[] { (first, CalendarContent.GridDays), (today, 2) })
+        {
+            string? page = null;
+            do
+            {
+                if (await google.SendAsync(HttpMethod.Get, GoogleCalendar.ListQuery(Midnight(from), Midnight(from.AddDays(days)), page), null, ct) is not { } answer)
+                    return null;
+                if (answer.Status != HttpStatusCode.OK)
+                    throw new HttpRequestException(null, null, answer.Status);
+                (var read, page) = GoogleCalendar.Read(answer.Text);
+                events.AddRange(read);
+            }
+            while (page is not null);
+        }
+        return [.. events.DistinctBy(e => e.Event.Id)];
+    }
+
+    /// <summary>Google'a ekler. Ulaşılamazsa etkinlik adada kalır, yazılan kaybolmaz.</summary>
+    private async Task AddToGoogleAsync(CalendarEvent added, CancellationToken ct)
+    {
+        string reason;
+        try
+        {
+            var answer = await google.SendAsync(HttpMethod.Post, "", GoogleCalendar.AddBody(added, added.Id), ct);
+            // 409: ilk istek ulaşmış, yanıtı kaybolmuş.
+            if (answer?.Status is HttpStatusCode.OK or HttpStatusCode.Conflict)
+            {
+                lock (_gate)
+                {
+                    _google = [.. _google, new(GoogleCalendar.Added(added, added.Id), Ours: true)];
+                    _googleEdits++;
+                    _own.Remove(added.Id);
+                    Show();
+                }
+                return;
+            }
+            reason = answer?.Status.ToString() ?? "giriş yok";
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            reason = GoogleAccount.Reason(e);
+        }
+        _context!.Log($"Google'a eklenemedi: {reason}");
+        ShowFailure("Google'a eklenemedi", $"{added.Title} adada duruyor");
+    }
+
+    private async Task RemoveFromGoogleAsync(string googleId, CancellationToken ct)
+    {
+        GoogleEvent? removed;
+        lock (_gate)
+            removed = _google.FirstOrDefault(e => e.Ours && GoogleCalendar.GoogleId(e.Event.Id) == googleId);
+        if (removed is null)
+            return;
+        string reason;
+        try
+        {
+            var answer = await google.SendAsync(HttpMethod.Delete, $"/{Uri.EscapeDataString(googleId)}", null, ct);
+            // 404 ve 410: Google'dan zaten silinmiş.
+            if (answer?.Status is HttpStatusCode.NoContent or HttpStatusCode.OK or HttpStatusCode.NotFound or HttpStatusCode.Gone)
+            {
+                lock (_gate)
+                {
+                    _google = [.. _google.Where(e => e.Event.Id != removed.Event.Id)];
+                    _googleEdits++;
+                    _deleted.Add(Same(removed.Event));
+                    Show();
+                }
+                return;
+            }
+            reason = answer?.Status.ToString() ?? "giriş yok";
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            reason = GoogleAccount.Reason(e);
+        }
+        _context!.Log($"Google'dan silinemedi: {reason}");
+        ShowFailure("Google'dan silinemedi", removed.Event.Title);
+    }
+
+    /// <summary>Menü açıkken hap görünmez; sorun yazı kutusunda da yazar.</summary>
+    private void ShowFailure(string title, string text)
+    {
+        lock (_gate)
+        {
+            (_problem, _attempt) = ($"{title}: {text}", _attempt + 1);
+            Show();
+            _context!.Notify(CalendarContent.Failed(title, text, ++_notices), NoticeTime);
+        }
+    }
+
+    private static (string, long, long) Same(CalendarEvent e) => (e.Title, e.Start.UtcTicks, e.End.UtcTicks);
 
     private async Task ReadEventsAsync()
     {
@@ -121,12 +281,15 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
     /// <summary>Kilit altında çağrılır.</summary>
     private void Show()
     {
-        // Aynı etkinlik birkaç yerden gelebilir. Takvimden gelen önce: adadan silinse de orada kalacağı için silme düğmesi olmaz.
-        _events = [.. _read.Concat(_own.All).DistinctBy(e => (e.Title, e.Start.UtcTicks, e.End.UtcTicks))];
-        string empty = _events.Length > 0 || _online is not null ? "Etkinlik yok"
+        // Aynı etkinlik birkaç yerden gelebilir. Google'dan gelen önce: Masthead'in eklediği oradan silinebilir. Takvimden gelen,
+        // adadakinden önce: adadan silinse de orada kalacağı için silme düğmesi olmaz.
+        _events = [.. _google.Select(e => e.Event).Concat(_read.Where(e => !_deleted.Contains(Same(e)))).Concat(_own.All).DistinctBy(Same)];
+        string empty = _events.Length > 0 || _online is not null || google.SignedIn && _googleMonth is not null ? "Etkinlik yok"
+            : google.SignedIn ? "Google Takvim okunuyor…"
             : link.Address is null ? "Etkinlik yok. Google Takvim'i Ayarlar › Genel'den bağlayabilirsin."
             : link.Status;
-        _context!.Publish(CalendarContent.Build(_events, _selected, _selected, DateTimeOffset.Now, empty, _own.All.Select(e => e.Id).ToHashSet(StringComparer.Ordinal), _attempt));
+        var own = _own.All.Select(e => e.Id).Concat(_google.Where(e => e.Ours).Select(e => e.Event.Id)).ToHashSet(StringComparer.Ordinal);
+        _context!.Publish(CalendarContent.Build(_events, _selected, _selected, DateTimeOffset.Now, empty, own, _attempt, _problem));
     }
 
     private TimeSpan NextWake()
@@ -138,6 +301,7 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
         TimeSpan?[] waits =
         [
             Refresh, // Windows takvimi de ara sıra okunur.
+            google.SignedIn ? _googleAgain - Stopwatch.GetElapsedTime(_googleAt) : null,
             link.Address is null ? null : _readAgain - Stopwatch.GetElapsedTime(_readAt),
             CalendarReminders.Next(events, now),
             // Başlayan etkinlik artık "sıradaki" değildir; gece yarısı "bugün" değişir.
@@ -150,11 +314,13 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
 
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
+        if (CalendarContent.Removed(actionId) is { } removed && GoogleCalendar.GoogleId(removed) is { } googleId)
+            return RemoveFromGoogleAsync(googleId, ct);
         lock (_gate)
         {
-            if (CalendarContent.Removed(actionId) is { } removed)
+            if (CalendarContent.Removed(actionId) is { } own)
             {
-                if (!_own.Remove(removed))
+                if (!_own.Remove(own))
                     _context!.Log("Etkinlik silinemedi");
                 Show();
                 return Task.CompletedTask;
@@ -176,11 +342,12 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
         return Task.CompletedTask;
     }
 
-    public Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct)
+    public async Task OnReplyAsync(string contentId, string replyId, string text, CancellationToken ct)
     {
         CalendarEvent? added;
         lock (_gate)
         {
+            _problem = null;
             added = EventEntry.Parse(text, _selected, DateTime.Now, Guid.NewGuid().ToString("N"));
             if (added is null || !_own.Add(added))
             {
@@ -191,14 +358,19 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
             else
             {
                 // Eklenen, başka bir gündeyse de hemen görünsün.
+                _deleted.Remove(Same(added));
                 (_selected, _attempt) = (DateOnly.FromDateTime(added.Start.LocalDateTime), 0);
             }
             Show();
         }
         if (added is not null && replyId == CalendarContent.GoogleReply)
-            openPage(EventEntry.GooglePage(added));
+        {
+            if (google.SignedIn)
+                await AddToGoogleAsync(added, ct);
+            else
+                openPage(EventEntry.GooglePage(added));
+        }
         Wake();
-        return Task.CompletedTask;
     }
 
     /// <summary>Bu aya dönünce bugün, başka ayda ilk gün seçilir.</summary>
@@ -213,7 +385,7 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
         {
             // Kapanınca bugüne döner; bir dahaki açılışta eski bir gün görünmez.
             if (!open)
-                _selected = Today;
+                (_selected, _problem, _attempt) = (Today, null, 0);
         }
         Wake();
         return Task.CompletedTask;
@@ -240,6 +412,7 @@ internal sealed class CalendarModule(CalendarLink link, string? ownFile, Action<
     public ValueTask DisposeAsync()
     {
         link.Changed -= Wake;
+        google.Changed -= OnAccount;
         SystemEvents.TimeChanged -= OnTimeChanged;
         _http.Dispose();
         return ValueTask.CompletedTask;

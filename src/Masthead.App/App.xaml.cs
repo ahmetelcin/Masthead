@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -133,6 +134,11 @@ public partial class App : System.Windows.Application
         drops.Attach(window, state, ShelfContent.Page);
 
         var calendar = new CalendarLink(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "calendar.bin") : Option("calendarfile="));
+        // Denemede gerçek Google hesabı kullanılmaz; "googlehost=adres" sahte bir sunucuya bağlanır, izin sayfasını tarayıcısız açar.
+        string? googleHost = Option("googlehost=");
+        var google = new GoogleAccount(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "google.bin") : Option("googlefile="),
+            test is null ? GoogleClient.Load() : googleHost is null ? null : new GoogleClient("deneme", "deneme"),
+            page => { if (googleHost is null) OpenPage(page); else _ = new HttpClient().GetAsync(page); }, googleHost);
         var city = new WeatherCity(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "weather.json") : Option("weatherfile="));
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
@@ -140,7 +146,7 @@ public partial class App : System.Windows.Application
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
             () => Dispatcher.BeginInvoke(state.Close), drops,
-            () => new CalendarModule(calendar, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
+            () => new CalendarModule(calendar, google, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
             () => new WeatherModule(city, Option("weatherhost=")));
 
         // Denemede tarayıcı açılmaz.
@@ -165,7 +171,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, city) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         if (test is null || test.Contains("flyout"))

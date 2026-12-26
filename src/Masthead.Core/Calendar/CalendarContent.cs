@@ -8,7 +8,7 @@ public static class CalendarContent
 {
     public const string ModuleId = "calendar", ContentId = "month";
     public const string PreviousAction = "previous", NextAction = "next", TodayAction = "today";
-    /// <summary>Yazılanı hem adaya ekleyen hem Google Takvim'de açan yanıt.</summary>
+    /// <summary>Yazılanı Google Takvim'e ekleyen yanıt; giriş yapılmamışsa adaya ekler ve Google'ın sayfasını açar.</summary>
     public const string GoogleReply = "google";
     /// <summary>Altı hafta: her ay sığar, sayfanın boyu değişmez.</summary>
     public const int GridDays = 42;
@@ -31,8 +31,9 @@ public static class CalendarContent
     /// <param name="empty">Seçili günde etkinlik yokken yazan.</param>
     /// <param name="own">Adadan eklenmiş, silinebilen etkinliklerin kimlikleri.</param>
     /// <param name="attempt">Artınca yazı kutusu yenilenir ve yazılanın neden eklenmediğini söyler.</param>
+    /// <param name="problem">Yazı kutusunda örnek yerine görünen sorun.</param>
     public static IslandContent Build(IReadOnlyCollection<CalendarEvent> events, DateOnly shown, DateOnly selected, DateTimeOffset now, string empty = "Etkinlik yok",
-        IReadOnlySet<string>? own = null, int attempt = 0)
+        IReadOnlySet<string>? own = null, int attempt = 0, string? problem = null)
     {
         var today = DateOnly.FromDateTime(now.LocalDateTime);
         var start = GridStart(shown);
@@ -44,7 +45,7 @@ public static class CalendarContent
         return new IslandContent(ContentId, "Takvim", Icon: Icon, PanelOnly: true, Layout: IslandLayout.Calendar,
             Facts: next is null ? null : [new(ClosedSlot.Event, $"{Time(next.Start)} {next.Title}", Icon)])
         {
-            Reply = new IslandReply($"add{attempt}", attempt == 0 ? "19:30 maç, yarın 15:00 dişçi…" : "Adını da yaz: 15:00 toplantı"),
+            Reply = new IslandReply($"add{attempt}", problem ?? (attempt == 0 ? "19:30 maç, yarın 15:00 dişçi…" : "Adını da yaz: 15:00 toplantı")),
             Calendar = new IslandCalendar(shown.ToString("MMMM yyyy", Turkish), [.. days], (selected == today ? "Bugün · " : "") + selected.ToString("d MMMM dddd", Turkish), [.. rows], empty)
             {
                 IsCurrent = (shown.Year, shown.Month) == (today.Year, today.Month) && selected == today,
@@ -57,6 +58,10 @@ public static class CalendarContent
         int minutes = Math.Max(1, (int)Math.Ceiling((e.Start - now).TotalMinutes));
         return new IslandContent(string.Create(CultureInfo.InvariantCulture, $"soon{number}"), e.Title, $"{minutes} dakika sonra · {Time(e.Start)}" + (e.Place is null ? "" : $" · {e.Place}"), Icon);
     }
+
+    /// <summary>Google'a yapılamayan ekleme veya silme.</summary>
+    public static IslandContent Failed(string title, string text, int number) =>
+        new(string.Create(CultureInfo.InvariantCulture, $"failed{number}"), title, text, Icon);
 
     /// <returns>Gün düğmesi değilse <c>null</c>.</returns>
     public static DateOnly? Day(string action) => action.StartsWith(DayPrefix, StringComparison.Ordinal)

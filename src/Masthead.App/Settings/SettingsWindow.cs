@@ -34,6 +34,7 @@ public sealed class SettingsWindow : Window
     private readonly NoticeOptions _notices;
     private readonly PluginList _plugins;
     private readonly CalendarLink _calendar;
+    private readonly GoogleAccount _google;
     private readonly WeatherCity _city;
     private readonly ContentView _view = new(new IslandTheme());
     private readonly TintBrush _tint = new();
@@ -41,9 +42,9 @@ public sealed class SettingsWindow : Window
     private Func<UIElement> _build;
     private CoverColor? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, WeatherCity city)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _city) = (state, switches, notices, plugins, calendar, city);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city) = (state, switches, notices, plugins, calendar, google, city);
         Title = "Masthead ayarları";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -114,12 +115,16 @@ public sealed class SettingsWindow : Window
         state.Changed += SetColor;
         switches.Faulted += OnFaulted;
         calendar.StatusChanged += OnCalendar;
+        google.StatusChanged += OnGoogle;
+        google.Changed += OnGoogle;
         city.StatusChanged += OnCity;
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
             switches.Faulted -= OnFaulted;
             calendar.StatusChanged -= OnCalendar;
+            google.StatusChanged -= OnGoogle;
+            google.Changed -= OnGoogle;
             city.StatusChanged -= OnCity;
         };
         SetColor(state.Current);
@@ -150,6 +155,12 @@ public sealed class SettingsWindow : Window
     private void OnCalendar() => Dispatcher.BeginInvoke(() =>
     {
         if (_build == General && _calendar.Address is not null)
+            Rebuild();
+    });
+
+    private void OnGoogle() => Dispatcher.BeginInvoke(() =>
+    {
+        if (_build == General)
             Rebuild();
     });
 
@@ -243,6 +254,8 @@ public sealed class SettingsWindow : Window
             new SettingsTile("Windows ile başlat", "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
         ]),
         Heading("Google Takvim"),
+        GoogleSection(),
+        Heading("Takvim bağlantısı"),
         _calendar.Address is null ? CalendarField() : Stack(
             Note(_switches.IsOn(CalendarContent.ModuleId) ? _calendar.Status : "Takvim programı kapalı; Programlar bölümünden açabilirsin."),
             TextButton("Bağlantıyı kaldır", () =>
@@ -259,6 +272,27 @@ public sealed class SettingsWindow : Window
                 Rebuild();
             })));
 
+    private StackPanel GoogleSection()
+    {
+        var section = new StackPanel();
+        if (!_google.Available)
+            section.Children.Add(Note("Bu derlemede Google girişi yok; aşağıdaki bağlantı yine çalışır."));
+        else if (_google.SignedIn)
+        {
+            section.Children.Add(Note(_switches.IsOn(CalendarContent.ModuleId) ? _google.Status is "" ? "Bağlı" : _google.Status : "Takvim programı kapalı; Programlar bölümünden açabilirsin."));
+            section.Children.Add(TextButton("Google'dan çıkış yap", () => _ = _google.SignOutAsync()));
+        }
+        else
+        {
+            if (_google.Status is not "")
+                section.Children.Add(Note(_google.Status));
+            section.Children.Add(_google.SigningIn ? TextButton("Vazgeç", _google.CancelSignIn) : TextButton("Google ile giriş yap", () => _ = _google.SignInAsync()));
+            section.Children.Add(Note("Etkinliklerin adada görünür, \"Google'a ekle\" tarayıcı açmadan ana takvimine yazar. "
+                + "Parolanı Google'ın kendi sayfasında yazarsın; ada yalnızca kendi eklediği etkinlikleri siler."));
+        }
+        return section;
+    }
+
     private StackPanel CityField() => Stack(
         Field("Şehir", "Göster", text =>
         {
@@ -272,6 +306,7 @@ public sealed class SettingsWindow : Window
         Note("Şehrini yaz, ör. İzmir. Yalnızca şehir adı ve onun yaklaşık konumu Open-Meteo.com'a gider; Windows'un konum izni kullanılmaz."));
 
     private StackPanel CalendarField() => Stack(
+        Note("Giriş yapmadan, yalnızca okumak için. Başka takvimleri göstermek için de kullanabilirsin."),
         Field("Takvimin gizli iCal adresi", "Bağla", text =>
         {
             if (_calendar.Set(text) is { } error)
