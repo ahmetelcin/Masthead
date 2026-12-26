@@ -1,34 +1,29 @@
-# Eklenti listesi
+# Plugins
 
-Uygulama bitince yapılacak. Kural: belli bir marka veya program gerektiren şey eklentidir, her Windows
-bilgisayarında işe yarayan şey adanın içinde kalır.
+The rule: anything that needs a specific brand or app is a plugin. Anything useful on every Windows PC stays in the island.
 
-## 1. Adadan ayrıldı
+## Available
 
-| Eklenti | Ne gösterir |
+| Plugin | What it shows |
 |---|---|
-| **G-Helper** (`ghelper`) | Güç modu, ısı, fanlar, sonraki mod; kapalı adanın mod ve işlemci ısısı |
-| **SteelSeries** (`sonar`) | Sonar kanalları, ChatMix, EQ, Arctis GameBuds pili; kapalı adanın kulaklığı |
+| **G-Helper** (`ghelper`) | Power mode, temperatures, fans, next mode; mode and CPU temperature in the closed island |
+| **SteelSeries** (`sonar`) | Sonar channels, ChatMix, EQ, Arctis GameBuds battery; earbuds in the closed island |
 
-SteelSeries eklentisi ses sayfasının yerine yalnızca GG açık, Sonar klasik modda ve varsayılan çıkış Sonar'ın
-aygıtıyken geçer. Biri bozulunca, eklenti çökünce veya kapatılınca ada Windows'un sesine döner.
+SteelSeries replaces the volume page only while GG is running, Sonar is in classic mode and the default output is Sonar's
+device. Otherwise, or if the plugin stops or is turned off, the island goes back to Windows volume.
 
-GG kapanınca Windows'un çıkışı Sonar'ın veya çalışmayan FxSound'un sanal aygıtında kaldıysa eklenti onu Sonar'ın
-kullandığı gerçek aygıta, o bağlı değilse bağlı başka bir aygıta geçirir. Adanın ses çıkışını değiştirdiği tek yer budur.
+When GG closes and Windows' output is left on a virtual device of Sonar, or of FxSound when it isn't running, the plugin
+switches to the real device Sonar was using, or to another connected device.
 
-## 2. Eklenti olarak yazılmış, ikiye bölünecek
+## Planned
 
-Şimdiki **İndirmeler** eklentisi kalkar, yerine şunlar gelir:
+The current **Downloads** plugin will be split in two:
 
-| Eklenti | Ne gösterir | Durum |
+| Plugin | What it shows | Status |
 |---|---|---|
-| **Steam** | İnen oyun; Steam'deki gibi ayrı İndirme ve Dosyalar çubukları | Ad ve boyut var. Steam ara değerleri dosyalarına yazmıyor; steam.exe'nin ağ ve disk sayaçları gerçek bir indirmede ölçülecek |
-| **Görev çubuğu ilerlemesi** (adı kesin değil) | Görev çubuğunda yüzde gösteren programlar, ör. Unreal | Çalışıyor; Unreal ile denenmedi |
+| **Steam** | The game being downloaded, with separate Download and Files bars as in Steam | Name and size work. Steam doesn't write progress to its files, so its network and disk counters still have to be measured during a real download |
+| **Taskbar progress** (name not final) | Apps that show a percentage on the taskbar, such as Unreal | Works; not tested with Unreal |
 
-## 3. Adada kalacak
+## Ideas
 
-Saat, Müzik ve sözler, Bildirimler, Ses, Uygulama sesleri, Pil (laptop), Bluetooth.
-
-## 4. Fikirler
-
-Karar verilmedi: eklenti mağazası, "İndirme bitti" bildirimi, indirme hızı ve kalan süre.
+Not decided: a plugin store, a "download finished" notification, download speed and time left.

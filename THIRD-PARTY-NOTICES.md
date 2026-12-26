@@ -1,26 +1,26 @@
-# Üçüncü taraf bildirimleri
+# Third-party notices
 
-Masthead'in kaynak koduna başka bir projeden kod alınmadı. Bu depoda aşağıdaki paketlerin kendisi de yoktur;
-derlerken NuGet'ten veya .NET SDK'dan gelirler.
+Masthead's source contains no code taken from another project. The packages below aren't in this repository either; they come
+from NuGet or the .NET SDK when you build.
 
-## Uygulamayla birlikte dağıtılanlar
+## Distributed with the app
 
-| Bileşen | Lisans | Telif |
+| Component | License | Copyright |
 |---|---|---|
 | [C#/WinRT](https://github.com/microsoft/CsWinRT) (`WinRT.Runtime.dll`) | MIT | Copyright (c) Microsoft Corporation |
-| [.NET ve WPF](https://github.com/dotnet) | MIT | Copyright (c) .NET Foundation and Contributors |
-| Windows SDK .NET projeksiyonu (`Microsoft.Windows.SDK.NET.dll`) | [Microsoft Windows SDK lisansı](https://aka.ms/WinSDKLicenseURL) | © Microsoft Corporation |
+| [.NET and WPF](https://github.com/dotnet) | MIT | Copyright (c) .NET Foundation and Contributors |
+| Windows SDK projection for .NET (`Microsoft.Windows.SDK.NET.dll`) | [Microsoft Windows SDK license](https://aka.ms/WinSDKLicenseURL) | © Microsoft Corporation |
 
-## Yalnızca testlerde kullanılanlar
+## Used only in tests
 
-| Paket | Lisans | Telif |
+| Package | License | Copyright |
 |---|---|---|
 | [xunit](https://github.com/xunit/xunit) 2.9.3, xunit.runner.visualstudio 3.1.4 | [Apache-2.0](https://licenses.nuget.org/Apache-2.0) | Copyright (C) .NET Foundation |
 | [coverlet.collector](https://github.com/coverlet-coverage/coverlet) 6.0.4 | MIT | Copyright (c) 2018 Toni Solarin-Sodara |
 | [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) 17.14.1 | MIT | Copyright (c) Microsoft Corporation |
-| [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) 13.0.3 (test paketleriyle gelir) | MIT | Copyright (c) 2007 James Newton-King |
+| [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) 13.0.3 (comes with the test packages) | MIT | Copyright (c) 2007 James Newton-King |
 
-## MIT lisansının metni
+## MIT license text
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
@@ -35,10 +35,10 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Yalnızca bilgi alınanlar
+## Sources of information only
 
-[HeadsetControl](https://github.com/Sapd/HeadsetControl) ve [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0) ile
-[SteelSeries-NET-API](https://github.com/DataNext27/SteelSeries-NET-API) (MIT) projelerinden yalnızca protokol bilgisi
-(aygıt numaraları, bayt sırası, adresler, kısayol) öğrenildi. Kodları kopyalanmadı veya çevrilmedi.
+Only protocol facts (device numbers, byte order, addresses, a shortcut) were learned from
+[HeadsetControl](https://github.com/Sapd/HeadsetControl) and [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0), and from
+[SteelSeries-NET-API](https://github.com/DataNext27/SteelSeries-NET-API) (MIT). Their code wasn't copied or translated.
 
-Hava verisi [Open-Meteo](https://open-meteo.com)'dan (CC BY 4.0), şarkı sözleri [LRCLIB](https://lrclib.net)'den gelir.
+Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0) and lyrics from [LRCLIB](https://lrclib.net).
