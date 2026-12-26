@@ -132,7 +132,7 @@ public sealed class TestModule(IReadOnlyCollection<string> initial) : IIslandMod
         lock (_gate)
             MoveSong(position + Lag, _song.Rate);
         PlaySong();
-        _context?.Log($"Sarıldı: {position}");
+        _context?.Log($"Seeked: {position}");
     }
 
     public void SendNotification()

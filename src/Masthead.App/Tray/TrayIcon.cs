@@ -35,13 +35,13 @@ public sealed class TrayIcon : IDisposable
     private void AddTests(IslandStateMachine state, TestModule test)
     {
         var tests = new ToolStripMenuItem("Test");
-        tests.DropDownItems.Add("Sahte bildirim gönder", null, (_, _) => test.SendNotification());
-        tests.DropDownItems.Add("İkiye böl", null, (_, _) => test.Split());
-        tests.DropDownItems.Add("Sahte şarkı", null, (_, _) => test.PlaySong());
-        tests.DropDownItems.Add("Geri sayım", null, (_, _) => test.StartCountdown());
-        tests.DropDownItems.Add("Ses kanalları", null, (_, _) => test.ShowMixer());
-        tests.DropDownItems.Add("Birleştir", null, (_, _) => test.Merge());
-        tests.DropDownItems.Add("Adayı aç/kapat", null, (_, _) => state.TogglePinned());
+        tests.DropDownItems.Add("Send fake notification", null, (_, _) => test.SendNotification());
+        tests.DropDownItems.Add("Split", null, (_, _) => test.Split());
+        tests.DropDownItems.Add("Fake song", null, (_, _) => test.PlaySong());
+        tests.DropDownItems.Add("Countdown", null, (_, _) => test.StartCountdown());
+        tests.DropDownItems.Add("Volume channels", null, (_, _) => test.ShowMixer());
+        tests.DropDownItems.Add("Merge", null, (_, _) => test.Merge());
+        tests.DropDownItems.Add("Open or close the island", null, (_, _) => state.TogglePinned());
         _menu.Items.Insert(2, tests);
     }
 

@@ -6,21 +6,23 @@ using System.Text.Json;
 namespace Masthead.Core.Languages;
 
 /// <summary>
-/// Bir DLL'in içindeki dil dosyaları: her dil için bir <c>texts/kod.json</c>. Eklentiler kendi dosyalarını taşır.
+/// Bir DLL'in içindeki dil dosyaları: her dil için bir <c>klasör/kod.json</c>. Eklentiler kendi dosyalarını taşır.
 /// </summary>
-public sealed class TextSet(Assembly assembly)
+/// <param name="folder">Adanınki <c>texts</c>, eklentininki projesinin adı.</param>
+public sealed class TextSet(Assembly assembly, string folder = "texts")
 {
-    private const string Folder = "texts/", Extension = ".json", One = ".one";
+    private readonly string _folder = folder + "/";
+    private const string Extension = ".json", One = ".one";
 
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _read = new(StringComparer.Ordinal);
 
     public IEnumerable<string> Codes => assembly.GetManifestResourceNames()
-        .Where(n => n.StartsWith(Folder, StringComparison.Ordinal) && n.EndsWith(Extension, StringComparison.Ordinal))
-        .Select(n => n[Folder.Length..^Extension.Length]).Order(StringComparer.Ordinal);
+        .Where(n => n.StartsWith(_folder, StringComparison.Ordinal) && n.EndsWith(Extension, StringComparison.Ordinal))
+        .Select(n => n[_folder.Length..^Extension.Length]).Order(StringComparer.Ordinal);
 
     public IReadOnlyDictionary<string, string> Read(string code) => _read.GetOrAdd(code, c =>
     {
-        using var stream = assembly.GetManifestResourceStream(Folder + c + Extension);
+        using var stream = assembly.GetManifestResourceStream(_folder + c + Extension);
         return stream is null ? new Dictionary<string, string>() : JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
     });
 

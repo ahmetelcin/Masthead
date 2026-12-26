@@ -107,7 +107,7 @@ internal sealed partial class WindowsFlyout : IDisposable
                 double scale = GetDpiForWindow(_window) / 96.0;
                 other = !FlyoutRule.IsLevel(rect, scale);
                 if (other)
-                    FileLog.Write("flyout", $"Windows uyarısı gizlenmedi: {rect}, ölçek {scale}");
+                    FileLog.Write("flyout", $"Windows flyout wasn't hidden: {rect}, scale {scale}");
             }
             WindowFade.Set(_window, _hide && !other);
         }

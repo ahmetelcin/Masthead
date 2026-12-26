@@ -32,7 +32,7 @@ internal static class TonePlayer
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            FileLog.Write("tones", $"Bildirim sesi çalınamadı: {e.Message}");
+            FileLog.Write("tones", $"Couldn't play the notification sound: {e.Message}");
         }
     });
 }

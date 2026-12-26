@@ -159,7 +159,7 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
         }
         catch (Exception e) // Bozuk PNG'de WIC çok farklı hata türleri üretir.
         {
-            FileLog.Write("view", "İkon çözülemedi", e);
+            FileLog.Write("view", "Couldn't decode the icon", e);
         }
         return new Decoded(decoded, color);
     }

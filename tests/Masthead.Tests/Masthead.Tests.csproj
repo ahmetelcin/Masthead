@@ -25,12 +25,12 @@
 
   <!-- Eklenti yalnızca Windows için derlenir; Windows'suz kuralları burada denenir. -->
   <ItemGroup>
-    <Compile Include="..\..\src\Plugins\Masthead.Downloads\ProgressItem.cs;..\..\src\Plugins\Masthead.Downloads\SteamFiles.cs;..\..\src\Plugins\Masthead.Downloads\TaskbarText.cs" LinkBase="Downloads" />
+    <Compile Include="..\..\src\Plugins\Masthead.Downloads\Texts.cs;..\..\src\Plugins\Masthead.Downloads\ProgressItem.cs;..\..\src\Plugins\Masthead.Downloads\SteamFiles.cs;..\..\src\Plugins\Masthead.Downloads\TaskbarText.cs" LinkBase="Downloads" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\Plugins\Masthead.GHelper\AsusContent.cs;..\..\src\Plugins\Masthead.GHelper\GHelperConfig.cs" LinkBase="GHelper" />
-    <Compile Include="..\..\src\Plugins\Masthead.SteelSeries\Sonar*.cs;..\..\src\Plugins\Masthead.SteelSeries\EarbudContent.cs;..\..\src\Plugins\Masthead.SteelSeries\OutputChoice.cs;..\..\src\Plugins\Masthead.SteelSeries\GameBudsProtocol.cs" Exclude="..\..\src\Plugins\Masthead.SteelSeries\SonarModule.cs;..\..\src\Plugins\Masthead.SteelSeries\SonarClient.cs" LinkBase="SteelSeries" />
+    <Compile Include="..\..\src\Plugins\Masthead.GHelper\Texts.cs;..\..\src\Plugins\Masthead.GHelper\AsusContent.cs;..\..\src\Plugins\Masthead.GHelper\GHelperConfig.cs" LinkBase="GHelper" />
+    <Compile Include="..\..\src\Plugins\Masthead.SteelSeries\Texts.cs;..\..\src\Plugins\Masthead.SteelSeries\Sonar*.cs;..\..\src\Plugins\Masthead.SteelSeries\EarbudContent.cs;..\..\src\Plugins\Masthead.SteelSeries\OutputChoice.cs;..\..\src\Plugins\Masthead.SteelSeries\GameBudsProtocol.cs" Exclude="..\..\src\Plugins\Masthead.SteelSeries\SonarModule.cs;..\..\src\Plugins\Masthead.SteelSeries\SonarClient.cs" LinkBase="SteelSeries" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,6 +39,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Languages\*.json" LogicalName="texts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Downloads\Languages\*.json" LogicalName="Masthead.Downloads/%(Filename)%(Extension)" LinkBase="Downloads\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.GHelper\Languages\*.json" LogicalName="Masthead.GHelper/%(Filename)%(Extension)" LinkBase="GHelper\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.SteelSeries\Languages\*.json" LogicalName="Masthead.SteelSeries/%(Filename)%(Extension)" LinkBase="SteelSeries\Languages" />
   </ItemGroup>
 
   <!-- Örnek eklenti, gerçekte olacağı gibi kendi klasöründe durur. -->

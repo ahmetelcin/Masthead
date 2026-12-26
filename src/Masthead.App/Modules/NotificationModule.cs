@@ -44,7 +44,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             await Task.Delay(AccessRetry, ct);
         }
         if (!_reader.CanWatch)
-            context.Log("Bildirim veritabanı açılamadı; liste arada bir okunacak, uygulamaların düğmeleri görünmeyecek");
+            context.Log("Couldn't open the notification database; the list will be read periodically and app buttons won't show");
 
         options.Changed += OnOptions;
         WindowsBanner.Reopen();
@@ -110,7 +110,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         {
             // Bildirim hizmeti yeniden başlıyor olabilir. Aynı hata günlüğü doldurmasın.
             if (_error != e.Message)
-                _context!.Log($"Bildirimler okunamadı: {e.Message}");
+                _context!.Log($"Couldn't read notifications: {e.Message}");
             _error = e.Message;
         }
         finally
@@ -203,7 +203,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         }
         catch (Exception e) when (e is COMException or Win32Exception)
         {
-            _context!.Log($"Bildirim eylemi yapılamadı: 0x{e.HResult:X}");
+            _context!.Log($"Notification action failed: 0x{e.HResult:X}");
         }
         finally
         {
@@ -225,7 +225,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             }
             catch (COMException e)
             {
-                _context!.Log($"Yanıt iletilemedi: 0x{e.HResult:X}");
+                _context!.Log($"Couldn't deliver the reply: 0x{e.HResult:X}");
             }
             if (!sent)
             {
@@ -294,7 +294,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         }
         catch (COMException e)
         {
-            _context?.Log($"Panoya kopyalanamadı: {e.Message}"); // Pano başka programda açık.
+            _context?.Log($"Couldn't copy to the clipboard: {e.Message}"); // Pano başka programda açık.
             return false;
         }
     });

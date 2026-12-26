@@ -2,6 +2,7 @@ using System.Globalization;
 using Masthead.Core.Audio;
 using Masthead.Core.Content;
 using Masthead.Core.Controls;
+using Masthead.Core.Languages;
 
 namespace Masthead.SteelSeries;
 
@@ -23,7 +24,7 @@ public static class SonarContent
     public static bool OwnsVolume(SonarState state, string? output) =>
         state.Mode == SonarMode.Classic && Master(state.Channels) is not null && output is not null && IsSonarDevice(output);
 
-    public const string StreamerNote = "Yayıncı modu desteklenmiyor";
+    public static string StreamerNote => Texts.Get("streamer");
 
     /// <summary>Hep aynı: kanaldan kanala geçince bildirimler sıraya girmez, yerinde değişir.</summary>
     private const string NoticeId = "level";
@@ -37,11 +38,11 @@ public static class SonarContent
         if (state.Mode != SonarMode.Classic)
         {
             return new IslandContent(ContentId, "Sonar",
-                state.Mode == SonarMode.Streamer ? StreamerNote : "Sonar'ın modu tanınmadı.", icon, PanelOnly: true);
+                state.Mode == SonarMode.Streamer ? StreamerNote : Texts.Get("modeUnknown"), icon, PanelOnly: true);
         }
 
         var sliders = state.Channels.Select(c => new IslandSlider(c.Id, Label(c.Id), c.Volume,
-            new IslandAction(MutePrefix + c.Id, $"{Label(c.Id)} sustur", new IslandIcon(c.Muted ? MuteGlyph : SoundGlyph), c.Muted))).ToList();
+            new IslandAction(MutePrefix + c.Id, Texts.Format("mute", ("name", Label(c.Id))), new IslandIcon(c.Muted ? MuteGlyph : SoundGlyph), c.Muted))).ToList();
         if (state.ChatMix is { } balance)
             sliders.Add(new IslandSlider(ChatMixId, "ChatMix", (balance + 1) / 2));
 
@@ -55,7 +56,7 @@ public static class SonarContent
     /// <returns>Kullanıcının fark edeceği bir değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? MasterNotice(IReadOnlyList<SonarChannel> before, IReadOnlyList<SonarChannel> now) =>
         Master(before) is { } old && Master(now) is { } master && (Percent(old), old.Muted) != (Percent(master), master.Muted)
-            ? new IslandContent(NoticeId, LevelText(master), "Sonar ana ses", VolumeContent.LevelIcon(master.Volume, master.Muted), master.Muted ? 0 : master.Volume)
+            ? new IslandContent(NoticeId, LevelText(master), Texts.Get("master"), VolumeContent.LevelIcon(master.Volume, master.Muted), master.Muted ? 0 : master.Volume)
             : null;
 
     /// <summary>Değişen kanalın sesi; ana ses ayrıca bildirilir.</summary>
@@ -76,7 +77,7 @@ public static class SonarContent
     private static SonarChannel? Master(IReadOnlyList<SonarChannel> channels) => channels.FirstOrDefault(c => c.Id == SonarJson.MasterId);
 
     private static string LevelText(SonarChannel channel) =>
-        channel.Muted ? "Sessiz" : string.Create(CultureInfo.InvariantCulture, $"%{Percent(channel)}");
+        channel.Muted ? Texts.Get("muted") : Phrases.Percent(Percent(channel));
 
     private static int Percent(SonarChannel channel) => (int)Math.Round(channel.Volume * 100);
 
@@ -103,7 +104,7 @@ public static class SonarContent
                 presets.RemoveAt(presets.Count - 1);
             presets.Insert(0, selected);
         }
-        return presets.Count == 0 ? null : new IslandContent(PresetsId, "EQ", "Müzik kanalı", new IslandIcon("\uE9D9"), PanelOnly: true,
+        return presets.Count == 0 ? null : new IslandContent(PresetsId, "EQ", Texts.Get("presets"), new IslandIcon("\uE9D9"), PanelOnly: true,
             Layout: IslandLayout.Choices, Actions: presets.Select(p => new IslandAction(PresetPrefix + p.Id, ShortName(p.Name),
                 Selected: p.Id == state.SelectedPreset?.Id)).ToArray());
     }
@@ -119,9 +120,9 @@ public static class SonarContent
         var routes = Routed(state, routed);
         if (state.Mode != SonarMode.Classic || state.Devices.Count == 0 || routes.Length == 0)
             return null;
-        return new IslandContent(OutputsId, "Sonar çıkışı", PanelOnly: true, Layout: IslandLayout.Detail,
+        return new IslandContent(OutputsId, Texts.Get("outputs"), PanelOnly: true, Layout: IslandLayout.Detail,
             CompanionOf: ControlsContent.Page, Replaces: ControlsContent.OutputsPage,
-            Actions: [new(NextRouteId, routed is null ? "Bütün kanallar" : $"Kanal: {Label(ChannelOf(routed))}", new("\uE8AB")),
+            Actions: [new(NextRouteId, routed is null ? Texts.Get("route.all") : Texts.Format("route.one", ("name", Label(ChannelOf(routed)))), new("\uE8AB")),
                 .. state.Devices.Take(ContentRules.MaxActions - 1).Select(d => new IslandAction(d.Id, ControlsContent.ShortName(d.Name), Selected: Array.TrueForAll(routes, r => state.Routes[r] == d.Id)))]);
     }
 
@@ -185,12 +186,12 @@ public static class SonarContent
 
     private static string Label(string channel) => channel switch
     {
-        SonarJson.MasterId => "Ana",
-        "game" => "Oyun",
-        "chatRender" => "Sohbet",
-        "media" => "Medya",
+        SonarJson.MasterId => Texts.Get("channel.master"),
+        "game" => Texts.Get("channel.game"),
+        "chatRender" => Texts.Get("channel.chat"),
+        "media" => Texts.Get("channel.media"),
         "aux" => "Aux",
-        "chatCapture" => "Mikrofon",
+        "chatCapture" => Texts.Get("channel.microphone"),
         _ => channel,
     };
 

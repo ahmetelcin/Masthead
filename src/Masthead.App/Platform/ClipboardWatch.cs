@@ -37,7 +37,7 @@ internal sealed partial class ClipboardWatch : IDisposable
     {
         (_text, _image, _log) = (text, image, log);
         var ready = new TaskCompletionSource<Dispatcher>();
-        var thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "Pano" };
+        var thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "Clipboard" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         _dispatcher = ready.Task.GetAwaiter().GetResult();
@@ -60,7 +60,7 @@ internal sealed partial class ClipboardWatch : IDisposable
                 return 0;
             });
             if (!AddClipboardFormatListener(window.Handle))
-                throw new InvalidOperationException("Windows panoyu dinletmedi");
+                throw new InvalidOperationException("Windows didn't allow listening to the clipboard");
             ready.SetResult(Dispatcher.CurrentDispatcher);
             Dispatcher.Run();
             settle.Stop();
@@ -93,7 +93,7 @@ internal sealed partial class ClipboardWatch : IDisposable
         }
         catch (ExternalException e)
         {
-            _log($"Panoya kopyalanamadı: 0x{e.HResult:X}");
+            _log($"Couldn't copy to the clipboard: 0x{e.HResult:X}");
             return false;
         }
     });
@@ -118,7 +118,7 @@ internal sealed partial class ClipboardWatch : IDisposable
         }
         catch (Exception e) // Panodaki veri başka programındır; bozuksa çok farklı hata türleri çıkar.
         {
-            _log($"Pano okunamadı: {e.GetType().Name} 0x{e.HResult:X}");
+            _log($"Couldn't read the clipboard: {e.GetType().Name} 0x{e.HResult:X}");
         }
     }
 

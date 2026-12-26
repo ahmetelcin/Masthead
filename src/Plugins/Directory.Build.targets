@@ -2,6 +2,8 @@
   <ItemGroup>
     <!-- Core adanın içinden gelir, eklentiyle kopyalanmaz. -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\Masthead.Core\Masthead.Core.csproj" Private="false" ExcludeAssets="runtime" />
+    <!-- Klasör adı projeninki: aynı DLL'de derlenen testlerde eklentilerin metinleri karışmaz. -->
+    <EmbeddedResource Include="Languages\*.json" LogicalName="$(MSBuildProjectName)/%(Filename)%(Extension)" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

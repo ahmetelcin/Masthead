@@ -129,7 +129,7 @@ internal sealed class SonarClient : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
-    private Uri Address => _address ?? throw new HttpRequestException("Sonar bağlı değil");
+    private Uri Address => _address ?? throw new HttpRequestException("Sonar isn't connected");
 
     private Task<string> GetAsync(string path, CancellationToken ct) => _http.GetStringAsync(new Uri(Address, path), ct);
 

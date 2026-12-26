@@ -34,7 +34,7 @@ internal sealed class PrivacyModule(Microphones microphones) : IIslandModule
         }
         catch (Exception e) when (e is COMException or DllNotFoundException or EntryPointNotFoundException)
         {
-            context.Log($"Kamera izlenemiyor, yalnızca mikrofon gösterilecek: {e.Message}");
+            context.Log($"Couldn't watch the camera, only the microphone will be shown: {e.Message}");
         }
 
         (string, SensorUse)[] shown = [];
@@ -64,7 +64,7 @@ internal sealed class PrivacyModule(Microphones microphones) : IIslandModule
             {
                 // Aygıt tam o anda çıkarılmış olabilir. Aynı hata günlüğü doldurmasın.
                 if (error != e.Message)
-                    context.Log($"Mikrofon kullanımı okunamadı: {e.Message}");
+                    context.Log($"Couldn't read microphone use: {e.Message}");
                 error = e.Message;
             }
             await _wake.WaitAsync(Poll, ct);
@@ -100,7 +100,7 @@ internal sealed class PrivacyModule(Microphones microphones) : IIslandModule
         }
         catch (Exception e) when (e is COMException or Win32Exception)
         {
-            _context?.Log($"Yapılamadı ({actionId}): {e.Message}");
+            _context?.Log($"Action failed ({actionId}): {e.Message}");
         }
         if (contentId == PrivacyContent.StartedId)
             _context?.Remove(contentId); // Hapın işi bitti.

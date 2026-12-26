@@ -24,6 +24,18 @@ The current **Downloads** plugin will be split in two:
 | **Steam** | The game being downloaded, with separate Download and Files bars as in Steam | Name and size work. Steam doesn't write progress to its files, so its network and disk counters still have to be measured during a real download |
 | **Taskbar progress** (name not final) | Apps that show a percentage on the taskbar, such as Unreal | Works; not tested with Unreal |
 
+## Languages
+
+A plugin carries its own texts: `Languages/en.json` and one more file per language. In `plugin.json`, `name` is the English
+name and `names` holds the others:
+
+```json
+"name": "Downloads",
+"names": { "tr": "İndirmeler" }
+```
+
+The island picks the language; a text missing in it falls back to English.
+
 ## Ideas
 
 Not decided: a plugin store, a "download finished" notification, download speed and time left.

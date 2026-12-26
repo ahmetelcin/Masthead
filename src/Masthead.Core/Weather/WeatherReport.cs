@@ -67,7 +67,7 @@ public static class OpenMeteo
         }
         catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
         {
-            throw new JsonException("Hava yanıtı beklenen biçimde değil", e);
+            throw new JsonException("The weather response has an unexpected format", e);
         }
     }
 }

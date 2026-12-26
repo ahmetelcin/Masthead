@@ -126,7 +126,7 @@ internal sealed class ShelfModule(FileDrops drops) : IIslandModule
         }
         catch (Win32Exception e)
         {
-            _context!.Log($"Dosya açılamadı: {e.NativeErrorCode}"); // İleti dosyanın adını taşır, yazılmaz.
+            _context!.Log($"Couldn't open the file: {e.NativeErrorCode}"); // İleti dosyanın adını taşır, yazılmaz.
         }
         return Task.CompletedTask;
     }

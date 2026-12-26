@@ -118,7 +118,7 @@ public sealed class TimerModule(string? file) : IIslandModule
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _context?.Log($"Zamanlayıcı saklanamadı: {e.Message}");
+            _context?.Log($"Couldn't save the timer: {e.Message}");
         }
     }
 

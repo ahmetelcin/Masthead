@@ -25,12 +25,12 @@ public sealed class SettingsFile(string path)
                 _saved = json;
                 return settings;
             }
-            FileLog.Write("settings", "Ayar dosyası bozuk, varsayılanlar kullanılıyor");
+            FileLog.Write("settings", "The settings file is broken, using defaults");
             File.Copy(path, path + ".bozuk", overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            FileLog.Write("settings", "Ayarlar okunamadı", e);
+            FileLog.Write("settings", "Couldn't read the settings", e);
         }
         return null;
     }
@@ -51,7 +51,7 @@ public sealed class SettingsFile(string path)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            FileLog.Write("settings", "Ayarlar kaydedilemedi", e);
+            FileLog.Write("settings", "Couldn't save the settings", e);
         }
     }
 }

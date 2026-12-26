@@ -92,7 +92,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             var code = (e as HttpRequestException)?.StatusCode;
             bool refused = code is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.Gone;
             (status, _readAgain) = (refused ? Texts.Get("calendar.refused") : Texts.Get("calendar.unreachable"), refused ? Refresh : Retry);
-            _context!.Log($"Takvim okunamadı: {code?.ToString() ?? e.GetType().Name}"); // İleti adresi taşıyabilir, yazılmaz.
+            _context!.Log($"Couldn't read the calendar: {code?.ToString() ?? e.GetType().Name}"); // İleti adresi taşıyabilir, yazılmaz.
         }
         _readAt = Stopwatch.GetTimestamp();
         if (link.Address == address)
@@ -137,7 +137,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             {
                 bool refused = (e as HttpRequestException)?.StatusCode == HttpStatusCode.Forbidden;
                 (status, again) = (refused ? Texts.Get("google.refused") : Texts.Get("google.unreachable"), refused ? Refresh : Retry);
-                _context!.Log($"Google Takvim okunamadı: {GoogleAccount.Reason(e)}");
+                _context!.Log($"Couldn't read Google Calendar: {GoogleAccount.Reason(e)}");
             }
             lock (_gate)
             {
@@ -193,13 +193,13 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
                 }
                 return;
             }
-            reason = answer?.Status.ToString() ?? "giriş yok";
+            reason = answer?.Status.ToString() ?? "not signed in";
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
         {
             reason = GoogleAccount.Reason(e);
         }
-        _context!.Log($"Google'a eklenemedi: {reason}");
+        _context!.Log($"Couldn't add to Google: {reason}");
         ShowFailure(Texts.Get("google.notAdded"), Texts.Format("calendar.kept", ("name", added.Title)));
     }
 
@@ -226,13 +226,13 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
                 }
                 return;
             }
-            reason = answer?.Status.ToString() ?? "giriş yok";
+            reason = answer?.Status.ToString() ?? "not signed in";
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
         {
             reason = GoogleAccount.Reason(e);
         }
-        _context!.Log($"Google'dan silinemedi: {reason}");
+        _context!.Log($"Couldn't delete from Google: {reason}");
         ShowFailure(Texts.Get("google.notDeleted"), removed.Event.Title);
     }
 
@@ -322,7 +322,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             if (CalendarContent.Removed(actionId) is { } own)
             {
                 if (!_own.Remove(own))
-                    _context!.Log("Etkinlik silinemedi");
+                    _context!.Log("Couldn't delete the event");
                 Show();
                 return Task.CompletedTask;
             }
@@ -353,7 +353,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             if (added is null || !_own.Add(added))
             {
                 if (added is not null)
-                    _context!.Log("Etkinlik saklanamadı");
+                    _context!.Log("Couldn't save the event");
                 (added, _attempt) = (null, _attempt + 1);
             }
             else

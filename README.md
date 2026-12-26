@@ -5,7 +5,8 @@ move away and it closes. Built with C#, .NET 10 and WPF.
 
 [Website](https://ahmetelcin.github.io/Masthead/) · [Privacy policy](https://ahmetelcin.github.io/Masthead/privacy.html)
 
-> The first release is in progress, so there's no download yet. The interface is in Turkish for now; English is planned.
+> The first release is in progress, so there's no download yet. The interface is in English and Turkish: it follows
+> Windows, and you can change it under **General** in the settings.
 
 ## What it shows
 
@@ -16,7 +17,7 @@ You can turn each part on or off in the settings, under **Programs**.
 | Clock | Time and date |
 | Music | Spotify, browsers and other players: song, cover, seeking and controls. Switch between players with their icons |
 | Notifications | Windows notifications in a pill as they arrive, and the last eight on a page. Open, copy, mute for an hour, delete, or use the app's own buttons |
-| Timer | Countdown (presets, or type `20`, `1:30`, `45 sn` for seconds, `2 sa` for hours) and stopwatch. One at a time; it continues after a restart |
+| Timer | Countdown (presets, or type `20`, `1:30`, `45 sec`, `2 h`) and stopwatch. One at a time; it continues after a restart |
 | Volume | Windows volume, with the volume of each app in the second menu |
 | Battery | Laptop battery |
 | Bluetooth | Connected devices and their batteries |
@@ -67,8 +68,8 @@ can't be read, the list is checked every two seconds instead.
 
 ## Calendar
 
-- **Signed in with Google:** shows your main calendar. Type an event ("yarın 19:30 maç": tomorrow 19:30 match) and add it to
-  Google without opening a browser. Masthead deletes only events that it added.
+- **Signed in with Google:** shows your main calendar. Type an event, such as "tomorrow 7:30pm match" or "december 28
+  birthday", and add it to Google without opening a browser. Masthead deletes only events that it added.
 - **Without signing in:** reads the Windows calendar and, if you like, a secret iCal address. You can also keep events only on
   the island, or open them prefilled in Google Calendar in your browser.
 

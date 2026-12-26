@@ -77,7 +77,7 @@ internal static class WindowsTones
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            FileLog.Write("tones", $"Windows bildirim sesi susturulamadı: {e.Message}");
+            FileLog.Write("tones", $"Couldn't silence the Windows notification sound: {e.Message}");
             Restore();
             return false;
         }
@@ -100,7 +100,7 @@ internal static class WindowsTones
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            FileLog.Write("tones", $"Windows bildirim sesi geri konamadı: {e.Message}");
+            FileLog.Write("tones", $"Couldn't restore the Windows notification sound: {e.Message}");
         }
     }
 

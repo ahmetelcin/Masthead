@@ -1,0 +1,22 @@
+{
+  "earbuds": "Earbuds",
+  "earbuds.away": "In the case or off",
+  "earbuds.low": "Earbuds battery low",
+  "earbuds.left": "L {value}",
+  "earbuds.right": "R {value}",
+  "earbuds.inCase": "in case",
+  "streamer": "Streamer mode isn't supported",
+  "modeUnknown": "Sonar's mode wasn't recognized.",
+  "mute": "Mute {name}",
+  "muted": "Muted",
+  "master": "Sonar main volume",
+  "presets": "Music channel",
+  "outputs": "Sonar output",
+  "route.all": "All channels",
+  "route.one": "Channel: {name}",
+  "channel.master": "Main",
+  "channel.game": "Game",
+  "channel.chat": "Chat",
+  "channel.media": "Media",
+  "channel.microphone": "Mic"
+}

@@ -39,7 +39,7 @@ public sealed class ModuleHost(
         }
         catch (Exception e)
         {
-            _log(module.GetType().Name, "Modül kimliği okunamadı", e);
+            _log(module.GetType().Name, "Couldn't read the module id", e);
             return;
         }
 
@@ -52,7 +52,7 @@ public sealed class ModuleHost(
                 runner.SetPanelOpen(true);
         }
         else
-            _log(id, "Aynı kimlikte bir modül zaten çalışıyor", null);
+            _log(id, "A module with the same id is already running", null);
     }
 
     public bool IsRunning(string moduleId) => _runners.ContainsKey(moduleId);
@@ -148,7 +148,7 @@ public sealed class ModuleHost(
             }
             catch (Exception e)
             {
-                host._log(id, $"{step} hata verdi, modül kapatılıyor", e);
+                host._log(id, $"{step} failed, stopping the module", e);
                 bool first = _stopped == 0;
                 var stop = StopAsync();
                 // Kapanırken çıkan ikinci hata, asıl nedenin yerine geçmesin.
@@ -172,7 +172,7 @@ public sealed class ModuleHost(
             }
             catch (Exception e)
             {
-                host._log(id, "Modül kapatılırken hata verdi", e);
+                host._log(id, "The module failed while stopping", e);
             }
         }
 
@@ -186,7 +186,7 @@ public sealed class ModuleHost(
             }
             else
             {
-                Log("Kimliği geçersiz içerik yok sayıldı");
+                Log("Ignored content with an invalid id");
             }
         }
 
@@ -196,7 +196,7 @@ public sealed class ModuleHost(
         {
             if (ContentRules.Normalize(content) is not { } valid)
             {
-                Log("Kimliği geçersiz bildirim yok sayıldı");
+                Log("Ignored a notification with an invalid id");
                 return;
             }
             var time = duration ?? DefaultNotification;

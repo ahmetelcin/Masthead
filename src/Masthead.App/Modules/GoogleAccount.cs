@@ -33,7 +33,7 @@ public sealed record GoogleClient(string Id, string Secret)
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            FileLog.Write("google", "client_secret.json okunamadı"); // İçeriği günlüğe yazılmaz.
+            FileLog.Write("google", "Couldn't read client_secret.json"); // İçeriği günlüğe yazılmaz.
             return null;
         }
     }
@@ -101,7 +101,7 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
         catch (Exception e) when (e is HttpRequestException or JsonException or SocketException or Win32Exception)
         {
             result = Texts.Get("google.tryLater");
-            FileLog.Write("google", $"Giriş yapılamadı: {Reason(e)}");
+            FileLog.Write("google", $"Sign-in failed: {Reason(e)}");
         }
         _signingIn = null;
         Report(result);
@@ -118,7 +118,7 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
         using var doc = JsonDocument.Parse(json);
         if (status != HttpStatusCode.OK || Text(doc, "refresh_token") is not { } refresh)
         {
-            FileLog.Write("google", $"Giriş reddedildi: {(int)status} {Text(doc, "error")}");
+            FileLog.Write("google", $"Sign-in rejected: {(int)status} {Text(doc, "error")}");
             return Texts.Get("google.rejected");
         }
         // İzin sayfasındaki kutu işaretlenmeden de devam edilebiliyor.

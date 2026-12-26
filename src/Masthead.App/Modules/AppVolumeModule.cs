@@ -64,7 +64,7 @@ public sealed class AppVolumeModule : IIslandModule
         catch (COMException e)
         {
             // Aygıt okurken çıkarılmış; bir sonraki okumada düzelir.
-            _context?.Log($"Uygulama sesleri okunamadı: {e.Message}");
+            _context?.Log($"Couldn't read app volumes: {e.Message}");
         }
         finally
         {

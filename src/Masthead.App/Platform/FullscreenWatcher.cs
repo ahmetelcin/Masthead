@@ -86,7 +86,7 @@ public sealed class FullscreenWatcher : IDisposable
         if (wasHidden == (hiding != 0))
             return;
         if (hiding != 0)
-            FileLog.Write("fullscreen", $"Gizleniyor: program {ProcessName(hiding)}, sınıf {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
+            FileLog.Write("fullscreen", $"Hiding: program {ProcessName(hiding)}, class {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
         _changed(hiding != 0);
     }
 

@@ -208,8 +208,8 @@
 
   "calendar.none": "No events",
   "calendar.connectHint": "No events. You can connect Google Calendar in Settings › General.",
-  "calendar.hint": "19:30 match, 15:00 dentist…",
-  "calendar.hintName": "Add a name too: 15:00 meeting",
+  "calendar.hint": "7:30pm match, tomorrow 3pm dentist…",
+  "calendar.hintName": "Add a name too: 3pm meeting",
   "calendar.addHere": "Add to island",
   "calendar.addGoogle": "Add to Google",
   "calendar.previous": "Previous month",

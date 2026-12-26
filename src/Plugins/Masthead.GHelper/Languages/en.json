@@ -1,0 +1,15 @@
+{
+  "cpu": "CPU",
+  "gpu": "Graphics card",
+  "asleep": "asleep",
+  "fan": "fan {speed}",
+  "fan.stopped": "stopped",
+  "fan.speed": "{count} rpm",
+  "title": "Temperatures and fans",
+  "mode": "Power mode",
+  "mode.next": "Next mode",
+  "mode.balanced": "Balanced",
+  "mode.turbo": "Turbo",
+  "mode.silent": "Silent",
+  "mode.custom": "Custom {number}"
+}

@@ -90,7 +90,7 @@ public sealed class WeatherCity
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Logging.FileLog.Write("weather", "Şehir saklanamadı", e);
+            Logging.FileLog.Write("weather", "Couldn't save the city", e);
         }
     }
 }

@@ -62,7 +62,7 @@ public sealed class IslandAnimator(Action applyFrame, Action settled)
         _running = false;
         if (Trace)
             FileLog.Write("anim", string.Create(CultureInfo.InvariantCulture,
-                $"{_frames} kare, {_elapsed.TotalMilliseconds:F0} ms, en uzun {_longest.TotalMilliseconds:F1} ms"));
+                $"{_frames} frames, {_elapsed.TotalMilliseconds:F0} ms, longest {_longest.TotalMilliseconds:F1} ms"));
         settled();
     }
 }

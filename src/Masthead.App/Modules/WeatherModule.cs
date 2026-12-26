@@ -76,7 +76,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
         {
             (status, _again) = (Texts.Get("weather.unreachable"), Retry);
-            _context!.Log($"Hava alınamadı: {(e as HttpRequestException)?.StatusCode?.ToString() ?? e.GetType().Name}");
+            _context!.Log($"Couldn't get the weather: {(e as HttpRequestException)?.StatusCode?.ToString() ?? e.GetType().Name}");
         }
         _triedAt = Stopwatch.GetTimestamp();
         Report(query, status);

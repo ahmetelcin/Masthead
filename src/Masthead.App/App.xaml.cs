@@ -63,7 +63,7 @@ public partial class App : System.Windows.Application
         var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException()).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
-            FileLog.Write("plugins", $"{bad.Folder} kullanılamıyor: {bad.Error}");
+            FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
         var plugins = new PluginList(root, found);
         PageList.Add(plugins.Usable.SelectMany(p => p.Pages));
         return plugins;
@@ -102,11 +102,11 @@ public partial class App : System.Windows.Application
             WindowsBanner.Release();
             _flyout?.Release();
             WindowsTones.Release();
-            FileLog.Write("app", "Beklenmeyen hata", a.ExceptionObject as Exception);
+            FileLog.Write("app", "Unexpected error", a.ExceptionObject as Exception);
         };
         TaskScheduler.UnobservedTaskException += (_, a) =>
         {
-            FileLog.Write("app", "Gözlenmeyen görev hatası", a.Exception);
+            FileLog.Write("app", "Unobserved task error", a.Exception);
             a.SetObserved();
         };
 
@@ -162,7 +162,7 @@ public partial class App : System.Windows.Application
             if (test is null)
                 Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             else
-                FileLog.Write("test", $"Sayfa açılacaktı: {page.AbsoluteUri}");
+                FileLog.Write("test", $"Would open page: {page.AbsoluteUri}");
         }
         var switches = new ModuleSwitches(_modules,
             [.. choices.Where(m => test is null || m.Id == ClockModule.ModuleId || test.Contains(m.Id)),
@@ -210,7 +210,7 @@ public partial class App : System.Windows.Application
                 if (msg == 0x8000 + 9)
                     _settingsWindow?.TestDrag((int)wParam, new Point((short)lParam, (short)(lParam >> 16)));
                 if (msg == 0x8000 + 11)
-                    FileLog.Write("test", $"Bırakma {wParam}: {TestDrop.Run(source.Handle, (int)wParam, (ushort)lParam | (lParam >> 16 << 32), Option("dropfiles=")?.Split('|') ?? [])}");
+                    FileLog.Write("test", $"Drop {wParam}: {TestDrop.Run(source.Handle, (int)wParam, (ushort)lParam | (lParam >> 16 << 32), Option("dropfiles=")?.Split('|') ?? [])}");
                 return 0;
             });
             source.AddHook((nint _, int msg, nint wParam, nint lParam, ref bool handled) => TestCommand(msg, wParam, lParam, state, switches, testModule, _modules));
@@ -222,7 +222,7 @@ public partial class App : System.Windows.Application
         }
         _fullscreen = Watch(state, window);
         _tray = new TrayIcon(state, testModule, OpenSettings, Shutdown);
-        FileLog.Write("app", "Başladı");
+        FileLog.Write("app", "Started");
     }
 
     /// <summary>
@@ -253,7 +253,7 @@ public partial class App : System.Windows.Application
             _settingsWindow = _settings!();
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.ContentRendered += (_, _) =>
-                FileLog.Write("settings", $"Pencere {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms'de açıldı");
+                FileLog.Write("settings", $"Window opened in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             _settingsWindow.Show();
         }
         if (_settingsWindow.WindowState == WindowState.Minimized)
@@ -288,7 +288,7 @@ public partial class App : System.Windows.Application
         {
             RoutedEvent = Mouse.PreviewMouseWheelEvent,
         });
-        FileLog.Write("test", $"Tekerlek {wParam}: {target.GetType().Name}");
+        FileLog.Write("test", $"Wheel {wParam}: {target.GetType().Name}");
         handled = true;
         return 0;
     }
@@ -334,7 +334,7 @@ public partial class App : System.Windows.Application
         }
         catch (Win32Exception e)
         {
-            FileLog.Write("app", "Yeniden başlatılamadı", e);
+            FileLog.Write("app", "Couldn't restart", e);
         }
     }
 

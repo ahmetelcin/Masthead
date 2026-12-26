@@ -7,6 +7,7 @@ using Masthead.Core.Calendar;
 using Masthead.Core.Content;
 using Masthead.Core.Languages;
 using Masthead.Core.Notifications;
+using Masthead.Core.Plugins;
 using Masthead.Core.Power;
 using Masthead.Core.State;
 using Masthead.Core.Timers;
@@ -35,13 +36,26 @@ public sealed partial class LanguageTests : IDisposable
 
     private static string[] Names(string text) => [.. Placeholder().Matches(text).Select(m => m.Groups[1].Value).Distinct().Order(StringComparer.Ordinal)];
 
-    [Fact]
-    public void Every_language_has_the_same_texts_and_placeholders()
+    /// <summary>Adanın ve eklentilerin metinleri; her biri yalnızca kendi kodunda kullanılır.</summary>
+    public static TheoryData<string> Sets => ["texts", "Masthead.Downloads", "Masthead.GHelper", "Masthead.SteelSeries"];
+
+    private static TextSet Set(string name) => name == "texts" ? Texts.Set : new TextSet(typeof(LanguageTests).Assembly, name);
+
+    private static string Files(string set) => set == "texts" ? Languages() : Path.Combine(Languages(), "../../Plugins", set, "Languages");
+
+    private static IEnumerable<string> Code(string set) => (set == "texts" ? ["../../Masthead.Core", "../../Masthead.App"] : new[] { "../../Plugins/" + set })
+        .SelectMany(d => Directory.GetFiles(Path.Combine(Languages(), d), "*.cs", SearchOption.AllDirectories))
+        .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void Every_language_has_the_same_texts_and_placeholders(string set)
     {
-        var english = Texts.Set.Read("en");
-        foreach (string code in Texts.Set.Codes)
+        var english = Set(set).Read("en");
+        Assert.Equal(Texts.Set.Codes, Set(set).Codes);
+        foreach (string code in Set(set).Codes)
         {
-            var texts = Texts.Set.Read(code);
+            var texts = Set(set).Read(code);
             // Tekil biçim her dilde gerekmez.
             Assert.Equal(english.Keys.Where(k => !k.EndsWith(".one", StringComparison.Ordinal)).Order(StringComparer.Ordinal), texts.Keys.Where(k => !k.EndsWith(".one", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
             Assert.All(texts, t => Assert.False(string.IsNullOrWhiteSpace(t.Value), $"{code}: {t.Key} boş"));
@@ -49,10 +63,11 @@ public sealed partial class LanguageTests : IDisposable
         }
     }
 
-    [Fact]
-    public void No_text_is_written_twice()
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void No_text_is_written_twice(string set)
     {
-        foreach (string file in Directory.GetFiles(Languages(), "*.json"))
+        foreach (string file in Directory.GetFiles(Files(set), "*.json"))
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
             Assert.Empty(doc.RootElement.EnumerateObject().GroupBy(p => p.Name).Where(g => g.Count() > 1).Select(g => $"{Path.GetFileName(file)}: {g.Key}"));
@@ -60,14 +75,14 @@ public sealed partial class LanguageTests : IDisposable
     }
 
     /// <summary>Kodda <c>Texts.Get($"tone.{id}")</c> gibi başı belli olan anahtarlar, o başla başlayan metinleri kullanır.</summary>
-    [Fact]
-    public void Code_and_files_use_the_same_keys()
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void Code_and_files_use_the_same_keys(string set)
     {
-        var english = Texts.Set.Read("en");
+        var english = Set(set).Read("en");
         var used = new HashSet<string> { "language.name" };
         var wrong = new List<string>();
-        foreach (string file in new[] { "../../Masthead.Core", "../../Masthead.App" }.SelectMany(d => Directory.GetFiles(Path.Combine(Languages(), d), "*.cs", SearchOption.AllDirectories))
-            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+        foreach (string file in Code(set))
         {
             foreach (Match call in Call().Matches(File.ReadAllText(file)))
             {
@@ -84,16 +99,36 @@ public sealed partial class LanguageTests : IDisposable
         Assert.Empty(english.Keys.Except(used));
     }
 
-    /// <summary>Türkçe harfli metin kodda kalmasın. Log satırları, etkinlik yazısının sözcükleri ve deneme araçları hariç.</summary>
-    [Fact]
-    public void No_interface_text_is_left_in_code()
+    /// <summary>Türkçe harfli metin kodda kalmasın, log satırlarında da. Etkinlik yazısının ve tek kullanımlık kodun sözcükleriyle deneme içeriği hariç.</summary>
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void No_Turkish_text_is_left_in_code(string set)
     {
-        string[] skipped = ["EventEntry.cs", "OneTimeCode.cs", "WeatherReport.cs", "TestModule.cs"];
-        var left = new[] { "../../Masthead.Core", "../../Masthead.App" }.SelectMany(d => Directory.GetFiles(Path.Combine(Languages(), d), "*.cs", SearchOption.AllDirectories))
-            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !skipped.Contains(Path.GetFileName(f)))
+        string[] skipped = ["EventEntry.cs", "OneTimeCode.cs", "TestModule.cs"];
+        var left = Code(set).Where(f => !skipped.Contains(Path.GetFileName(f)))
             .SelectMany(f => File.ReadLines(f).Select(line => (File: Path.GetFileName(f), Line: Comment().Replace(line, ""))))
-            .Where(l => TurkishText().IsMatch(l.Line) && !LogLine().IsMatch(l.Line));
+            .Where(l => TurkishText().IsMatch(l.Line));
         Assert.Empty(left.Select(l => $"{l.File}: {l.Line.Trim()}"));
+    }
+
+    [Fact]
+    public void Plugins_speak_English()
+    {
+        var sonar = new Masthead.SteelSeries.EarbudBattery(80, null);
+        Assert.Equal("L 80% · R in case", Masthead.SteelSeries.EarbudContent.Build(sonar)!.Rows![0].Note);
+        Assert.Equal("Silent", Masthead.GHelper.GHelperConfig.Parse("""{"performance_mode":2}""")!.ModeName);
+        Assert.Equal("fan 2400 rpm", Masthead.GHelper.AsusContent.Build(null, new(60, null, false, 2400, null), false)!.Rows![0].Note);
+        Assert.Equal("50% · Steam, 0.5 / 1.0 GB", new Masthead.Downloads.SteamManifest("Oyun", 1L << 30, 1L << 29, 0, 0).ToItem(1, default) is { } item ? Masthead.Downloads.ProgressItem.Build([item])!.Text : null);
+    }
+
+    [Fact]
+    public void Plugin_names_follow_the_language()
+    {
+        const string json = """{"id":"a","name":"Downloads","names":{"tr":"İndirmeler"},"version":"1","api":1,"file":"a.dll","pages":[{"id":"p","name":"Page","names":{"tr":"Sayfa"}},{"id":"q"}]}""";
+        string[] Read() => PluginManifest.Parse(json, "a") is var m ? [m.Name, .. m.Pages.Select(p => p.Name)] : [];
+        Assert.Equal(["Downloads", "Page", "Downloads"], Read());
+        UseTurkish();
+        Assert.Equal(["İndirmeler", "Sayfa", "İndirmeler"], Read());
     }
 
     /// <summary>Anahtarı bir kimlikten kurulanların hepsinin metni olmalı.</summary>
@@ -123,6 +158,47 @@ public sealed partial class LanguageTests : IDisposable
         var calendar = CalendarContent.Build([], today, today, evening).Calendar!;
         Assert.Equal(("December 2026", "Today · Saturday, December 26", "No events"), (calendar.Month, calendar.DayTitle, calendar.Empty));
         Assert.Equal("In 1 minute · 19:01", CalendarContent.Soon(new CalendarEvent("a", "Match", evening.AddMinutes(1), evening.AddMinutes(90), false), 1, evening).Text);
+    }
+
+    /// <summary>26 Aralık 2026 cumartesi, saat 14:00; takvimde ayın 30'u seçili.</summary>
+    [Theory]
+    [InlineData("tomorrow 19:30 match", "Match 27.12 19:30 60")]
+    [InlineData("dinner tomorrow at 7:30pm", "Dinner 27.12 19:30 60")]
+    [InlineData("7:30 PM interview", "Interview 30.12 19:30 60")]
+    [InlineData("meeting from 3pm to 4:30pm", "Meeting 30.12 15:00 90")]
+    [InlineData("3-4pm call", "Call 30.12 15:00 60")]
+    [InlineData("11-1pm lunch", "Lunch 30.12 11:00 120")]
+    [InlineData("11pm-1am shift", "Shift 30.12 23:00 120")]
+    [InlineData("12am launch", "Launch 30.12 00:00 60")]
+    [InlineData("dentist on FRIDAY at 9", "Dentist 01.01 09:00 60")]
+    [InlineData("on monday gym", "Gym 28.12 day")]
+    [InlineData("fri 3pm dentist", "Dentist 01.01 15:00 60")]
+    [InlineData("december 28 birthday", "Birthday 28.12 day")]
+    [InlineData("trip on 28th dec", "Trip 28.12 day")]
+    [InlineData("12/28 party", "Party 28.12 day")]
+    [InlineData("28/12 party", "Party 28.12 day")]
+    [InlineData("28.12 party", "Party 28.12 day")]
+    [InlineData("tonight 8pm movie", "Movie 26.12 20:00 60")]
+    [InlineData("yarın 15:00 dişçi", "Dişçi 27.12 15:00 60")]
+    [InlineData("buy 3 eggs", "Buy 3 eggs 30.12 day")]
+    [InlineData("weekly friday review", "Weekly friday review 30.12 day")]
+    [InlineData("13pm test", "13pm test 30.12 day")]
+    public void Events_can_be_written_in_English(string text, string expected)
+    {
+        Language.Use("en", CultureInfo.GetCultureInfo("en-US"), CultureInfo.GetCultureInfo("en-US"));
+        var e = EventEntry.Parse(text, new(2026, 12, 30), new(2026, 12, 26, 14, 0, 0), "x")!;
+        string time = e.AllDay ? "day" : string.Create(CultureInfo.InvariantCulture, $"{e.Start:HH:mm} {(e.End - e.Start).TotalMinutes}");
+        Assert.Equal(expected, $"{e.Title} {e.Start.ToString("dd.MM", CultureInfo.InvariantCulture)} {time}");
+    }
+
+    [Fact]
+    public void English_words_work_in_the_Turkish_interface_without_breaking_Turkish_ones()
+    {
+        UseTurkish();
+        CalendarEvent Read(string text) => EventEntry.Parse(text, new(2026, 12, 30), new(2026, 12, 26, 14, 0, 0), "x")!;
+        Assert.Equal(("Match", 27), (Read("tomorrow 7pm match").Title, Read("tomorrow 7pm match").Start.Day));
+        Assert.Equal("Araba sat", Read("araba sat").Title);
+        Assert.Equal(1, Read("1/2 toplantı").Start.Day);
     }
 
     [Theory]
@@ -177,9 +253,6 @@ public sealed partial class LanguageTests : IDisposable
 
     [GeneratedRegex(@"""[^""]*[çğıöşüÇĞİÖŞÜ][^""]*""")]
     private static partial Regex TurkishText();
-
-    [GeneratedRegex(@"\b_?[lL]og\(|FileLog\.Write|reason = |DropDownItems")]
-    private static partial Regex LogLine();
 
     [GeneratedRegex(@"\bTexts\.(Get|Format|Count)\((\$?)""([^""]+)""")]
     private static partial Regex Call();

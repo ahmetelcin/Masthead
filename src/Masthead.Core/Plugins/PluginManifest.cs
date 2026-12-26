@@ -15,9 +15,9 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
     public const string FileName = "plugin.json";
     private const int MaxId = 40, MaxText = 60, MaxPages = 8;
 
-    private sealed record Saved(string? Id, string? Name, string? Version, int Api, string? File, SavedPage?[]? Pages);
+    private sealed record Saved(string? Id, string? Name, string? Version, int Api, string? File, SavedPage?[]? Pages, Dictionary<string, string?>? Names);
 
-    private sealed record SavedPage(string? Id, string? Name, string? Glyph);
+    private sealed record SavedPage(string? Id, string? Name, string? Glyph, Dictionary<string, string?>? Names);
 
     /// <param name="folder">Eklentinin klasör adı.</param>
     /// <exception cref="PluginException">Dosya bozuk, eksik veya başka sürüm için.</exception>
@@ -44,10 +44,13 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
         if (saved.File is not { } file || file != Path.GetFileName(file) || !file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             throw new PluginException(Texts.Get("plugin.file"));
         var pages = (saved.Pages ?? []).OfType<SavedPage>().Where(p => !string.IsNullOrWhiteSpace(p.Id)).DistinctBy(p => p.Id).Take(MaxPages);
-        string name = Text(saved.Name) ?? id;
+        string name = Named(saved.Names, saved.Name) ?? id;
         return new PluginManifest(id, name, Text(saved.Version) ?? "?", file,
-            [.. pages.Select(p => new PluginPage(new ContentKey(id, p.Id!), Text(p.Name) ?? name, Text(p.Glyph)))]);
+            [.. pages.Select(p => new PluginPage(new ContentKey(id, p.Id!), Named(p.Names, p.Name) ?? name, Text(p.Glyph)))]);
     }
+
+    /// <summary><c>"names": { "tr": "İndirmeler" }</c>: seçili dilde ad yoksa <c>name</c>.</summary>
+    private static string? Named(Dictionary<string, string?>? names, string? name) => Text(names?.GetValueOrDefault(Language.Code)) ?? Text(name);
 
     private static string? Text(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Length > MaxText ? text[..MaxText] : text;
 }

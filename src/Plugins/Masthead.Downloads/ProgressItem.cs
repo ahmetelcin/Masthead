@@ -1,5 +1,5 @@
-using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 
 namespace Masthead.Downloads;
 
@@ -18,12 +18,12 @@ public sealed record ProgressItem(string Id, string Name, double? Progress, stri
         if (items is [var only])
             return new IslandContent(ContentId, only.Name, Join(only.Percent, only.Note), only.Icon ?? Glyph, Rounded(only.Progress));
         double[] known = [.. items.Select(i => i.Progress).OfType<double>()];
-        return new IslandContent(ContentId, string.Create(CultureInfo.InvariantCulture, $"{items.Count} işlem"), Icon: Glyph,
+        return new IslandContent(ContentId, Texts.Count("count", items.Count), Icon: Glyph,
             Progress: known.Length == 0 ? null : Rounded(known.Average()),
             Rows: [.. items.Select(i => new IslandRow(i.Id, i.Name, i.Percent ?? "", Rounded(i.Progress) ?? 0, i.Icon ?? Glyph, i.Note))]);
     }
 
-    private string? Percent => Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $"%{Math.Floor(p * 100)}") : null;
+    private string? Percent => Progress is { } p ? Phrases.Percent((int)Math.Floor(p * 100)) : null;
 
     /// <summary>Yazı değişmeden ada yeniden çizilmesin.</summary>
     private static double? Rounded(double? progress) => progress is { } p ? Math.Floor(p * 100) / 100 : null;

@@ -101,7 +101,7 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
     {
         int level = (int)Math.Round(value * 100);
         if (!LaptopBrightness.Set(level))
-            _context!.Log("Parlaklık değiştirilemedi");
+            _context!.Log("Couldn't change the brightness");
         _level = level;
         Refresh();
         return Task.CompletedTask;
@@ -143,7 +143,7 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
         }
         catch (Exception e) when (e is COMException or Win32Exception)
         {
-            _context!.Log($"Yapılamadı ({(ControlsContent.Chosen(actionId) is null ? actionId : ControlsContent.Output)}): {e.Message}");
+            _context!.Log($"Action failed ({(ControlsContent.Chosen(actionId) is null ? actionId : ControlsContent.Output)}): {e.Message}");
         }
         Refresh();
         Wake();
@@ -172,7 +172,7 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
         }
         var result = await radio.SetStateAsync(on ? RadioState.On : RadioState.Off);
         if (result != RadioAccessStatus.Allowed)
-            _context!.Log($"{kind} değiştirilemedi: {result}");
+            _context!.Log($"Couldn't switch {kind}: {result}");
     }
 
     private void Wake()

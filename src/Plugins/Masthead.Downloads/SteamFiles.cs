@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Masthead.Core.Languages;
 
 namespace Masthead.Downloads;
 
@@ -32,10 +33,10 @@ public sealed record SteamManifest(string Name, long ToDownload, long Downloaded
         {
             return Downloaded > start.Done
                 ? new(id, Name, Math.Clamp((double)Downloaded / total, 0, 1), $"Steam, {Size(Downloaded, total)}")
-                : new(id, Name, null, $"Steam, {Size(total)} iniyor");
+                : new(id, Name, null, Texts.Format("steam.downloading", ("size", Size(total))));
         }
         // İndirilecek bir şey yoksa yalnızca dosyalar yerleştiriliyordur.
-        return new(id, Name, ToStage > 0 && Staged > 0 ? Math.Clamp((double)Staged / ToStage, 0, 1) : null, "Steam, hazırlanıyor");
+        return new(id, Name, ToStage > 0 && Staged > 0 ? Math.Clamp((double)Staged / ToStage, 0, 1) : null, Texts.Get("steam.preparing"));
     }
 
     private static string Size(long total) => Size(total, total).Split(" / ")[1];
@@ -44,7 +45,7 @@ public sealed record SteamManifest(string Name, long ToDownload, long Downloaded
     {
         var (unit, name) = total >= 1L << 30 ? (1L << 30, "GB") : (1L << 20, "MB");
         string format = unit == 1L << 30 ? "0.0" : "0";
-        string Text(long bytes) => ((double)bytes / unit).ToString(format, CultureInfo.CurrentCulture);
+        string Text(long bytes) => ((double)bytes / unit).ToString(format, Language.Culture);
         return $"{Text(done)} / {Text(total)} {name}";
     }
 

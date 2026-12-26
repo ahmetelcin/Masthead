@@ -159,7 +159,7 @@ internal sealed class SonarModule
         _context!.Remove(SonarContent.ContentId);
         _context.Remove(SonarContent.PresetsId);
         _context.Remove(SonarContent.OutputsId);
-        _context.Log("Sonar bağlantısı kapandı");
+        _context.Log("Sonar disconnected");
         if (!_rescuing)
             _ = LeaveVirtualOutputAsync(ct);
     }
@@ -178,12 +178,12 @@ internal sealed class SonarModule
                 if (!SonarClient.IsFake && OutputSwitch.IsRunning("SteelSeriesSonar"))
                     continue;
                 if (OutputSwitch.LeaveVirtual(_realOutput) is { } name)
-                    _context!.Log($"Ses çıkışı geçirildi: {name}");
+                    _context!.Log($"Switched the sound output: {name}");
             }
         }
         catch (Exception e) when (e is COMException or InvalidCastException)
         {
-            _context!.Log($"Ses çıkışı değiştirilemedi: {e.Message}");
+            _context!.Log($"Couldn't change the sound output: {e.Message}");
         }
         finally
         {
@@ -212,7 +212,7 @@ internal sealed class SonarModule
         }
         catch (COMException e)
         {
-            _context!.Log($"Ses çıkışı okunamadı: {e.Message}");
+            _context!.Log($"Couldn't read the sound output: {e.Message}");
         }
     }
 
@@ -289,7 +289,7 @@ internal sealed class SonarModule
         }
         catch (COMException e)
         {
-            _context!.Log($"Sonar aygıtları dinlenemedi: {e.Message}");
+            _context!.Log($"Couldn't listen to Sonar's devices: {e.Message}");
         }
     }
 
@@ -300,7 +300,7 @@ internal sealed class SonarModule
             return;
         _ownsVolume = ownsVolume;
         if (_state?.Mode != state.Mode)
-            _context!.Log($"Sonar bağlı, mod: {state.Mode}");
+            _context!.Log($"Sonar connected, mode: {state.Mode}");
         _state = state;
         _context!.Publish(SonarContent.Build(state, ownsVolume));
         if (SonarContent.BuildPresets(state) is { } presets)
@@ -384,7 +384,7 @@ internal sealed class SonarModule
         }
         catch (Exception e) when (SonarClient.IsUnavailable(e, ct))
         {
-            _context?.Log($"Sonar isteği uygulanamadı: {e.Message}");
+            _context?.Log($"Sonar request failed: {e.Message}");
             Wake();
         }
         finally

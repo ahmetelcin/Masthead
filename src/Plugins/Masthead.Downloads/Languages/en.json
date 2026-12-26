@@ -1,0 +1,5 @@
+{
+  "count": "{count} downloads",
+  "steam.downloading": "Steam, downloading {size}",
+  "steam.preparing": "Steam, preparing"
+}

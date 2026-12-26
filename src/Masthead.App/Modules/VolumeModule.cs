@@ -93,7 +93,7 @@ public sealed class VolumeModule : IIslandModule
             }
             catch (COMException e)
             {
-                _context?.Log($"Ses değiştirilemedi: {e.Message}");
+                _context?.Log($"Couldn't change the volume: {e.Message}");
                 Wake();
             }
         }

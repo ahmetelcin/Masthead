@@ -1,0 +1,15 @@
+{
+  "cpu": "İşlemci",
+  "gpu": "Ekran kartı",
+  "asleep": "uykuda",
+  "fan": "fan {speed}",
+  "fan.stopped": "duruyor",
+  "fan.speed": "{count} dev/dk",
+  "title": "Isı ve fanlar",
+  "mode": "Güç modu",
+  "mode.next": "Sonraki mod",
+  "mode.balanced": "Dengeli",
+  "mode.turbo": "Turbo",
+  "mode.silent": "Sessiz",
+  "mode.custom": "Özel {number}"
+}

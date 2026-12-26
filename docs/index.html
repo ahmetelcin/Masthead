@@ -48,7 +48,7 @@
       <h2>You choose what's on it</h2>
       <div>
         <p>Every part can be turned off and put in your own order. You decide what the closed pill shows, and it hides itself when a game or video is full screen.</p>
-        <p>The interface is in Turkish for now.</p>
+        <p>The interface is in English and Turkish.</p>
       </div>
     </section>
     <section class="part">
@@ -73,7 +73,7 @@
   <script>
     const island = document.querySelector(".island");
     const set = open => island.setAttribute("aria-expanded", open);
-    // Dokunmada yalnızca tıklama açıp kapatır; farede üstüne gelmek yeter.
+    // On touch only a tap opens and closes it; with a mouse, hovering is enough.
     island.addEventListener("pointerenter", e => e.pointerType === "mouse" && set(true));
     island.addEventListener("pointerleave", e => e.pointerType === "mouse" && set(false));
     island.addEventListener("click", e => (e.detail === 0 || e.pointerType !== "mouse") && set(island.getAttribute("aria-expanded") !== "true"));

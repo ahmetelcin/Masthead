@@ -1,0 +1,22 @@
+{
+  "earbuds": "Kulaklık",
+  "earbuds.away": "Kutuda veya kapalı",
+  "earbuds.low": "Kulaklık pili azaldı",
+  "earbuds.left": "Sol {value}",
+  "earbuds.right": "Sağ {value}",
+  "earbuds.inCase": "kutuda",
+  "streamer": "Yayıncı modu desteklenmiyor",
+  "modeUnknown": "Sonar'ın modu tanınmadı.",
+  "mute": "{name} sustur",
+  "muted": "Sessiz",
+  "master": "Sonar ana ses",
+  "presets": "Müzik kanalı",
+  "outputs": "Sonar çıkışı",
+  "route.all": "Bütün kanallar",
+  "route.one": "Kanal: {name}",
+  "channel.master": "Ana",
+  "channel.game": "Oyun",
+  "channel.chat": "Sohbet",
+  "channel.media": "Medya",
+  "channel.microphone": "Mikrofon"
+}

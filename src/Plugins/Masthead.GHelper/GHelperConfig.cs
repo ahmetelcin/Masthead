@@ -26,11 +26,11 @@ public sealed record GHelperConfig(int? Mode, string? ModeName, bool HasDefaultS
 
     private static string Name(JsonElement root, int mode) => mode switch
     {
-        0 => "Dengeli",
-        1 => "Turbo",
-        2 => "Sessiz",
+        0 => Texts.Get("mode.balanced"),
+        1 => Texts.Get("mode.turbo"),
+        2 => Texts.Get("mode.silent"),
         _ => root.TryGetProperty($"mode_name_{mode}", out var name) && name.ValueKind == JsonValueKind.String
-            && name.GetString() is { Length: > 0 } text ? text : $"Özel {mode - 2}",
+            && name.GetString() is { Length: > 0 } text ? text : Texts.Format("mode.custom", ("number", mode - 2)),
     };
 
     private static int? Number(JsonElement root, string name) =>

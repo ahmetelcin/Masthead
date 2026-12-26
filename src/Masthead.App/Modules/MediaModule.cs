@@ -68,7 +68,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
             catch (Exception e)
             {
                 // Oynatıcı kapanırken yarım kalan çağrılar olağandır; baştan bağlanılır.
-                context.Log("Medya oturumu okunamadı, yeniden denenecek", e);
+                context.Log("Couldn't read the media session, will try again", e);
                 Watch([]);
                 Attach(null);
                 Hide(context);
@@ -198,7 +198,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         if (search.IsCompletedSuccessfully)
             _lyrics = search.Result;
         else
-            context.Log($"Şarkı sözü alınamadı: {search.Exception?.InnerException?.Message ?? "zaman aşımı"}");
+            context.Log($"Couldn't get the lyrics: {search.Exception?.InnerException?.Message ?? "timed out"}");
     }
 
     private async Task ReadTrackAsync(IIslandContext context, Session session)
@@ -235,7 +235,7 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
         }
         catch (Exception e) // Kapak olmadan da şarkı gösterilir.
         {
-            context.Log("Kapak okunamadı", e);
+            context.Log("Couldn't read the cover", e);
         }
     }
 

@@ -1,5 +1,5 @@
-using System.Globalization;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Power;
 
 namespace Masthead.SteelSeries;
@@ -23,18 +23,20 @@ public static class EarbudContent
         if (earbuds is null)
             return null;
         int? lowest = earbuds.Lowest;
-        return new IslandContent(ContentId, "Kulaklık", Icon: Icon, PanelOnly: true,
-            Rows: [new IslandRow("earbuds", "Kulaklık", lowest is { } low ? Percent(low) : "", lowest / 100.0, Icon,
-                lowest is null ? "Kutuda veya kapalı" : $"Sol {Side(earbuds.Left)} · Sağ {Side(earbuds.Right)}")],
-            Facts: lowest is { } percent ? [new(ClosedSlot.Earbuds, Percent(percent), Icon)] : null,
+        return new IslandContent(ContentId, Texts.Get("earbuds"), Icon: Icon, PanelOnly: true,
+            Rows: [new IslandRow("earbuds", Texts.Get("earbuds"), lowest is { } low ? Phrases.Percent(low) : "", lowest / 100.0, Icon,
+                lowest is null ? Texts.Get("earbuds.away") : $"{Left(Side(earbuds.Left))} · {Right(Side(earbuds.Right))}")],
+            Facts: lowest is { } percent ? [new(ClosedSlot.Earbuds, Phrases.Percent(percent), Icon)] : null,
             // Laptop pili varsa onun sayfasında durur.
             JoinTo: BatteryContent.Page);
     }
 
-    public static IslandContent Low(EarbudBattery b) => new("earbuds-low", "Kulaklık pili azaldı",
-        string.Join(" · ", new[] { b.Left is { } l ? $"Sol {Percent(l)}" : null, b.Right is { } r ? $"Sağ {Percent(r)}" : null }.OfType<string>()), Icon);
+    public static IslandContent Low(EarbudBattery b) => new("earbuds-low", Texts.Get("earbuds.low"),
+        string.Join(" · ", new[] { b.Left is { } l ? Left(Phrases.Percent(l)) : null, b.Right is { } r ? Right(Phrases.Percent(r)) : null }.OfType<string>()), Icon);
 
-    private static string Side(int? percent) => percent is { } p ? Percent(p) : "kutuda";
+    private static string Left(string value) => Texts.Format("earbuds.left", ("value", value));
 
-    private static string Percent(int value) => string.Create(CultureInfo.InvariantCulture, $"%{value}");
+    private static string Right(string value) => Texts.Format("earbuds.right", ("value", value));
+
+    private static string Side(int? percent) => percent is { } p ? Phrases.Percent(p) : Texts.Get("earbuds.inCase");
 }

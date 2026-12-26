@@ -246,7 +246,7 @@ public sealed class SettingsWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            FileLog.Write("settings", "Eklenti klasörü açılamadı", e);
+            FileLog.Write("settings", "Couldn't open the plugin folder", e);
         }
     }
 
@@ -344,7 +344,7 @@ public sealed class SettingsWindow : Window
         }
         catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException)
         {
-            FileLog.Write("settings", "Başlangıç kaydı değiştirilemedi", e);
+            FileLog.Write("settings", "Couldn't change the startup entry", e);
         }
     }
 }
