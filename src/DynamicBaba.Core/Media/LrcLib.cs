@@ -8,8 +8,8 @@ namespace DynamicBaba.Core.Media;
 /// </summary>
 public static class LrcLib
 {
-    /// <summary>Süresi bundan farklı kayıt başka bir sürümdür, sözler kayar.</summary>
-    private static readonly TimeSpan MaxDifference = TimeSpan.FromSeconds(3);
+    /// <summary>Aynı kaydın sonundaki sessizlik birkaç saniye değişebilir; daha farklısı başka bir sürümdür, sözler kayar.</summary>
+    private static readonly TimeSpan MaxDifference = TimeSpan.FromSeconds(6);
 
     public static Uri Search(string title, string artist) =>
         new($"https://lrclib.net/api/search?track_name={Uri.EscapeDataString(title)}&artist_name={Uri.EscapeDataString(artist)}");

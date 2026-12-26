@@ -29,6 +29,7 @@ public class LyricsTests
              {"duration":180,"syncedLyrics":null},{"duration":182,"syncedLyrics":"[00:01.00] az uzak"},{"syncedLyrics":"[00:01.00] süresiz"}]
             """;
         Assert.Equal("yakın", LrcLib.Pick(json, TimeSpan.FromSeconds(180))!.Lines[0].Text);
+        Assert.Equal("yakın", LrcLib.Pick(json, TimeSpan.FromSeconds(177))!.Lines[0].Text);
         Assert.Null(LrcLib.Pick(json, TimeSpan.FromSeconds(100)));
         Assert.Null(LrcLib.Pick("{}", TimeSpan.FromSeconds(100)));
     }
