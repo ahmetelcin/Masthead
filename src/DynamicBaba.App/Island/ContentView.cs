@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -59,6 +60,13 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
             left.Margin = new Thickness(8, 0, 0, 0);
             _ = new LiveTimeline(left, timeline, receivedAt, (t, position) => SetText(left, t.Label(position)));
             row.Children.Add(left);
+        }
+        else if (content.Progress is { } progress)
+        {
+            row.MinWidth = title.MinWidth = 0;
+            var percent = Text(12.5, Secondary, FontWeights.SemiBold, string.Create(CultureInfo.InvariantCulture, $"%{Math.Round(progress * 100)}"));
+            percent.Margin = new Thickness(8, 0, 0, 0);
+            row.Children.Add(percent);
         }
         return Root(row, new Thickness(16, 0, 16, 0));
     }

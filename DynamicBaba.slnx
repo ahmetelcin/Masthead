@@ -3,6 +3,9 @@
     <Project Path="src/DynamicBaba.App/DynamicBaba.App.csproj" />
     <Project Path="src/DynamicBaba.Core/DynamicBaba.Core.csproj" />
   </Folder>
+  <Folder Name="/src/Plugins/">
+    <Project Path="src/Plugins/DynamicBaba.Downloads/DynamicBaba.Downloads.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DynamicBaba.TestPlugin/DynamicBaba.TestPlugin.csproj" />
     <Project Path="tests/DynamicBaba.Tests/DynamicBaba.Tests.csproj" />

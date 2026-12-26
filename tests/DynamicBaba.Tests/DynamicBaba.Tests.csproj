@@ -23,6 +23,11 @@
     <ProjectReference Include="..\DynamicBaba.TestPlugin\DynamicBaba.TestPlugin.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <!-- Eklenti yalnızca Windows için derlenir; Windows'suz kuralları burada denenir. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Plugins\DynamicBaba.Downloads\ProgressItem.cs;..\..\src\Plugins\DynamicBaba.Downloads\SteamFiles.cs;..\..\src\Plugins\DynamicBaba.Downloads\TaskbarText.cs" LinkBase="Downloads" />
+  </ItemGroup>
+
   <!-- Örnek eklenti, gerçekte olacağı gibi kendi klasöründe durur. -->
   <Target Name="CopyTestPlugin" AfterTargets="Build">
     <ItemGroup>
