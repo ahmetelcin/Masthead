@@ -24,8 +24,11 @@ public static class PrivacyContent
         if (apps.Count == 0)
             return null;
         var all = apps.Aggregate(SensorUse.None, (sum, a) => sum | a.Uses);
-        return new IslandContent(ContentId, Name(all), "şu an kullanılıyor", Icon(all), PanelOnly: true, Sensors: all,
-            Rows: [.. apps.Select(a => new IslandRow(a.Id, a.Name, Name(a.Uses), Icon: a.Icon is { } png ? new IslandIcon(Png: png) : Icon(a.Uses)))]);
+        return new IslandContent(ContentId, Name(all), "şu an kullanılıyor", Icon(all), PanelOnly: true,
+            Rows: [.. apps.Select(a => new IslandRow(a.Id, a.Name, Name(a.Uses), Icon: a.Icon is { } png ? new IslandIcon(Png: png) : Icon(a.Uses)))])
+        {
+            Sensors = all,
+        };
     }
 
     private static string Name(SensorUse uses) => uses switch

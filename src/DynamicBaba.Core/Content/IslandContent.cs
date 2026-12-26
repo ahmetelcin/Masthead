@@ -16,7 +16,6 @@ namespace DynamicBaba.Core.Content;
 /// <param name="Sources">Ses çalabilen uygulamalar; birden çoksa ikonlarıyla aralarında geçilir.</param>
 /// <param name="Reply">Yalnızca ikinci menüde: kullanıcının yazabileceği kutu.</param>
 /// <param name="OfRow">Eşlik ettiği sayfanın hangi satırını anlattığı; o satır işaretli görünür.</param>
-/// <param name="Sensors">Şu an kullanılanlar; ana hapın sağ ucunda nokta olarak görünür.</param>
 /// <param name="Facts">Kapalı adanın bölümlerinde durabilecek kısa bilgiler.</param>
 public sealed record IslandContent(
     string Id,
@@ -38,8 +37,13 @@ public sealed record IslandContent(
     IReadOnlyList<IslandSource>? Sources = null,
     IslandReply? Reply = null,
     string? OfRow = null,
-    ContentKey? Replaces = null,
-    SensorUse Sensors = SensorUse.None);
+    ContentKey? Replaces = null)
+{
+    // Kurucuya yeni parametre eklenmez: önceden derlenmiş eklentiler açılmaz olur. Yeni alanlar böyle eklenir.
+
+    /// <summary>Şu an kullanılan mikrofon ve kamera; ana hapta nokta olarak görünür.</summary>
+    public SensorUse Sensors { get; init; }
+}
 
 [Flags]
 public enum SensorUse { None = 0, Microphone = 1, Camera = 2 }

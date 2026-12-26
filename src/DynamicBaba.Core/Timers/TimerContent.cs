@@ -36,7 +36,7 @@ public static class TimerContent
             ? new IslandContent(ContentId, "Zamanlayıcı", note ?? Describe(length), Icon, Actions: [toggle, new IslandAction(AddAction, "+1 dk"), stop],
                 Timeline: new IslandTimeline(length, elapsed, rate, Countdown: true), Facts: [Fact(length - elapsed, up: true)])
             : new IslandContent(ContentId, "Kronometre", note, Icon, Actions: [toggle, stop],
-                Timeline: new IslandTimeline(ContentRules.MaxDuration, elapsed, rate, Endless: true), Facts: [Fact(elapsed, up: false)]);
+                Timeline: new IslandTimeline(ContentRules.MaxDuration, elapsed, rate) { Endless = true }, Facts: [Fact(elapsed, up: false)]);
     }
 
     /// <param name="late">Ada kapalıyken dolmuş.</param>
