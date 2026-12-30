@@ -502,6 +502,8 @@
   "update.alertsNote": "Shows a notification and an Update button in the big menu. Later hides both for 24 hours. When this is off, new versions appear only here.",
   "update.install": "Update to {version}",
   "update.notes": "What's new",
+  "update.installed": "Masthead {version} is installed",
+  "update.page": "Open on GitHub",
   "update.check": "Check now",
   "crash.title": "Masthead crashed",
   "crash.text": "Do you want to report it? You'll see the text first.",

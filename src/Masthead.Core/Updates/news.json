@@ -1,0 +1,25 @@
+{
+  "version": "1.0.4",
+  "texts": {
+    "en": {
+      "title": "Plugins can show more, even over your games",
+      "items": [
+        { "glyph": "\uE7FC", "title": "Tables over games", "text": "A plugin can show a small table over a game. You choose its screen and corner, and clicks go through it." },
+        { "glyph": "\uE9E9", "title": "Tidier plugin settings", "text": "Settings of a plugin can be split into tabs and offer choices, not only switches." },
+        { "glyph": "\uE8BD", "title": "Icons and long texts", "text": "A plugin can put its icon in the closed island and show long texts that scroll." },
+        { "glyph": "\uE896", "title": "What's new", "text": "Updates now tell you what they bring, before and after you install them." },
+        { "glyph": "\uEA8F", "title": "Update alert after hiding", "text": "If a new version comes out while the island is hidden, you hear about it as soon as the island is back." }
+      ]
+    },
+    "tr": {
+      "title": "Eklentiler artık daha çok şey gösteriyor, oyunun üstünde bile",
+      "items": [
+        { "glyph": "\uE7FC", "title": "Oyunun üstünde tablolar", "text": "Eklentiler oyunun üstünde küçük bir tablo gösterebilir. Ekranını ve köşesini sen seçersin, tıklamalar içinden geçer." },
+        { "glyph": "\uE9E9", "title": "Derli toplu eklenti ayarları", "text": "Eklentilerin ayarları sekmelere ayrılabilir; aç/kapa dışında seçenekler de olabilir." },
+        { "glyph": "\uE8BD", "title": "Simgeler ve uzun yazılar", "text": "Eklentiler kapalı adaya simgelerini koyabilir, uzun yazıları kaydırarak okutabilir." },
+        { "glyph": "\uE896", "title": "Yenilikler", "text": "Güncellemeler ne getirdiğini kurmadan önce de kurduktan sonra da gösterir." },
+        { "glyph": "\uEA8F", "title": "Gizliyken çıkan sürüm", "text": "Ada gizliyken yeni sürüm çıkarsa ada geri gelir gelmez haber verilir." }
+      ]
+    }
+  }
+}

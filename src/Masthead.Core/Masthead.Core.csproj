@@ -9,6 +9,7 @@
   <!-- Yeni dil: en.json'u kopyalayıp çevirmek yeter. -->
   <ItemGroup>
     <EmbeddedResource Include="Languages\*.json" LogicalName="texts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Updates\news.json" LogicalName="news.json" />
   </ItemGroup>
 
 </Project>

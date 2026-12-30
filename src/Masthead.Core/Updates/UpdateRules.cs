@@ -17,7 +17,11 @@ public enum UpdateMode
 }
 
 /// <param name="Tag">GitHub'daki etiket; indirme adresinde kullanılır.</param>
-public sealed record AppRelease(string Tag, Version Version);
+public sealed record AppRelease(string Tag, Version Version)
+{
+    /// <summary>Açıklamasındaki yenilikler, <see cref="ReleaseNews.Parse"/> ile okunur.</summary>
+    public string? News { get; init; }
+}
 
 /// <summary>Güncellemenin ağsız ve dosyasız kuralları.</summary>
 public static partial class UpdateRules
@@ -39,7 +43,8 @@ public static partial class UpdateRules
         {
             using var doc = JsonDocument.Parse(json);
             return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("tag_name", out var tag) && tag.ValueKind == JsonValueKind.String
-                ? ParseTag(tag.GetString()) : null;
+                && ParseTag(tag.GetString()) is { } release
+                ? release with { News = doc.RootElement.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String ? ReleaseNews.Find(body.GetString()) : null } : null;
         }
         catch (JsonException)
         {
@@ -71,6 +76,15 @@ public sealed record UpdateState(DateTimeOffset Checked = default, string? Tag =
 
     public DateTimeOffset Tried { get; init; }
 
+    /// <summary><see cref="Tag"/> sürümünün yenilikleri.</summary>
+    public string? News { get; init; }
+
+    /// <summary>Kurulduğu haber verilen son sürüm.</summary>
+    public string? ToldTag { get; init; }
+
+    /// <summary>Bu sürümü güncelleme kurdu ve henüz söylenmedi.</summary>
+    public bool ShouldTell(Version current) => TriedTag != ToldTag && UpdateRules.ParseTag(TriedTag)?.Version == current;
+
     public bool IsPostponed(DateTimeOffset now) => !UpdateRules.IsDue(Postponed, UpdateRules.AskEvery, now);
 
     public bool MayInstall(DateTimeOffset now) => Tag is not null && (Tag != TriedTag || UpdateRules.IsDue(Tried, UpdateRules.RetryEvery, now));
@@ -100,9 +114,15 @@ public sealed record UpdateOffer(Version Version, string Text, bool Busy);
 /// <summary>"Yeni sürüm var" hapı.</summary>
 public static class UpdateNotice
 {
-    public const string ModuleId = "updates", MenuId = "menu", InstallAction = "install", LaterAction = "later";
+    public const string ModuleId = "updates", MenuId = "menu", InstallAction = "install", LaterAction = "later", NewsAction = "news", OwnNewsAction = "own";
 
-    public static NotificationEntry Build(Version version) => new(new(ModuleId, "new"),
-        new IslandContent("new", Texts.Format("update.title", ("version", version)), Texts.Get("update.text"), new("\uE896"),
-            Actions: [new(InstallAction, Texts.Get("update.now")), new(LaterAction, Texts.Get("update.later"))]), TimeSpan.FromSeconds(15));
+    /// <param name="headline">Sürümün başlığı; bilinmiyorsa <c>null</c>.</param>
+    public static NotificationEntry Build(Version version, string? headline) => new(new(ModuleId, "new"),
+        new IslandContent("new", Texts.Format("update.title", ("version", version)), headline ?? Texts.Get("update.text"), new("\uE896"),
+            Actions: [new(InstallAction, Texts.Get("update.now")), new(NewsAction, Texts.Get("update.notes")), new(LaterAction, Texts.Get("update.later"))]), TimeSpan.FromSeconds(15));
+
+    /// <summary>Güncelleme kuruldu ve uygulama yeniden açıldı.</summary>
+    public static NotificationEntry Installed(Version version, string headline) => new(new(ModuleId, "installed"),
+        new IslandContent("installed", Texts.Format("update.installed", ("version", version)), headline, new("\uE896"),
+            Actions: [new(OwnNewsAction, Texts.Get("update.notes"))]), TimeSpan.FromSeconds(12));
 }

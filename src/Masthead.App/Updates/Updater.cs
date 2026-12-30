@@ -68,7 +68,13 @@ internal sealed class Updater
     public UpdateMode Mode { get; private set; }
 
     /// <summary>Kurulmayı bekleyen yeni sürüm.</summary>
-    public AppRelease? Found => IsAvailable && UpdateRules.ParseTag(_state.Tag) is { } found && found.Version > Current ? found : null;
+    public AppRelease? Found => IsAvailable && UpdateRules.ParseTag(_state.Tag) is { } found && found.Version > Current ? found with { News = _state.News } : null;
+
+    /// <summary>Yeni sürümün getirdikleri; açıklamasında yoksa <c>null</c>.</summary>
+    public ReleaseNews? News => Found is { } found ? ReleaseNews.Parse(found.News, found.Version) : null;
+
+    /// <summary>Çalışan sürümün getirdikleri.</summary>
+    public ReleaseNews? OwnNews => ReleaseNews.Parse(ReleaseNews.Own, Current);
 
     public bool Busy { get; private set; }
 
@@ -77,7 +83,7 @@ internal sealed class Updater
 
     /// <summary>Büyük menüde gösterilecek; yoksa, ertelendiyse veya istenmiyorsa <c>null</c>.</summary>
     public UpdateOffer? Offer => Found is not { } found || !_downloading && (!Alerts || Mode == UpdateMode.Off || _state.IsPostponed(DateTimeOffset.Now)) ? null
-        : new(found.Version, _installStatus.Length > 0 ? _installStatus : Texts.Get("update.text"), _downloading);
+        : new(found.Version, _installStatus.Length > 0 ? _installStatus : News?.Title ?? Texts.Get("update.text"), _downloading);
 
     /// <summary>Ayarlarda görünen durum; söylenecek bir şey yoksa boş.</summary>
     public string Status { get; private set; } = "";
@@ -88,7 +94,10 @@ internal sealed class Updater
     public Func<bool> IsQuiet { get; init; } = () => true;
 
     /// <summary>Yeni sürüm sorulur; o an gösterilemiyorsa <c>false</c>.</summary>
-    public Func<Version, bool> Ask { get; init; } = _ => false;
+    public Func<Version, string?, bool> Ask { get; init; } = (_, _) => false;
+
+    /// <summary>Güncellemenin kurulduğu, getirdikleriyle birlikte söylenir.</summary>
+    public Action<Version, ReleaseNews> Tell { get; init; } = (_, _) => { };
 
     /// <summary>Uygulamayı kapatır; <see cref="Finish"/> yenisini kurdurur.</summary>
     public Action Close { get; init; } = () => { };
@@ -132,6 +141,12 @@ internal sealed class Updater
     {
         if (!IsAvailable)
             return;
+        if (_state.ShouldTell(Current))
+        {
+            Save(_state with { ToldTag = _state.TriedTag });
+            if (Alerts && OwnNews is { } news)
+                Tell(Current, news);
+        }
         await Task.Delay(_startDelay);
         // Yeni sürüm bir süre çalıştı; kurulum dosyasına gerek kalmadı.
         Delete(_setup);
@@ -176,7 +191,7 @@ internal sealed class Updater
     /// <summary>Yeni sürümü sorar. Ada gizliyken sorulamaz; geri açılınca da çağrılır ki bir sonraki denetim beklenmesin.</summary>
     public void AskNow()
     {
-        if (Busy || _ready || Mode != UpdateMode.Ask || GameMode.Quiet || !Alerts || Found is not { } found || !_state.ShouldAsk(DateTimeOffset.Now) || !Ask(found.Version))
+        if (Busy || _ready || Mode != UpdateMode.Ask || GameMode.Quiet || !Alerts || Found is not { } found || !_state.ShouldAsk(DateTimeOffset.Now) || !Ask(found.Version, News?.Title))
             return;
         Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
     }
@@ -216,7 +231,7 @@ internal sealed class Updater
             using var response = await _http.GetAsync(_latest, stop.Token);
             // Hiç sürüm yayınlanmamışsa 404 döner.
             var latest = response.IsSuccessStatusCode ? UpdateRules.ParseLatest(await response.Content.ReadAsStringAsync(stop.Token)) : null;
-            Save(_state with { Checked = DateTimeOffset.Now, Tag = latest?.Version > Current ? latest!.Tag : null });
+            Save(_state with { Checked = DateTimeOffset.Now, Tag = latest?.Version > Current ? latest!.Tag : null, News = latest?.Version > Current ? latest!.News : null });
             if (!_ready)
                 _installStatus = "";
             Report("");
@@ -312,7 +327,7 @@ internal sealed class Updater
         if (!_ready || _checked is not { } known)
             return;
         // Kurulum yarıda kalırsa her açılışta yeniden denenmesin; yarın yine denenir.
-        Save(_state with { Checked = DateTimeOffset.Now, Tag = null, TriedTag = _state.Tag, Tried = DateTimeOffset.Now });
+        Save(_state with { Checked = DateTimeOffset.Now, Tag = null, News = null, TriedTag = _state.Tag, Tried = DateTimeOffset.Now });
         try
         {
             // İndikten sonra değiştirilmiş olabilir: kilitlenir, yeniden denetlenir ve kilitliyken başlatılır.

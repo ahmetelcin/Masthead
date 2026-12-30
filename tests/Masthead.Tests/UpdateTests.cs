@@ -119,6 +119,50 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void News_travel_in_the_release_text()
+    {
+        var own = new Version(3, 2, 1);
+        string news = """{"version":"3.2.1","texts":{"en":{"title":"Big\nnews","items":[{"glyph":"X","title":"One","text":"a > b"},{"text":"no title"},null]}}}""";
+        string json = System.Text.Json.JsonSerializer.Serialize(new { tag_name = "v3.2.1", body = $"## New\n\n- x\n\n<!-- news\n{news}\n-->\n" });
+        var release = UpdateRules.ParseLatest(json)!;
+        var read = ReleaseNews.Parse(UpdateState.Parse(new UpdateState { News = release.News }.Serialize()).News, own)!;
+        Assert.Equal(("Big news", new NewsItem("X", "One", "a > b")), (read.Title, Assert.Single(read.Items)));
+        Assert.Null(ReleaseNews.Parse(release.News, new(3, 2, 2)));
+        foreach (string? body in new[] { null, "", "<!-- news -->", "<!-- news {] } -->", "<!-- news {\"version\":\"3.2.1\"} -->" })
+            Assert.Null(ReleaseNews.Parse(ReleaseNews.Find(body), own));
+    }
+
+    /// <summary>Sürüm yükseltilirken yenilikler unutulmasın.</summary>
+    [Fact]
+    public void Own_news_match_the_version_and_every_language()
+    {
+        string project = File.ReadAllText(Path.Combine(Root(), "src", "Masthead.App", "Masthead.App.csproj"));
+        var version = Version.Parse(System.Text.RegularExpressions.Regex.Match(project, "<Version>(.+?)</Version>").Groups[1].Value);
+        Assert.NotNull(ReleaseNews.Parse(ReleaseNews.Own, version));
+        using var doc = System.Text.Json.JsonDocument.Parse(ReleaseNews.Own);
+        var texts = doc.RootElement.GetProperty("texts");
+        Assert.Single(Masthead.Core.Languages.Language.All.Select(l => texts.GetProperty(l.Code).GetProperty("items").GetArrayLength()).Distinct());
+    }
+
+    private static string Root()
+    {
+        string folder = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(folder, "src", "Masthead.App")))
+            folder = Path.GetDirectoryName(folder)!;
+        return folder;
+    }
+
+    [Fact]
+    public void Installed_version_is_told_once()
+    {
+        var state = new UpdateState { TriedTag = "v1.0.4" };
+        Assert.True(state.ShouldTell(new(1, 0, 4)));
+        Assert.False(state.ShouldTell(new(1, 0, 3))); // Kurulum yarıda kalmış.
+        Assert.False((state with { ToldTag = "v1.0.4" }).ShouldTell(new(1, 0, 4)));
+        Assert.False(new UpdateState().ShouldTell(new(1, 0, 4)));
+    }
+
+    [Fact]
     public void Mode_is_kept_in_the_settings()
     {
         var saved = IslandSettings.Empty with { Updates = UpdateMode.Automatic };

@@ -117,10 +117,11 @@ internal sealed partial class SettingsWindow : Window
             tabs.Children.Add(tab);
         }
         _general = (RadioButton)tabs.Children[^1];
-        ShowUpdates = () =>
+        ShowUpdates = news =>
         {
             if (setup.Pending)
                 return;
+            _newsOpen |= news;
             general.Part = general.Parts.Length - 1;
             _general.IsChecked = true;
             Show(general, general.Part);
@@ -213,7 +214,10 @@ internal sealed partial class SettingsWindow : Window
     private void OnLook() => SetColor(_state.Current);
 
     /// <summary>Güncellemeler ve çökme raporu.</summary>
-    public Action ShowUpdates { get; }
+    /// <summary>Güncellemeleri gösterir; <c>true</c> ise yenilikleri açık olarak.</summary>
+    public Action<bool> ShowUpdates { get; }
+
+    private bool _newsOpen;
 
     private void Show(Section section, int part)
     {
@@ -537,6 +541,9 @@ internal sealed partial class SettingsWindow : Window
     private StackPanel UpdateSection()
     {
         var section = Stack(Note(Texts.Format("general.version", ("version", _updater.Current))));
+        // Yeni sürüm varken onunkiler, yoksa kullanılan sürümünkiler gösterilir.
+        if (_updater.Found is null)
+            AddNews(section, _updater.OwnNews, null);
         if (!_updater.IsAvailable)
         {
             section.Children.Add(Note(Texts.Get("update.unavailable")));
@@ -553,11 +560,40 @@ internal sealed partial class SettingsWindow : Window
         if (_updater.Found is { } found)
         {
             section.Children.Add(TextButton(Texts.Format("update.install", ("version", found.Version)), () => _ = _updater.InstallAsync()));
-            section.Children.Add(TextButton(Texts.Get("update.notes"), () => _openPage(_updater.Notes!)));
+            AddNews(section, _updater.News, _updater.Notes);
         }
         else
             section.Children.Add(TextButton(Texts.Get("update.check"), () => _ = _updater.CheckNowAsync()));
         return section;
+    }
+
+    /// <param name="page">Sürümün GitHub'daki sayfası; yeniliklerini uygulamanın okuyamadığı sürümde düğme onu açar.</param>
+    private void AddNews(StackPanel section, ReleaseNews? news, Uri? page)
+    {
+        if (news is null)
+        {
+            if (page is not null)
+                section.Children.Add(TextButton(Texts.Get("update.notes"), () => _openPage(page)));
+            return;
+        }
+        var list = Stack(Heading(news.Title));
+        foreach (var item in news.Items)
+        {
+            var icon = new TextBlock { Text = item.Glyph ?? "\uE735", FontSize = 18, Width = 36, Margin = new Thickness(2, 3, 0, 0) };
+            icon.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
+            list.Children.Add(Box(new DockPanel { Children = { icon, Stack(
+                new TextBlock { Text = item.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = item.Text, FontSize = 12.5, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) }) } }));
+        }
+        if (page is not null)
+            list.Children.Add(TextButton(Texts.Get("update.page"), () => _openPage(page)));
+        list.Visibility = _newsOpen ? Visibility.Visible : Visibility.Collapsed;
+        section.Children.Add(TextButton(Texts.Get("update.notes"), () =>
+        {
+            _newsOpen = !_newsOpen;
+            list.Visibility = _newsOpen ? Visibility.Visible : Visibility.Collapsed;
+        }));
+        section.Children.Add(list);
     }
 
     /// <summary>Gidecek yazının tamamı burada görünür; adresi açmak bile hiçbir şey göndermez, formu kullanıcı gönderir.</summary>

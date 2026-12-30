@@ -17,11 +17,11 @@ internal sealed class UpdateBar
 
     public UpdateBar(ContentView view, IslandInput input)
     {
-        foreach (var (action, name) in new[] { (UpdateNotice.InstallAction, "update.now"), (UpdateNotice.LaterAction, "update.later") })
+        foreach (var (action, name) in new[] { (UpdateNotice.InstallAction, Texts.Get("update.now")), (UpdateNotice.NewsAction, Texts.Get("update.notes")), (UpdateNotice.LaterAction, Texts.Get("update.later")) })
         {
             var button = new ActionButton(view, "IslandButton", showLabel: true, id => input.Action(new ContentKey(UpdateNotice.ModuleId, UpdateNotice.MenuId), id), 12)
                 { Margin = new Thickness(6, 0, 0, 0) };
-            button.Set(new IslandAction(action, name == "update.now" ? Texts.Get("update.now") : Texts.Get("update.later")));
+            button.Set(new IslandAction(action, name));
             _buttons.Children.Add(button);
         }
         DockPanel.SetDock(_buttons, Dock.Right);

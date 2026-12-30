@@ -314,11 +314,12 @@ public partial class App : System.Windows.Application
             // Raftaki dosyalar yeniden açılınca kaybolur, susturulmuş mikrofon açılabilir.
             IsQuiet = () => NativeMethods.IdleTime() > TimeSpan.FromMinutes(5) && state.Current.Sensors == SensorUse.None
                 && state.Current.Mode != IslandMode.Expanded && state.Current.Contents.All(c => c.Key != ShelfContent.Page),
-            Ask = version =>
+            Tell = (version, news) => state.Notify(UpdateNotice.Installed(version, news.Title)),
+            Ask = (version, headline) =>
             {
                 if (state.Hidden != HideReasons.None)
                     return false;
-                state.Notify(UpdateNotice.Build(version));
+                state.Notify(UpdateNotice.Build(version, headline));
                 return true;
             },
             Close = Quit,
@@ -336,6 +337,8 @@ public partial class App : System.Windows.Application
         {
             if (action == UpdateNotice.LaterAction)
                 updater.Later();
+            if (action is UpdateNotice.NewsAction or UpdateNotice.OwnNewsAction)
+                OpenSettings(updates: true, news: true);
             if (action != UpdateNotice.InstallAction)
                 return;
             if (id != UpdateNotice.MenuId) // Menü kendi satırında gösterir.
@@ -448,7 +451,7 @@ public partial class App : System.Windows.Application
         }, DispatcherPriority.ApplicationIdle);
     }
 
-    private void OpenSettings(bool updates = false)
+    private void OpenSettings(bool updates = false, bool news = false)
     {
         if (_settingsWindow is null)
         {
@@ -467,7 +470,7 @@ public partial class App : System.Windows.Application
             _settingsWindow.Show();
         }
         if (updates)
-            _settingsWindow.ShowUpdates();
+            _settingsWindow.ShowUpdates(news);
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
         if (_settingsWindow.ShowActivated)
