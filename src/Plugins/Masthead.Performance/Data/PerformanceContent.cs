@@ -7,19 +7,37 @@ namespace Masthead.Performance;
 /// <summary>Kare hızını okuma izni: var (veya gerekmiyor), istenebilir, oturum yenilenince geçerli olacak.</summary>
 public enum FrameAccess { Fine, Ask, SignOut }
 
+/// <summary>Sıcaklık hizmetinin kurulumu: teklif edilmiyor, düğmesi var, onay soruyor, kuruluyor, bilgisayar yeniden başlatılmalı, kurulamadı.</summary>
+public enum HeatStep { None, Ask, Confirm, Busy, Restart, Failed }
+
 /// <summary>
 /// Okunan değerlerden ada sayfasını ve oyun üstü katmanın satırlarını kurar.
 /// <c>isOn</c> eklentinin <c>plugin.json</c> ayarlarını sorar.
 /// </summary>
 public static class PerformanceContent
 {
-    public const string ContentId = "main", HeatId = "heat", AllowAction = "allow-frames";
+    public const string ContentId = "main", HeatId = "heat", SensorId = "sensor", AllowAction = "allow-frames",
+        HeatAction = "heat-offer", InstallAction = "heat-install", CancelAction = "heat-cancel";
 
     private const string FrameTimeId = "frametime";
 
     private const string FpsGlyph = "\uE7FC", GpuGlyph = "\uE7F4", CpuGlyph = "\uE950", MemoryGlyph = "\uE964", FrameGlyph = "\uE916";
 
     private static IslandIcon Icon => new("\uE9D9");
+
+    /// <summary>Sürücü kurulmadan önceki uyarı; onaylanmadan hiçbir şey inmez.</summary>
+    private static IslandContent HeatWarning(bool driver) =>
+        new(ContentId, driver ? Texts.Get("sensor.driver") : Texts.Get("sensor.service"), driver ? Texts.Get("sensor.driver.note") : Texts.Get("sensor.service.note"), new("\uE7BA"), PanelOnly: true, Layout: IslandLayout.Detail,
+            Actions: [new(InstallAction, Texts.Get("sensor.install")), new(CancelAction, Texts.Get("sensor.cancel"))])
+        { LongText = driver ? Texts.Get("sensor.warning") : Texts.Get("sensor.warning.service") };
+
+    /// <returns>Kurulumun sonucu; kullanıcı vazgeçtiyse <c>null</c>.</returns>
+    public static IslandContent? HeatResult(HeatStep step, bool installed) => step switch
+    {
+        HeatStep.Restart => new(SensorId, Texts.Get("sensor.done"), Texts.Get("sensor.restart"), new("\uE7BA")),
+        HeatStep.Failed => new(SensorId, Texts.Get("sensor.offer"), Texts.Get("sensor.failed"), new("\uE7BA")),
+        _ => installed ? new(SensorId, Texts.Get("sensor.done"), Texts.Get("sensor.done.note"), new("\uE9CA")) : null,
+    };
 
     /// <summary>Katman satırları; değeri olmayan yazılmaz. Boşsa katman gösterilmemeli.</summary>
     /// <param name="graph">Kare süresi çizgisi; sayısı kapalıysa da çizilir.</param>
@@ -39,9 +57,11 @@ public static class PerformanceContent
     }
 
     /// <param name="readings">Hiçbir şey okunamadıysa <c>null</c>.</param>
-    public static IslandContent Page(PerformanceReadings? readings, Func<string, bool> isOn, FrameAccess access = FrameAccess.Fine)
+    public static IslandContent Page(PerformanceReadings? readings, Func<string, bool> isOn, FrameAccess access = FrameAccess.Fine, HeatStep heat = HeatStep.None, bool driver = true)
     {
         string title = Texts.Get("title");
+        if (heat == HeatStep.Confirm)
+            return HeatWarning(driver);
         if (readings is null)
             return new(ContentId, title, Texts.Get("page.missing"), Icon, PanelOnly: true);
         var rows = Rows(readings, isOn, page: true);
@@ -50,10 +70,22 @@ public static class PerformanceContent
         if (!isOn("fps"))
             access = FrameAccess.Fine;
         bool showsGpu = rows.Any(r => r.Id is "gpu" or "vram");
-        return new(ContentId, title, access == FrameAccess.SignOut ? Texts.Get("fps.signout") : showsGpu ? readings.GpuName : null, Icon,
-            Actions: access == FrameAccess.Ask ? [new(AllowAction, Texts.Get("fps.allow"))] : null, PanelOnly: true, Rows: rows,
-            Facts: isOn("cpu-temp") && readings.CpuTemperature is { } heat
-                ? [new IslandFact(ClosedSlot.Cpu, Whole(heat, 999) + "°", new("\uE9CA"))]
+        string? text = heat switch
+        {
+            HeatStep.Busy => Texts.Get("sensor.busy"),
+            HeatStep.Restart => Texts.Get("sensor.restart"),
+            HeatStep.Failed => Texts.Get("sensor.failed"),
+            _ => access == FrameAccess.SignOut ? Texts.Get("fps.signout") : showsGpu ? readings.GpuName : null,
+        };
+        var actions = new List<IslandAction>(2);
+        if (heat is HeatStep.Ask or HeatStep.Failed)
+            actions.Add(new(HeatAction, Texts.Get("sensor.offer")));
+        if (access == FrameAccess.Ask)
+            actions.Add(new(AllowAction, Texts.Get("fps.allow")));
+        return new(ContentId, title, text, Icon,
+            Actions: actions.Count > 0 ? actions : null, PanelOnly: true, Rows: rows,
+            Facts: isOn("cpu-temp") && readings.CpuTemperature is { } cpu
+                ? [new IslandFact(ClosedSlot.Cpu, Whole(cpu, 999) + "°", new("\uE9CA"))]
                 : null);
     }
 
@@ -65,7 +97,7 @@ public static class PerformanceContent
     }
 
     /// <summary>Aynı içerik yeniden yayınlanmasın diye; kayıtların eşitliği listeleri başvuruyla karşılaştırır.</summary>
-    public static bool Same(IslandContent? a, IslandContent? b) => a is not null && b is not null
+    public static bool Same(IslandContent? a, IslandContent? b) => a is not null && b is not null && a.LongText == b.LongText
         && a.Title == b.Title && a.Text == b.Text
         && (a.Actions ?? []).SequenceEqual(b.Actions ?? [])
         && (a.Rows ?? []).SequenceEqual(b.Rows ?? [])

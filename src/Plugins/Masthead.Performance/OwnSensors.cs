@@ -28,6 +28,7 @@ internal sealed partial class OwnSensors : IDisposable
     private static partial bool GlobalMemoryStatusEx(ref MemoryStatus status);
 
     private readonly AsusHardware _asus = new();
+    private readonly HeatSensor _heat = new();
     private readonly NvidiaGpu _nvidia = new();
     private PdhQuery? _query, _cards;
     private nint _usage, _speed, _clock, _energy, _engines, _memory;
@@ -38,7 +39,9 @@ internal sealed partial class OwnSensors : IDisposable
     private int _skip;
 
     /// <summary>Yalnızca işlemci sıcaklığı; ekran kartına dokunmaz.</summary>
-    public PerformanceReadings ReadHeat() => new() { CpuTemperature = _asus.ReadCpuTemperature() };
+    public PerformanceReadings ReadHeat() => new() { CpuTemperature = _asus.ReadCpuTemperature() ?? _heat.Read() };
+
+    public HeatSensor Heat => _heat;
 
     public async Task<PerformanceReadings> ReadAsync(CancellationToken ct)
     {
@@ -57,7 +60,7 @@ internal sealed partial class OwnSensors : IDisposable
         var asus = _asus.Read(GpuQuery.None);
         var readings = new PerformanceReadings
         {
-            CpuTemperature = asus?.CpuTemperature,
+            CpuTemperature = asus?.CpuTemperature ?? _heat.Read(),
             CpuUsage = One(_usage) is { } usage ? Math.Min(usage, 100) : null,
             CpuClock = One(_clock) * One(_speed) / 100,
             CpuPower = package.Length > 0 ? (float)package.Sum(e => e.Value) / 1000 : null,

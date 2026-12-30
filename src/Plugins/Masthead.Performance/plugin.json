@@ -175,9 +175,9 @@
       "names": {
         "tr": "İşlemci sıcaklığı"
       },
-      "note": "Read on ASUS laptops. On other PCs MSI Afterburner must be running.",
+      "note": "Read directly on ASUS laptops. On other PCs, a button on the plugin's page turns it on.",
       "notes": {
-        "tr": "ASUS dizüstülerde okunur. Diğerlerinde MSI Afterburner açık olmalı."
+        "tr": "ASUS dizüstülerde doğrudan okunur. Diğerlerinde eklentinin sayfasındaki düğme açar."
       }
     },
     {

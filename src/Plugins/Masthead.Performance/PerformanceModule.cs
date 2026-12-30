@@ -27,6 +27,10 @@ public sealed class PerformanceModule : IIslandModule
     private readonly FrameTrace _frames = new();
     private readonly FramePermission _permission;
     private string? _game;
+    private volatile HeatStep _step;
+    private uint? _heatFault;
+    private bool _hasDriver;
+    private IIslandContext? _context;
     /// <summary>Afterburner bulunamadı; bu ana kadar yeniden aranmaz.</summary>
     private TimeSpan _retry;
     private string? _fault;
@@ -59,6 +63,7 @@ public sealed class PerformanceModule : IIslandModule
     {
         IslandContent? shown = null;
         PerformanceReadings? readings = null;
+        _context = context;
         var clock = Stopwatch.StartNew();
         var reporter = new GameReporter(new ReportStore(_folder));
         _frames.Probe();
@@ -81,7 +86,10 @@ public sealed class PerformanceModule : IIslandModule
                     readings = readings with { CpuTemperature = _own.ReadHeat().CpuTemperature ?? Read(context, clock.Elapsed)?.CpuTemperature };
             }
             var access = readings.HasFps || !_frames.IsDenied ? FrameAccess.Fine : _permission.IsWaiting ? FrameAccess.SignOut : FrameAccess.Ask;
-            var page = PerformanceContent.Page(readings, context.IsOn, access);
+            if (_own.Heat.Fault is { } fault && fault != _heatFault)
+                context.Log($"The temperature service couldn't read the processor: error {fault}");
+            _heatFault = _own.Heat.Fault;
+            var page = PerformanceContent.Page(readings, context.IsOn, access, OfferHeat(readings, context.IsOn), driver: !_hasDriver);
             if (!PerformanceContent.Same(shown, page))
             {
                 shown = page;
@@ -103,6 +111,27 @@ public sealed class PerformanceModule : IIslandModule
             if (!woken && next - clock.Elapsed is { Ticks: > 0 } left)
                 await _wake.WaitAsync(left, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Hizmet yalnızca sıcaklık başka yoldan okunamıyorsa teklif edilir.</summary>
+    private HeatStep OfferHeat(PerformanceReadings readings, Func<string, bool> isOn) =>
+        _step != HeatStep.None ? _step
+        : readings.CpuTemperature is null && isOn("cpu-temp") && HeatSensor.IsSupported && !HeatSensor.IsInstalled ? HeatStep.Ask : HeatStep.None;
+
+    private async Task InstallHeatAsync(CancellationToken ct)
+    {
+        _step = HeatStep.Busy;
+        Wake();
+        try
+        {
+            _step = await _own.Heat.InstallAsync(_folder, ct).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
+        {
+            _step = HeatStep.Failed;
+        }
+        if (PerformanceContent.HeatResult(_step, HeatSensor.IsInstalled) is { } result)
+            _context?.Notify(result, TimeSpan.FromSeconds(6));
     }
 
     /// <summary>Öndeki oyunun karelerini dinler. Oyundan kısa süreliğine çıkılınca, oyun çizdikçe bırakmaz.</summary>
@@ -151,8 +180,23 @@ public sealed class PerformanceModule : IIslandModule
 
     public async Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
-        if (actionId == PerformanceContent.AllowAction && await _permission.AskAsync(ct).ConfigureAwait(false))
-            Wake();
+        switch (actionId)
+        {
+            case PerformanceContent.AllowAction:
+                await _permission.AskAsync(ct).ConfigureAwait(false);
+                break;
+            case PerformanceContent.HeatAction when _step != HeatStep.Busy:
+                _hasDriver = HeatSensor.HasDriver;
+                _step = HeatStep.Confirm;
+                break;
+            case PerformanceContent.CancelAction when _step == HeatStep.Confirm:
+                _step = HeatStep.None;
+                break;
+            case PerformanceContent.InstallAction when _step == HeatStep.Confirm:
+                await InstallHeatAsync(ct).ConfigureAwait(false);
+                break;
+        }
+        Wake();
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

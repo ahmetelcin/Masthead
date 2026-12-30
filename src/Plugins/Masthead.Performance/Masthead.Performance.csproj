@@ -3,6 +3,15 @@
   <!-- ASUS sensörleri ve uyuyan kartı uyandırmayan NVIDIA okuması G-Helper eklentisiyle ortaktır. -->
   <ItemGroup>
     <Compile Include="..\Masthead.GHelper\AsusHardware.cs;..\Masthead.GHelper\Data\GpuStats.cs;..\Masthead.GHelper\Data\AsusSensors.cs" LinkBase="GHelper" />
+    <Compile Include="..\..\Masthead.Sensor\Shared\*.cs" LinkBase="Sensor" />
   </ItemGroup>
+
+  <!-- İsteyenin kurduğu sıcaklık hizmeti; eklentinin sensor klasöründe durur. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Masthead.Sensor\Masthead.Sensor.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" OutputItemType="SensorProgram" />
+  </ItemGroup>
+  <Target Name="CopySensor" AfterTargets="Build">
+    <Copy SourceFiles="@(SensorProgram);..\..\Masthead.Sensor\PawnIO\COPYING" DestinationFiles="$(OutDir)sensor\MastheadSensor.exe;$(OutDir)sensor\PawnIO modules license.txt" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

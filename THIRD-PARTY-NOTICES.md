@@ -13,6 +13,10 @@ from NuGet or the .NET SDK when you build.
 | Windows SDK projection for .NET (`Microsoft.Windows.SDK.NET.dll`) | [Microsoft Windows SDK license](https://aka.ms/WinSDKLicenseURL) | © Microsoft Corporation |
 | [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7.3 (the installer and uninstaller) | [Inno Setup License](https://jrsoftware.org/files/is/license.txt) | Copyright (C) 1997-2026 Jordan Russell, portions Martijn Laan |
 
+The Performance plugin also carries two [PawnIO modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 (`IntelMSR`, `AMDFamily17`),
+unmodified, under LGPL-2.1; the license is next to them and their source is at that link. If you turn on the processor temperature,
+it downloads the official [PawnIO](https://pawnio.eu) setup, which has its own license.
+
 ## Used only in tests
 
 | Package | License | Copyright |
