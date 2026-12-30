@@ -8,7 +8,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Masthead.App.Logging;
+using Masthead.App.Island;
 using Masthead.App.Store;
+using Masthead.Core.Display;
 using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Plugins;
@@ -20,7 +22,7 @@ namespace Masthead.App.Settings;
 
 /// <summary>Sayfanın çalışan adayla bağı.</summary>
 /// <param name="Restart">Bekleyen güncelleme ve kaldırmalar için adayı yeniden açar.</param>
-internal sealed record StoreLinks(PluginStore Store, StoreAccount Account, PluginList Plugins, ModuleSwitches Switches, PluginOptions Options, IslandStateMachine State, Action<Uri> OpenPage, Action Restart)
+internal sealed record StoreLinks(PluginStore Store, StoreAccount Account, PluginList Plugins, ModuleSwitches Switches, PluginOptions Options, IslandScreens Screens, IslandStateMachine State, Action<Uri> OpenPage, Action Restart)
 {
     private const string Site = "https://ahmetelcin.github.io/Masthead/";
 
@@ -42,6 +44,8 @@ internal sealed class StorePage : StackPanel
     private IReadOnlyDictionary<string, PluginStats> _stats = new Dictionary<string, PluginStats>();
     /// <summary>İçine girilen eklenti.</summary>
     private string? _open;
+    /// <summary>Açık ayar bölümü; ilk sayfada <c>null</c>.</summary>
+    private string? _group;
     private List<StoreReview>? _reviews;
     private bool _more, _busy, _naming;
     private string _problem = "";
@@ -127,8 +131,32 @@ internal sealed class StorePage : StackPanel
     private StackPanel Settings(PluginManifest plugin)
     {
         var section = Stack(Heading(Texts.Get("plugins.settings")));
-        foreach (var setting in plugin.Settings)
-            section.Children.Add(Tiles(1, [new SettingsTile(setting.Name, null, _links.Options.IsOn(plugin.Id, setting.Id), on => _links.Options.Set(plugin.Id, setting.Id, on)) { Note = setting.Note }]));
+        // İçinde bir şey olmayan bölümün düğmesi de olmaz.
+        PluginGroup[] groups = [.. plugin.Groups.Where(g => plugin.Settings.Any(s => s.Group == g.Id) || plugin.Overlays.Any(o => o.Group == g.Id))];
+        string? open = Array.Exists(groups, g => g.Id == _group) ? _group : null;
+        if (groups.Length > 0)
+            section.Children.Add(Segments(Texts.Get("plugins.settings"), [(null, Texts.Get("plugins.general")), .. groups.Select(g => ((string?)g.Id, g.Name))], open, group =>
+            {
+                _group = group;
+                Refresh();
+            }));
+        var options = _links.Options;
+        foreach (var setting in plugin.Settings.Where(s => s.Group == open))
+        {
+            if (setting.Options is null)
+            {
+                section.Children.Add(Tiles(1, [new SettingsTile(setting.Name, null, options.IsOn(plugin.Id, setting.Id), on => options.Set(plugin.Id, setting.Id, on)) { Note = setting.Note }]));
+                continue;
+            }
+            section.Children.Add(Label(setting.Name));
+            section.Children.Add(Chips(setting.Name, setting.Options.Select(o => (o.Id, o.Name)), options.Choice(plugin.Id, setting.Id)!, option => options.Choose(plugin.Id, setting.Id, option)));
+            if (setting.Note is not null)
+                section.Children.Add(Note(setting.Note));
+        }
+        foreach (var overlay in plugin.Overlays.Where(o => o.Group == open))
+            section.Children.Add(Place(plugin.Id, overlay));
+        if (open is not null)
+            return section;
         var state = _links.State;
         foreach (var page in plugin.Pages)
         {
@@ -137,6 +165,28 @@ internal sealed class StorePage : StackPanel
                 .Select(m => new SettingsTile(m.Name, page.Glyph, state.Choices.Shows(m.Menu, page.Key), on => state.SetChoices(state.Choices.Set(m.Menu, page.Key, on))))));
         }
         return section;
+    }
+
+    private static TextBlock Label(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 12, 4, 7) };
+
+    /// <summary>Katmanın ekranı ve ekrandaki yeri.</summary>
+    private StackPanel Place(string plugin, PluginOverlay overlay)
+    {
+        var options = _links.Options;
+        var screens = _links.Screens.Available;
+        var place = options.Place(plugin, overlay.Id);
+        List<(OverlayPlace Value, string Name)> where = [.. new[] { OverlayScreen.Game, OverlayScreen.Other }.Select(s => (new OverlayPlace(s), Texts.Get($"overlay.{s}")))];
+        // Tek ekranda seçecek bir ekran yoktur; çıkarılmış ekranın seçimi yine de görünür.
+        if (screens.Count > 1)
+            where.AddRange(screens.Select(s => (new OverlayPlace(OverlayScreen.Chosen, Id: s.Id),
+                Texts.Format("screen.one", ("number", s.Number), ("width", s.Bounds.Width), ("height", s.Bounds.Height)))));
+        var chosen = place with { Position = default };
+        void Move(Func<OverlayPlace, OverlayPlace> change) => options.Move(plugin, overlay.Id, change(options.Place(plugin, overlay.Id)));
+        return Stack(Label(Texts.Format("overlay.where", ("name", overlay.Name))),
+            Chips(overlay.Name, where, chosen, to => Move(p => to with { Position = p.Position })),
+            Label(Texts.Get("overlay.position")),
+            Chips(overlay.Name, Enum.GetValues<OverlayPosition>().Select(p => (p, Texts.Get($"overlay.{p}"))), place.Position, to => Move(p => p with { Position = to })),
+            Note(Texts.Get("overlay.note")));
     }
 
     // Mağaza
@@ -370,7 +420,7 @@ internal sealed class StorePage : StackPanel
     {
         Children.Add(TextButton(Texts.Get("setup.back"), () =>
         {
-            (_open, _problem, _asking) = (null, "", null);
+            (_open, _group, _problem, _asking) = (null, null, "", null);
             Refresh();
         }));
         Children.Add(Card(id, details: true));

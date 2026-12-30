@@ -167,8 +167,18 @@ internal sealed class Updater
             if (_state.MayInstall(now))
                 await DownloadAsync(found, stopForGames: true);
         }
-        else if (Alerts && _state.ShouldAsk(now) && Ask(found.Version))
-            Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
+        else
+        {
+            AskNow();
+        }
+    }
+
+    /// <summary>Yeni sürümü sorar. Ada gizliyken sorulamaz; geri açılınca da çağrılır ki bir sonraki denetim beklenmesin.</summary>
+    public void AskNow()
+    {
+        if (Busy || _ready || Mode != UpdateMode.Ask || GameMode.Quiet || !Alerts || Found is not { } found || !_state.ShouldAsk(DateTimeOffset.Now) || !Ask(found.Version))
+            return;
+        Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
     }
 
     /// <summary>Kullanıcı şimdi bakılmasını istedi.</summary>

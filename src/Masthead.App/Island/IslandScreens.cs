@@ -103,6 +103,12 @@ internal sealed class IslandScreens
     /// <summary>Bu ekranda tam ekran bir pencere var.</summary>
     public bool IsBlocked(ScreenInfo screen) => _blocked.Contains(screen.Id);
 
+    /// <summary>Tam ekran pencere olan ekranların kimlikleri.</summary>
+    public IReadOnlySet<string> Blocked => _blocked;
+
+    /// <summary>Oyun olmasa adanın duracağı ekran.</summary>
+    public string? HomeId => _home;
+
     /// <summary>Herhangi bir ekranda tam ekran bir pencere var.</summary>
     public bool AnyBlocked => _blocked.Count > 0;
 

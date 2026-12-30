@@ -13,12 +13,14 @@ public sealed class ClosedView
 
     private readonly ContentView _view;
     private readonly Slot?[] _slots;
+    private readonly BadgeStrip _badges;
     private ClosedFace _face;
 
-    public ClosedView(ContentView view, ClosedFace face)
+    public ClosedView(ContentView view, ClosedFace face, BadgeStrip badges)
     {
         _view = view;
         _face = face;
+        _badges = badges;
         _slots = [Create(face.Left), Create(face.Center), Create(face.Right)];
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = view.Theme.ClosedHeight, HorizontalAlignment = HorizontalAlignment.Center };
         var shown = _slots.OfType<Slot>().ToArray();
@@ -39,17 +41,21 @@ public sealed class ClosedView
             ((FrameworkElement)left.Element.Child).HorizontalAlignment = HorizontalAlignment.Left;
             ((FrameworkElement)right.Element.Child).HorizontalAlignment = HorizontalAlignment.Right;
         }
-        Root = ContentView.Root(row, default);
+        Root = badges.Beside(ContentView.Root(row, default));
         Write(face);
     }
 
     public FrameworkElement Root { get; }
 
+    public BadgeStrip Badges => _badges;
+
     /// <param name="resized">Yazılar değişti, hapın boyu da değişebilir.</param>
     /// <returns>Bölümler farklıysa <c>false</c>: yeniden kurulmalı.</returns>
-    public bool TryUpdate(ClosedFace face, out bool resized)
+    public bool TryUpdate(ClosedFace face, IReadOnlyList<IslandBadge> badges, out bool resized)
     {
         resized = false;
+        if (!_badges.TrySet(badges))
+            return false;
         if (face == _face)
             return true;
         if (face.Left?.Slot != _face.Left?.Slot || face.Center?.Slot != _face.Center?.Slot || face.Right?.Slot != _face.Right?.Slot)

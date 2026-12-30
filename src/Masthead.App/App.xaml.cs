@@ -85,6 +85,7 @@ public partial class App : System.Windows.Application
     private Func<SettingsWindow>? _settings;
     private SettingsWindow? _settingsWindow;
     private IslandScreens? _screens;
+    private Overlays? _overlays;
     private WindowsFlyout? _flyout;
     private TrayIcon? _tray;
     private Action? _save;
@@ -177,8 +178,10 @@ public partial class App : System.Windows.Application
         var (plugins, taken) = Plugins(pluginFolder);
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
             layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
-        var pluginOptions = new PluginOptions(settings.PluginOptionsOff);
-        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn };
+        var pluginOptions = new PluginOptions(settings.PluginOptionsOff, settings.PluginOptionsOn, settings.PluginChoices, settings.OverlayPlaces);
+        foreach (var plugin in plugins.Usable)
+            pluginOptions.Learn(plugin);
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice };
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;
@@ -213,6 +216,9 @@ public partial class App : System.Windows.Application
         state.SetGameOptions(settings.Game);
         GameMode.Allow(state.GameOptions.Quiet);
         state.GameOptionsChanged += () => GameMode.Allow(state.GameOptions.Quiet);
+        var overlays = _overlays = new Overlays(screens, key => pluginOptions.Place(key.ModuleId, key.ContentId));
+        _modules.OverlayChanged += overlays.Set;
+        pluginOptions.Changed += overlays.Arrange;
         Quality.Set(settings.Quality);
         Quality.Changed += screens.Refresh;
         Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));
@@ -270,6 +276,7 @@ public partial class App : System.Windows.Application
             if (plugin is not { Error: null, Manifest: { } manifest })
                 return;
             PageList.Add(manifest.Pages);
+            pluginOptions.Learn(manifest);
             switches.Add(PluginChoice(manifest));
             state.AddPages(manifest.Pages.Select(p => p.Key));
         };
@@ -317,6 +324,14 @@ public partial class App : System.Windows.Application
             Close = Quit,
         };
         updater.OfferChanged += () => state.SetUpdate(updater.Offer);
+        bool wasHidden = false;
+        state.Changed += _ =>
+        {
+            bool hidden = state.Hidden != HideReasons.None, back = wasHidden && !hidden;
+            wasHidden = hidden;
+            if (back)
+                Dispatcher.BeginInvoke(updater.AskNow);
+        };
         answers[UpdateNotice.ModuleId] = async (id, action) =>
         {
             if (action == UpdateNotice.LaterAction)
@@ -329,7 +344,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
@@ -354,7 +369,7 @@ public partial class App : System.Windows.Application
             state.PanelChanged += open => { if (!open) _save(); };
         }
         _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage, setup, ReopenSettings,
-            new StoreLinks(store, account, plugins, switches, pluginOptions, state, OpenPage, language.Restart)) { ShowActivated = test is null };
+            new StoreLinks(store, account, plugins, switches, pluginOptions, screens, state, OpenPage, language.Restart)) { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         _ = updater.RunAsync();
@@ -486,7 +501,7 @@ public partial class App : System.Windows.Application
         var whole = Screens.Read().First(s => s.IsPrimary);
         var (left, top, right, bottom) = whole.Bounds;
         int middle = (left + right) / 2;
-        return [whole with { Id = "left", Number = 1, Bounds = new(left, top, middle, bottom) }, whole with { Id = "right", Number = 2, IsPrimary = false, Bounds = new(middle, top, right, bottom) }];
+        return [whole with { Id = "left", Number = 1, Bounds = new(left, top, middle, bottom), Work = null }, whole with { Id = "right", Number = 2, IsPrimary = false, Bounds = new(middle, top, right, bottom), Work = null }];
     }
 
     /// <summary>Modüller, kapalı adada görünmeyen bilgi için boşuna çalışmasın.</summary>
@@ -586,6 +601,7 @@ public partial class App : System.Windows.Application
     {
         _save?.Invoke();
         _tray?.Dispose();
+        _overlays?.Close();
         _screens?.Close();
         _flyout?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.

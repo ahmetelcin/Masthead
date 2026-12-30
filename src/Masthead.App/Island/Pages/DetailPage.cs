@@ -9,6 +9,7 @@ namespace Masthead.App.Island.Pages;
 public sealed class DetailPage : Page
 {
     private readonly TextBlock? _title, _text;
+    private readonly LongText? _long;
     private readonly Image? _image;
     private readonly ButtonBar? _buttons;
 
@@ -37,6 +38,8 @@ public sealed class DetailPage : Page
             _text.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(_text);
         }
+        if (c.LongText is not null)
+            stack.Children.Add(_long = new LongText(view, view.Theme.PageWidth, view.Theme.Wide ? 170 : 150) { Margin = new Thickness(0, stack.Children.Count > 0 ? 6 : 0, 0, 0) });
         if (c.Icon?.Png is not null)
         {
             stack.Children.Add(_image = new Image
@@ -67,6 +70,7 @@ public sealed class DetailPage : Page
             ContentView.SetText(_title, c.Title);
         if (_text is not null)
             ContentView.SetText(_text, c.Text!);
+        _long?.Set(c.LongText!);
         if (_image is not null)
             _image.Source = View.Image(c.Icon!.Png);
         _buttons?.Set(c.Actions!);

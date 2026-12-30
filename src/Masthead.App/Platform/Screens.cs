@@ -58,7 +58,7 @@ internal static unsafe partial class Screens
         // "\\.\DISPLAY2" takılma sırasına göre değişebilir; aygıt yolu değişmez.
         string id = EnumDisplayDevicesW(info.szDevice, 0, &device, InterfaceName) ? new(device.DeviceID) : "";
         int number = int.TryParse(name[(name.LastIndexOf('Y') + 1)..], CultureInfo.InvariantCulture, out int n) ? n : 0;
-        return new ScreenInfo(id is "" ? name : id, number, monitor, info.rcMonitor, scale, (info.dwFlags & Primary) != 0);
+        return new ScreenInfo(id is "" ? name : id, number, monitor, info.rcMonitor, scale, (info.dwFlags & Primary) != 0) { Work = info.rcWork };
     }
 
     [LibraryImport("user32.dll")]

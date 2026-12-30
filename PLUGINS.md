@@ -58,6 +58,34 @@ A plugin can declare switches in `plugin.json`. They appear when you select the 
 The plugin asks `context.IsOn("mode-notice")` whenever it matters; the answer can change at any time. The page also has switches for
 showing the plugin's pages in the small island and the large menu.
 
+From version 1.0.4, which such a plugin must ask for with `"app": "1.0.4"`:
+
+- `"default": false` makes a switch start off.
+- `"type": "choice"` with `"options": [{ "id", "name", "names" }]` is a single choice. `"default"` is the id of an option; without
+  it the first one is selected. The plugin asks `context.Choice("id")`.
+- `"groups": [{ "id", "name", "names" }]` splits the page into tabs. A setting or overlay with `"group": "id"` goes there, the
+  others stay in the first tab.
+
+There can be 40 settings, 12 options in a choice and 8 groups. A setting with an unknown type is ignored.
+
+## Overlays
+
+An overlay is a small table shown over a game: `context.ShowOverlay(new IslandOverlay("score", rows) { Title = "…", OnlyInGame = true })`.
+Calling it again with the same id updates it; `HideOverlay` removes it. Declare each one in `plugin.json`, so the user can choose its
+screen and position:
+
+```json
+"overlays": [{ "id": "score", "name": "Score table", "names": { "tr": "Skor tablosu" }, "group": "score" }]
+```
+
+It's an ordinary window that stays on top: it doesn't touch the game, takes no clicks and no focus, and so can't be seen over a game in
+exclusive full screen. A plugin can show 4 overlays of 8 rows.
+
+## Badges and long texts
+
+`IslandContent.Badge` is an icon at the left of the closed island for as long as the content is published. Pointing at it opens the
+island on that page. `IslandContent.LongText` is up to 4000 characters that scroll inside a `Detail` page.
+
 ## Packages
 
 `installer/plugins.ps1` builds the plugins, packs each one as a zip and writes `catalog.json`, the list of plugins with the

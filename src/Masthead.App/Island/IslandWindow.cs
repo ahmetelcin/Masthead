@@ -40,6 +40,8 @@ public sealed class IslandWindow : Window
     private nint _previousWindow;
     private NoticeView? _notice, _under;
     private ClosedView? _closed, _miniClosed;
+    /// <summary>Kapalı adada o an duran simgeler.</summary>
+    private BadgeStrip? _badges, _compactBadges;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
     public IslandWindow(IslandTheme theme, IslandInput input)
@@ -177,6 +179,7 @@ public sealed class IslandWindow : Window
     public ContentKey? ContentAt(Point at) => _snapshot switch
     {
         { Mode: IslandMode.Split or IslandMode.Notification, Mini: { } mini } when _mini.Bounds.Contains(at) => mini.Key,
+        { Mode: IslandMode.Closed or IslandMode.Split } when _main.Bounds.Contains(at) && _badges?.KeyAt(at.X - _main.Bounds.Left) is { } badge => badge,
         { ClosedLyrics: { } song } when _lyric.Bounds.Contains(at) => song.Key,
         { Mode: IslandMode.Closed or IslandMode.Split } s => s.Main?.Key,
         _ => null,
@@ -314,26 +317,34 @@ public sealed class IslandWindow : Window
                 return _main.Content.Show((IslandMode.Notification, notice.Key), _notice.Root);
             default:
                 if (snapshot.Face is { } face)
+                {
                     // Şarkı değişince yeni ad eskisinin yerine zıplamasın, geçiş yapsın.
-                    return Show(_main, (snapshot.Main?.Key, snapshot.Main?.Content.Layout == IslandLayout.Media ? snapshot.Main.Content.Title : null), ref _closed, face);
-                return Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
-                    () => _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0));
+                    var size = Show(_main, (snapshot.Main?.Key, snapshot.Main?.Content.Layout == IslandLayout.Media ? snapshot.Main.Content.Title : null), ref _closed, face, snapshot.Badges);
+                    _badges = _closed!.Badges;
+                    return size;
+                }
+                var shown = Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
+                    () => (_compactBadges = new BadgeStrip(_view, snapshot.Badges)).Beside(_view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
+                    // Sahipleri aynı kalan simgeler yerinde yenilenir.
+                    rebuild: _compactBadges?.TrySet(snapshot.Badges) != true);
+                _badges = _compactBadges;
+                return shown;
         }
     }
 
     private Size ShowMini(IslandSnapshot snapshot, ContentEntry mini)
     {
         return snapshot.MiniFace is { } face
-            ? Show(_mini, mini.Key, ref _miniClosed, face)
+            ? Show(_mini, mini.Key, ref _miniClosed, face, [])
             : Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));
     }
 
-    private Size Show(PillView pill, object identity, ref ClosedView? closed, ClosedFace face)
+    private Size Show(PillView pill, object identity, ref ClosedView? closed, ClosedFace face, IReadOnlyList<IslandBadge> badges)
     {
         bool resized = false;
-        if (closed is null || !pill.Content.IsShown(identity) || !closed.TryUpdate(face, out resized))
+        if (closed is null || !pill.Content.IsShown(identity) || !closed.TryUpdate(face, badges, out resized))
         {
-            closed = new ClosedView(_view, face);
+            closed = new ClosedView(_view, face, new BadgeStrip(_view, badges));
             resized = true;
         }
         return pill.Content.Show(identity, closed.Root, resized);
@@ -341,9 +352,9 @@ public sealed class IslandWindow : Window
 
     /// <summary>Görünüm aynı kalacaksa eldekini kullanır; hap boşuna yeniden kurulmaz.</summary>
     private static Size Show(PillView pill, object identity, ref (ContentEntry? Entry, FrameworkElement? View) face,
-        ContentEntry? entry, Func<FrameworkElement> create)
+        ContentEntry? entry, Func<FrameworkElement> create, bool rebuild = false)
     {
-        bool changed = face.View is null || !ContentView.LooksSame(face.Entry, entry);
+        bool changed = rebuild || face.View is null || !ContentView.LooksSame(face.Entry, entry);
         if (changed)
             face = (entry, create());
         return pill.Content.Show(identity, face.View!, changed);
@@ -353,6 +364,12 @@ public sealed class IslandWindow : Window
     {
         // Kaydırıcının üstündeyken de sayfa değişir; değer yalnızca sürükleyerek değişir.
         e.Handled = true;
+        // Uzun yazının üstündeyken yazı kayar.
+        for (var over = e.OriginalSource as DependencyObject; over is Visual; over = VisualTreeHelper.GetParent(over))
+        {
+            if (over is LongText text && text.Wheel(e.Delta))
+                return;
+        }
         if (_wheel.Add(e.Delta) is not 0 and var steps)
             _input.ScrollPage(steps);
     }

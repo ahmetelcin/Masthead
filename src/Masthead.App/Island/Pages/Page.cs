@@ -70,7 +70,7 @@ public abstract class Page
     }
 
     private static string ShapeOf(IslandContent c) => string.Join('\n',
-        [$"{c.Layout} {c.Layout == IslandLayout.Inbox && c.Rows is null} {c.Reply?.Id} {c.Title.Length == 0} {c.Text is null} {c.Icon is null} {c.Progress is null} {c.Timeline?.Countdown} {c.Timeline?.CanSeek} {c.Timeline?.Endless}",
+        [$"{c.Layout} {c.Layout == IslandLayout.Inbox && c.Rows is null} {c.Reply?.Id} {c.Title.Length == 0} {c.Text is null} {c.LongText is null} {c.Icon is null} {c.Progress is null} {c.Timeline?.Countdown} {c.Timeline?.CanSeek} {c.Timeline?.Endless}",
             .. (c.Sliders ?? []).Select(s => $"s{s.Id}\t{s.Action?.Id}"),
             .. (c.Actions ?? []).Select(a => $"a{a.Id}\t{a.Icon is null}\t{(c.Layout is IslandLayout.Detail or IslandLayout.Auto && !a.IconOnly ? a.Label : "")}"),
             .. (c.Layout == IslandLayout.Inbox ? [] : c.Rows ?? []).Select(r => $"r{r.Id}\t{r.Value is null}")]);
