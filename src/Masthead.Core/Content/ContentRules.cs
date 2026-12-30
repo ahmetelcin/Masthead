@@ -8,6 +8,7 @@ public static class ContentRules
     public const int MaxId = 64;
     public const int MaxTitle = 80;
     public const int MaxText = 300;
+    public const int MaxLongText = 4000;
     public const int MaxLabel = 24;
     public const int MaxActions = 9;
     public const int MaxSliders = 8;
@@ -36,6 +37,8 @@ public static class ContentRules
         {
             Title = Clip(content.Title, MaxTitle) ?? "",
             Text = Clip(content.Text, MaxText),
+            LongText = ClipLines(content.LongText, MaxLongText),
+            Badge = Normalize(content.Badge),
             Icon = Normalize(content.Icon),
             Progress = content.Progress is { } p && double.IsFinite(p) ? Math.Clamp(p, 0, 1) : null,
             Actions = Normalize(content.Actions),
@@ -53,6 +56,15 @@ public static class ContentRules
             OfRow = IsValidId(content.OfRow) ? content.OfRow : null,
             Reply = content.Reply is { } reply && IsValidId(reply.Id) ? reply with { Placeholder = Clip(reply.Placeholder, MaxRowText) ?? "" } : null,
         };
+    }
+
+    /// <returns>Temizlenmiş katman; kimliği geçersizse veya gösterecek bir şeyi yoksa <c>null</c>.</returns>
+    public static IslandOverlay? NormalizeOverlay(IslandOverlay? overlay)
+    {
+        if (overlay is null || !IsValidId(overlay.Id))
+            return null;
+        var (title, rows) = (Clip(overlay.Title, MaxTitle), Normalize(overlay.Rows, inbox: false) ?? []);
+        return title is null && rows.Length == 0 ? null : overlay with { Title = title, Rows = rows };
     }
 
     private static ContentKey? Normalize(ContentKey? key) => key is { } k && IsValidId(k.ModuleId) && IsValidId(k.ContentId) ? k : null;
@@ -180,7 +192,14 @@ public static class ContentRules
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
-        text = text.ReplaceLineEndings(" ").Trim();
+        return Cut(text.ReplaceLineEndings(" ").Trim(), max);
+    }
+
+    private static string? ClipLines(string? text, int max) =>
+        string.IsNullOrWhiteSpace(text) ? null : Cut(text.ReplaceLineEndings("\n").Trim(), max);
+
+    private static string Cut(string text, int max)
+    {
         if (text.Length <= max)
             return text;
         int cut = max - 1;

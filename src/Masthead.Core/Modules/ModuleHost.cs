@@ -20,6 +20,8 @@ public sealed class ModuleHost(
     public const int MaxPerSecond = 300;
     /// <summary>Bir modülün aynı anda yayında tutabileceği içerik.</summary>
     public const int MaxContents = 100;
+    /// <summary>Bir modülün aynı anda gösterebileceği katman.</summary>
+    public const int MaxOverlays = Plugins.PluginManifest.MaxOverlays;
     private const int MaxLogMessage = 1000;
 
     private static readonly TimeSpan MinNotification = TimeSpan.FromSeconds(1);
@@ -39,6 +41,12 @@ public sealed class ModuleHost(
 
     /// <summary>(modül, ayar) açık mı?</summary>
     public Func<string, string, bool> Settings { get; init; } = (_, _) => true;
+
+    /// <summary>(modül, ayar) için seçili seçenek.</summary>
+    public Func<string, string, string?> Choices { get; init; } = (_, _) => null;
+
+    /// <summary>Katman gösterildi veya yenilendi; <c>null</c> ise kaldırıldı. Arayüz thread'inde gelir.</summary>
+    public event Action<ContentKey, IslandOverlay?>? OverlayChanged;
 
     public void Start(IIslandModule module)
     {
@@ -116,6 +124,8 @@ public sealed class ModuleHost(
         private readonly CancellationTokenSource _cts = new();
         private readonly LatestWorkQueue _values = new();
         private readonly HashSet<string> _published = new(StringComparer.Ordinal);
+        /// <summary>Yalnızca arayüz thread'inden kullanılır.</summary>
+        private readonly HashSet<string> _overlays = new(StringComparer.Ordinal);
         private long _second;
         private int _stopped, _sent;
 
@@ -210,7 +220,13 @@ public sealed class ModuleHost(
                 return;
             host._runners.TryRemove(new(id, this));
             // Daha önce sıraya girmiş yayınlar Send içindeki denetimle elenir.
-            host._post(() => host._state.RemoveModule(id));
+            host._post(() =>
+            {
+                host._state.RemoveModule(id);
+                foreach (string overlay in _overlays)
+                    host.OverlayChanged?.Invoke(new(id, overlay), null);
+                _overlays.Clear();
+            });
             try
             {
                 await _cts.CancelAsync().ConfigureAwait(false);
@@ -260,6 +276,47 @@ public sealed class ModuleHost(
         }
 
         public bool IsOn(string setting) => host.Settings(id, setting);
+
+        public string? Choice(string setting) => host.Choices(id, setting);
+
+        public void ShowOverlay(IslandOverlay overlay)
+        {
+            if (!Allowed())
+                return;
+            IslandOverlay? valid = null;
+            try
+            {
+                valid = ContentRules.NormalizeOverlay(overlay);
+            }
+            catch (Exception e)
+            {
+                host._log(id, $"Ignored a broken overlay: {e.GetType().Name}", null);
+                return;
+            }
+            if (valid is null)
+            {
+                // Gösterecek satırı kalmayan tablo ekranda eski hâliyle durmasın.
+                if (overlay?.Id is { } empty)
+                    HideOverlay(empty);
+                return;
+            }
+            Send(() =>
+            {
+                if (_overlays.Contains(valid.Id) || _overlays.Count < MaxOverlays && _overlays.Add(valid.Id))
+                    host.OverlayChanged?.Invoke(new(id, valid.Id), valid);
+            });
+        }
+
+        public void HideOverlay(string overlay)
+        {
+            if (overlay is null || !Allowed())
+                return;
+            Send(() =>
+            {
+                if (_overlays.Remove(overlay))
+                    host.OverlayChanged?.Invoke(new(id, overlay), null);
+            });
+        }
 
         public void Log(string message, Exception? error = null)
         {

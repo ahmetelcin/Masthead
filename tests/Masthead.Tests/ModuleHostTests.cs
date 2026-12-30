@@ -154,4 +154,31 @@ public class ModuleHostTests
         PumpUntil(() => _state.Current.Main is not null);
         Assert.Equal("ok", _state.Current.Main!.Key.ContentId);
     }
+
+    [Fact]
+    public async Task Overlays_go_away_with_their_module()
+    {
+        var shown = new List<string>();
+        _host.OverlayChanged += (key, overlay) => shown.Add($"{key.ContentId}:{overlay?.Rows.Count}");
+        IslandOverlay Overlay(string id, int rows = 1) => new(id, [.. Enumerable.Range(0, rows).Select(i => new IslandRow($"{i}", "a", "b"))]);
+        var module = new FakeModule("m", (c, _) =>
+        {
+            c.ShowOverlay(Overlay("a", 20));
+            c.ShowOverlay(null!);
+            c.ShowOverlay(Overlay("b"));
+            c.HideOverlay("yok");
+            c.ShowOverlay(Overlay("b", 0));
+            for (int i = 0; i < 9; i++)
+                c.ShowOverlay(Overlay($"c{i}"));
+            return Task.CompletedTask;
+        });
+        _host.Start(module);
+        PumpUntil(() => shown.Count == 6);
+        Assert.Equal(["a:8", "b:1", "b:", "c0:1", "c1:1", "c2:1"], shown);
+        shown.Clear();
+        await _host.StopAsync("m");
+        module.Context!.ShowOverlay(Overlay("a"));
+        PumpUntil(() => _ui.Count == 0);
+        Assert.Equal(["a:", "c0:", "c1:", "c2:"], shown.Order());
+    }
 }

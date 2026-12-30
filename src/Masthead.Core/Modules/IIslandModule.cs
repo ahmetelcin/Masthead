@@ -56,4 +56,12 @@ public interface IIslandContext
 
     /// <summary>Eklentinin <c>plugin.json</c> dosyasında bildirdiği ayar açık mı? Kullanıcı her an değiştirebilir; gerektiği anda sorulur.</summary>
     bool IsOn(string setting) => true;
+
+    /// <summary><c>"type": "choice"</c> olan ayarda seçili seçeneğin kimliği; öyle bir ayar yoksa <c>null</c>. Kullanıcı her an değiştirebilir.</summary>
+    string? Choice(string setting) => null;
+
+    /// <summary>Oyunun üstündeki küçük tabloyu gösterir; aynı kimlik varsa günceller. Saniyede bir iki kez yenilemek yeterlidir.</summary>
+    void ShowOverlay(IslandOverlay overlay) { }
+
+    void HideOverlay(string id) { }
 }

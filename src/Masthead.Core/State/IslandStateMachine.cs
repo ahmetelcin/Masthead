@@ -50,6 +50,9 @@ public sealed record IslandSnapshot(
     /// <summary>Bildirim varken, onu göstermeyecek adalar.</summary>
     public IslandSnapshot? Unnoticed { get; init; }
 
+    /// <summary>Kapalı adanın solundaki simgeler.</summary>
+    public IReadOnlyList<IslandBadge> Badges { get; init; } = [];
+
     /// <summary>Oyunun ekranında görünenler burada gösterilmez.</summary>
     public IslandSnapshot BesideGame(GameOptions allowed)
     {
@@ -86,6 +89,9 @@ public sealed record IslandSnapshot(
 
     public int PageIndex => Notification is null ? ContentPage : ShowsNotificationPage ? 0 : ContentPage + 1;
 }
+
+/// <param name="Key">Üstüne gelinince açılan sayfa.</param>
+public sealed record IslandBadge(ContentKey Key, IslandIcon Icon);
 
 /// <summary>
 /// Girdileri tek bir duruma indirger. Öncelik: gizli, açık, bildirim, bölünmüş, kapalı.
@@ -634,7 +640,7 @@ public sealed class IslandStateMachine(
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
             companion, mode is IslandMode.Hidden or IslandMode.Expanded ? null : sung, Lyrics.Place, _under, _typing, menu,
             Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault(),
-            _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors)) { Turn = _turn };
+            _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors)) { Turn = _turn, Badges = Badges(sorted) };
         if (_inGame is not null)
             Current = Current.InGame(GameOptions);
         if (mode == IslandMode.Expanded || mode == IslandMode.Notification && _inGame is null)
@@ -656,6 +662,11 @@ public sealed class IslandStateMachine(
         _wasExpanded = expanded;
         PanelChanged?.Invoke(expanded);
     }
+
+    public const int MaxBadges = 3;
+
+    private static IslandBadge[] Badges(ContentEntry[] sorted) =>
+        [.. sorted.Where(e => e.Content.Badge is not null).Take(MaxBadges).Select(e => new IslandBadge(e.Key, e.Content.Badge!))];
 
     /// <summary>Eşlik ettiği içerik başka sayfaya katıldıysa ikinci menü o sayfada görünür.</summary>
     private static ContentEntry? Companion(ContentEntry[] sorted, ContentKey page) => Array.Find(sorted, e =>

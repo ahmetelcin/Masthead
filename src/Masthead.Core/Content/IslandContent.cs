@@ -50,6 +50,12 @@ public sealed record IslandContent(
 
     /// <summary><see cref="IslandLayout.Weather"/> düzeninin içeriği.</summary>
     public IslandWeather? Weather { get; init; }
+
+    /// <summary>İçerik yayındayken kapalı adanın solunda duran simge; üstüne gelinince ada bu içeriğin sayfasıyla açılır.</summary>
+    public IslandIcon? Badge { get; init; }
+
+    /// <summary><see cref="IslandLayout.Detail"/> düzeninde kaydırılarak okunan uzun yazı; satır sonları korunur. <see cref="Text"/> onun üstünde kalır.</summary>
+    public string? LongText { get; init; }
 }
 
 [Flags]

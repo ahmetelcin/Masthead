@@ -37,6 +37,15 @@ public sealed record IslandSettings(
     /// <summary>Eklentilerin kapatılan ayarları.</summary>
     public IReadOnlyList<string> PluginOptionsOff { get; init; } = [];
 
+    /// <summary>Eklentilerin kapalı başlayıp açılan ayarları.</summary>
+    public IReadOnlyList<string> PluginOptionsOn { get; init; } = [];
+
+    /// <summary>Eklentilerin seçenekli ayarlarında varsayılandan farklı seçilenler.</summary>
+    public IReadOnlyDictionary<string, string> PluginChoices { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Eklentilerin katmanlarının yerleri.</summary>
+    public IReadOnlyDictionary<string, OverlayPlace> OverlayPlaces { get; init; } = new Dictionary<string, OverlayPlace>();
+
     public MotionMode Motion { get; init; }
 
     public PassKey PassKey { get; init; }
@@ -71,7 +80,10 @@ public sealed record IslandSettings(
         bool ShowClipSuspects = false, bool ClearClipsOnLock = false, string?[]? ClipPrograms = null, string? Updates = null, bool SetupPending = false,
         string?[]? PluginOptionsOff = null, string? PassKey = null, bool HideUpdateAlerts = false,
         string? Theme = null, bool KeepThemeColor = false, string? Opacity = null, string? Corners = null, bool VolumeInGames = false, bool NoticesInGames = false,
-        bool BrightnessInGames = false, bool NoticesOnlyInGame = false, bool BusyInGames = false, int MaxFps = 0, bool NoBlur = false, bool NoShadow = false);
+        bool BrightnessInGames = false, bool NoticesOnlyInGame = false, bool BusyInGames = false, int MaxFps = 0, bool NoBlur = false, bool NoShadow = false,
+        string?[]? PluginOptionsOn = null, Dictionary<string, string?>? PluginChoices = null, Dictionary<string, Place?>? OverlayPlaces = null);
+
+    private sealed record Place(string? Screen, string? Position, string? ScreenId);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -115,7 +127,9 @@ public sealed record IslandSettings(
         ClipPrograms: Clips.Programs == ClipSource.DefaultPrograms ? null : [.. Clips.Programs], Updates: Updates.ToString(), SetupPending: SetupPending, PluginOptionsOff: [.. PluginOptionsOff], PassKey: PassKey.ToString(), HideUpdateAlerts: !UpdateAlerts,
         Theme: Look.Theme, KeepThemeColor: !Look.SongColor, Opacity: Look.Opacity.ToString(), Corners: Look.Corners.ToString(), VolumeInGames: Game.Volume, NoticesInGames: Game.Messages,
         BrightnessInGames: Game.Brightness, NoticesOnlyInGame: Game.OnlyThere, BusyInGames: !Game.Quiet,
-        MaxFps: Quality.Fps, NoBlur: !Quality.Blur, NoShadow: !Quality.Shadow), Format);
+        MaxFps: Quality.Fps, NoBlur: !Quality.Blur, NoShadow: !Quality.Shadow,
+        PluginOptionsOn: [.. PluginOptionsOn], PluginChoices: PluginChoices.ToDictionary(c => c.Key, c => (string?)c.Value),
+        OverlayPlaces: OverlayPlaces.ToDictionary(p => p.Key, p => (Place?)new Place(p.Value.Screen.ToString(), p.Value.Position.ToString(), p.Value.Id))), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -164,6 +178,10 @@ public sealed record IslandSettings(
                         },
                         Quality = new QualityOptions(QualityOptions.Rates.Contains(saved.MaxFps) ? saved.MaxFps : 0, !saved.NoBlur, !saved.NoShadow),
                         PluginOptionsOff = Ids(saved.PluginOptionsOff),
+                        PluginOptionsOn = Ids(saved.PluginOptionsOn),
+                        PluginChoices = (saved.PluginChoices ?? []).Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value!),
+                        OverlayPlaces = (saved.OverlayPlaces ?? []).Where(p => p.Value is not null).ToDictionary(p => p.Key, p =>
+                            new OverlayPlace(ReadName(p.Value!.Screen, OverlayScreen.Game), ReadName(p.Value.Position, OverlayPosition.TopLeft), p.Value.ScreenId)),
                         Updates = ReadName(saved.Updates, UpdateMode.Ask),
                         Look = new IslandLook(ThemeColors.All.FirstOrDefault(t => t.Id == saved.Theme)?.Id ?? ThemeColors.DefaultId)
                         {
