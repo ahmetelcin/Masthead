@@ -131,6 +131,12 @@ public sealed record IslandRow(string Id, string Label, string Text, double? Val
 
     /// <summary>Bitmiş madde; adı soluk ve üstü çizili yazılır.</summary>
     public bool Done { get; init; }
+
+    /// <summary>
+    /// Oyun üstü tabloda satırın altına çizilen çizgi; eskiden yeniye, 0 (altta) ile 1 (üstte) arası, en çok 240 nokta.
+    /// Nokta sayısı sabit kalırsa çizgi akar gibi görünür.
+    /// </summary>
+    public IReadOnlyList<double>? Graph { get; init; }
 }
 
 /// <param name="Month">Ayın adı ve yılı.</param>

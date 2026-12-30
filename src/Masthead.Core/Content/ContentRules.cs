@@ -19,6 +19,7 @@ public static class ContentRules
     public const int MaxRowText = 40;
     public const int MaxFacts = 4;
     public const int MaxFactText = 24;
+    public const int MaxGraphPoints = 240;
     public const int MaxFiles = 100, MaxPath = 32_767;
     public const double MaxRate = 16;
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);
@@ -125,11 +126,16 @@ public static class ContentRules
                 Action = IsValidId(r.Action) ? r.Action : null,
                 Peek = IsValidId(r.Peek) ? r.Peek : null,
                 Files = r.Files?.Where(f => f is { Length: > 0 and <= MaxPath }).Take(MaxFiles).ToArray(),
+                Graph = NormalizeGraph(r.Graph),
                 Value = r.Value is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : null,
             })
             .ToArray();
         return valid is { Length: > 0 } ? valid : null;
     }
+
+    /// <summary>Eklentinin sonradan değiştirebileceği liste kopyalanır.</summary>
+    private static double[]? NormalizeGraph(IReadOnlyList<double>? points) =>
+        points?.TakeLast(MaxGraphPoints).Select(p => double.IsFinite(p) ? Math.Clamp(p, 0, 1) : 0).ToArray() is { Length: > 1 } valid ? valid : null;
 
     private static IslandSource[]? Normalize(IReadOnlyList<IslandSource>? sources)
     {

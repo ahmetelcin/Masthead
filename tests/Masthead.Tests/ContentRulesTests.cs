@@ -77,4 +77,16 @@ public class ContentRulesTests
         string json = JsonSerializer.Serialize(c);
         Assert.Equal(json, JsonSerializer.Serialize(JsonSerializer.Deserialize<IslandContent>(json)));
     }
+
+    [Fact]
+    public void Graph_keeps_the_newest_points_in_range()
+    {
+        double[]? Graph(params double[] points) =>
+            ContentRules.NormalizeOverlay(new("o", [new IslandRow("r", "a", "b") { Graph = points }]))!.Rows[0].Graph?.ToArray();
+        Assert.Equal([0, 1, 0, 0, 0.5], Graph(-3, 7, double.NaN, double.PositiveInfinity, 0.5)!);
+        Assert.Null(Graph(0.5));
+        Assert.Null(Graph());
+        var many = Graph([.. Enumerable.Range(0, 300).Select(i => i / 300.0)])!;
+        Assert.Equal((ContentRules.MaxGraphPoints, 0.2, 299 / 300.0), (many.Length, many[0], many[^1]));
+    }
 }

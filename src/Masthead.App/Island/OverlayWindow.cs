@@ -13,11 +13,11 @@ namespace Masthead.App.Island;
 /// </summary>
 internal sealed class OverlayWindow : Window
 {
-    private const double RowHeight = 21, MinTable = 130, BarWidth = 48, BarHeight = 4;
+    private const double RowHeight = 21, MinTable = 130, BarWidth = 48, BarHeight = 4, GraphHeight = 30, GraphTable = 200;
 
     private readonly ContentView _view = new(new IslandTheme());
     private readonly Border _box = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 7, 12, 8) };
-    private readonly List<(IconBox Icon, TextBlock Label, TextBlock Note, Border? Bar, TextBlock Text)> _rows = [];
+    private readonly List<(IconBox Icon, TextBlock Label, TextBlock Note, Border? Bar, TextBlock Text, GraphLine? Graph)> _rows = [];
     private readonly nint _handle;
     private TextBlock? _title;
     private string _shape = "";
@@ -61,7 +61,7 @@ internal sealed class OverlayWindow : Window
 
     public void Write(IslandOverlay overlay)
     {
-        string shape = string.Join('\n', overlay.Rows.Select(r => $"{r.Id}\t{r.Value is null}").Prepend($"{overlay.Title is null}"));
+        string shape = string.Join('\n', overlay.Rows.Select(r => $"{r.Id}\t{r.Value is null}\t{r.Graph is null}").Prepend($"{overlay.Title is null}"));
         if (shape != _shape)
         {
             _shape = shape;
@@ -71,13 +71,14 @@ internal sealed class OverlayWindow : Window
             ContentView.SetText(_title, overlay.Title!);
         for (int i = 0; i < _rows.Count; i++)
         {
-            var (row, (icon, label, note, bar, text)) = (overlay.Rows[i], _rows[i]);
+            var (row, (icon, label, note, bar, text, graph)) = (overlay.Rows[i], _rows[i]);
             icon.Set(row.Icon, ContentView.Secondary);
             ContentView.SetText(label, row.Label);
             ContentView.SetText(note, row.Note ?? "");
             ContentView.SetText(text, row.Text);
             if (bar is not null)
                 bar.Width = BarWidth * (row.Value ?? 0);
+            graph?.Set(row.Graph!);
         }
     }
 
@@ -85,7 +86,7 @@ internal sealed class OverlayWindow : Window
     {
         _rows.Clear();
         _title = null;
-        _width = MinTable;
+        _width = overlay.Rows.Any(r => r.Graph is not null) ? GraphTable : MinTable;
         var stack = new StackPanel();
         if (overlay.Title is not null)
         {
@@ -123,7 +124,13 @@ internal sealed class OverlayWindow : Window
             line.Children.Add(label);
             line.Children.Add(note);
             stack.Children.Add(line);
-            _rows.Add((icon, label, note, bar, text));
+            GraphLine? graph = null;
+            if (row.Graph is not null)
+            {
+                graph = new GraphLine(_view.Accent) { Height = GraphHeight, Margin = new Thickness(0, 1, 0, 4) };
+                stack.Children.Add(graph);
+            }
+            _rows.Add((icon, label, note, bar, text, graph));
         }
         _box.Child = stack;
     }
