@@ -55,6 +55,8 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 - While a song is playing, the island takes on the color of its cover. Under **Plugins › Themes** you can turn that off, choose a
   color theme, and set the transparency and corners.
 - Settings let you choose the screen: the main one, the one with the mouse, a specific one or all of them. If a full-screen program hides the island, it can move to another screen.
+- During a full-screen game the island hides, and calendar, weather and update downloads wait. Under **Games** you can still let volume, brightness and notifications appear over the game.
+- Under **Screen › Performance** you can choose a preset, the highest FPS, blur and shadow.
 - Ctrl+Alt+J hides the island and brings it back, from any program. You can change or turn off the shortcut under **General**.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks and dragged files through until you move away.
   You can choose Alt or Shift instead, or turn it off, under **General**.
