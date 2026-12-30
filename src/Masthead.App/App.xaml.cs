@@ -207,6 +207,9 @@ public partial class App : System.Windows.Application
         Passing.Set(settings.PassKey);
         Looks.Set(settings.Look);
         Looks.Changed += screens.Refresh;
+        screens.BlockedChanged += GameMode.Set;
+        state.SetGameNotices(settings.Game);
+        state.GameNoticesChanged += screens.Refresh;
         Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));
         var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
             register: test is null || test.Contains("hotkey"), state.ToggleHidden);
@@ -226,6 +229,8 @@ public partial class App : System.Windows.Application
             page => { if (googleHost is null) OpenPage(page); else _ = new HttpClient().GetAsync(page); }, googleHost);
         var city = new WeatherCity(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "weather.json") : Option("weatherfile="));
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
+        notices.ShowsInGames = state.GameNotices.Messages;
+        state.GameNoticesChanged += () => notices.ShowsInGames = state.GameNotices.Messages;
         state.Changed += _ => notices.IslandHidden = state.Hidden.HasFlag(HideReasons.User);
         var clips = new ClipOptions(settings.Clips);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
@@ -319,7 +324,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, PluginOptionsOff = pluginOptions.Off });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameNotices, PluginOptionsOff = pluginOptions.Off });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
@@ -333,6 +338,7 @@ public partial class App : System.Windows.Application
             setup.Changed += _save;
             trust.Changed += () => Dispatcher.BeginInvoke(_save);
             state.LyricsChanged += _save;
+            state.GameNoticesChanged += _save;
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
             switches.Changed += _save;
@@ -352,7 +358,7 @@ public partial class App : System.Windows.Application
         {
             var flyout = _flyout = new WindowsFlyout();
             // Windows'un tek penceresi hem sesi hem parlaklığı gösterir; ada ikisini de gösterebiliyorsa gizlenir.
-            void Update() => flyout.Set(state.Hidden == HideReasons.None && switches.IsOn(VolumeModule.ModuleId) && switches.IsOn(IndicatorContent.ModuleId));
+            void Update() => flyout.Set((state.Hidden == HideReasons.None || state.Hidden == HideReasons.Fullscreen && state.GameNotices.Volume) && switches.IsOn(VolumeModule.ModuleId) && switches.IsOn(IndicatorContent.ModuleId));
             state.Changed += _ => Update();
             switches.Changed += Update;
             switches.Faulted += Update;

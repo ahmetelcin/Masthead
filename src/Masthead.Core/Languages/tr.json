@@ -24,6 +24,11 @@
   "screen.one": "Ekran {number} · {width} × {height}",
   "screen.fallback": "Gösterilemiyorsa öteki ekrana geç",
   "screen.fallbackNote": "Tam ekran bir program adayı gizlerse ada öteki ekrana geçer, o kapanınca döner.",
+  "screen.allNote": "Bir ekranda tam ekran program varken ada öteki ekranda görünmeye devam eder.",
+  "game.title": "Oyun sırasında",
+  "game.volume": "Ses değişimini göster",
+  "game.notices": "Bildirimleri göster",
+  "game.note": "Ada oyunda gizli kalır, bunlar kısa süre oyunun üstünde görünür ve tıklamalar oyuna geçer. Oyunun kendi tam ekran kipinde görünmeyebilir; çerçevesiz (borderless) kipte görünür. Rahatsız etmeyin’i oyundan önce kendin açtıysan bildirim gösterilmez.",
   "screen.missing": "Seçtiğin ekran bağlı değil; bağlanana kadar ada ana ekranda durur.",
   "screen.single": "Şu an tek ekran bağlı. Seçimin başka ekran bağlayınca geçerli olur.",
 

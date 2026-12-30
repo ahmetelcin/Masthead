@@ -77,8 +77,10 @@ public sealed class ShadowWindow : Window
             for (int i = 0; i < Rings; i++)
             {
                 double grow = i * Step;
-                _rings[i].Rect = bounds is { Width: > 2, Height: > 2 }
-                    ? new Rect(bounds.X - grow, Math.Max(0, bounds.Y + Drop - grow), bounds.Width + 2 * grow, bounds.Height + 2 * grow) : Rect.Empty;
+                // Ada yukarı çıkarken gölge ekranın tepesinde asılı kalmaz, onunla birlikte çıkar.
+                double top = Math.Max(0, bounds.Y + Drop - grow), bottom = bounds.Y + bounds.Height + Drop + grow;
+                _rings[i].Rect = bounds is { Width: > 2, Height: > 2 } && bottom > top
+                    ? new Rect(bounds.X - grow, top, bounds.Width + 2 * grow, bottom - top) : Rect.Empty;
                 _rings[i].RadiusX = _rings[i].RadiusY = radius + grow;
             }
         }

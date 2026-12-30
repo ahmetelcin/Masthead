@@ -11,9 +11,16 @@ namespace Masthead.App.Platform;
 /// </summary>
 internal sealed class FullscreenWatcher : IDisposable
 {
-    // Pencereler tam ekrana birkaç adımda geçer; ikinci bakış geç değişen stilleri yakalar.
+    // Pencereler tam ekrana birkaç adımda geçer. Öteki ekrandan dönülen oyunun öne gelmesi ve çözünürlüğü
+    // değiştirmesi saniyeler sürebilir, stil değişince de olay gelmez; bu yüzden giderek seyrelerek yeniden bakılır.
     private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(120);
-    private static readonly TimeSpan RecheckDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan[] RecheckDelays = [.. new[] { 0.4, 0.6, 1, 2, 4 }.Select(TimeSpan.FromSeconds)];
+
+    /// <summary>Bundan küçük pencere kullanıcıya görünmez; oyunların ve katmanların odak alan yardımcı pencereleri böyledir.</summary>
+    private const int SmallestApp = 40;
+
+    /// <summary>Ekranı kaplayıp gizlemeyenler; günlüğe bir kez yazılır.</summary>
+    private static readonly HashSet<string> Passed = [];
 
     /// <summary>Tüm ekranı kaplayabilen ama uygulama olmayan kabuk pencereleri.</summary>
     private static readonly HashSet<string> ShellClasses =
@@ -28,7 +35,8 @@ internal sealed class FullscreenWatcher : IDisposable
     private readonly Func<PixelRect, double, PixelRect> _area;
     private readonly NativeMethods.WinEventProc _callback;
     private readonly DispatcherTimer _settle = new() { Interval = SettleDelay };
-    private readonly DispatcherTimer _recheck = new() { Interval = RecheckDelay };
+    private readonly DispatcherTimer _recheck = new();
+    private int _rechecks;
     private readonly nint _foregroundHook;
     private WindowWatch? _foreground, _hiding;
 
@@ -45,10 +53,24 @@ internal sealed class FullscreenWatcher : IDisposable
         _windowsMoved = windowsMoved;
         _callback = OnEvent;
         _settle.Tick += (_, _) => { _settle.Stop(); Evaluate(); };
-        _recheck.Tick += (_, _) => { _recheck.Stop(); Evaluate(); };
+        _recheck.Tick += (_, _) =>
+        {
+            Recheck(_rechecks + 1);
+            Evaluate();
+        };
         _foregroundHook = NativeMethods.HookEvents(
             NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND, _callback);
         Evaluate();
+    }
+
+    private void Recheck(int step)
+    {
+        _recheck.Stop();
+        _rechecks = step;
+        if (step >= RecheckDelays.Length)
+            return;
+        _recheck.Interval = RecheckDelays[step];
+        _recheck.Start();
     }
 
     /// <summary>Ada başka ekrana geçti.</summary>
@@ -58,8 +80,7 @@ internal sealed class FullscreenWatcher : IDisposable
     {
         if (evt == NativeMethods.EVENT_SYSTEM_FOREGROUND)
         {
-            _recheck.Stop();
-            _recheck.Start();
+            Recheck(0);
         }
         else if (objectId != NativeMethods.OBJID_WINDOW || (hwnd != _foreground?.Hwnd && hwnd != _hiding?.Hwnd))
         {
@@ -91,6 +112,8 @@ internal sealed class FullscreenWatcher : IDisposable
             return;
         if (hiding != 0)
             FileLog.Write("fullscreen", $"Hiding: program {NativeMethods.ProcessName(hiding)}, class {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
+        else
+            FileLog.Write("fullscreen", $"Showing: in front {(front == 0 ? "nothing" : $"{NativeMethods.ProcessName(front)}, class {NativeMethods.GetClassName(front)}, {ReadFacts(front)}")}");
         _changed(hiding != 0);
     }
 
@@ -112,7 +135,8 @@ internal sealed class FullscreenWatcher : IDisposable
 
     private static bool IsAppOn(nint hwnd, nint monitor)
     {
-        if (hwnd == 0 || NativeMethods.MonitorOf(hwnd) != monitor)
+        if (hwnd == 0 || NativeMethods.MonitorOf(hwnd) != monitor || !NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsCloaked(hwnd)
+            || !NativeMethods.IsIconic(hwnd) && NativeMethods.GetWindowRect(hwnd, out var rect) && (rect.Width < SmallestApp || rect.Height < SmallestApp))
             return false;
         NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
         return pid != Environment.ProcessId && !ShellClasses.Contains(NativeMethods.GetClassName(hwnd));
@@ -122,7 +146,14 @@ internal sealed class FullscreenWatcher : IDisposable
     {
         if (!NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || NativeMethods.IsCloaked(hwnd))
             return false;
-        return ReadFacts(hwnd) is { } facts && FullscreenRule.IsFullscreen(facts, monitor);
+        if (ReadFacts(hwnd) is not { } facts || !FullscreenRule.Covers(facts, monitor))
+            return false;
+        // Oyun listesine yalnızca pencerenin biçimi yetmeyince bakılır.
+        if (FullscreenRule.IsFullscreen(facts, monitor) || FullscreenRule.IsFullscreen(facts with { IsGame = GameList.Contains(hwnd) }, monitor))
+            return true;
+        if (Passed.Count < 50 && Passed.Add($"{NativeMethods.GetClassName(hwnd)} {facts}"))
+            FileLog.Write("fullscreen", $"Not hiding: program {NativeMethods.ProcessName(hwnd)}, class {NativeMethods.GetClassName(hwnd)}, {facts}");
+        return false;
     }
 
     private static WindowFacts? ReadFacts(nint hwnd)

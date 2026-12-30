@@ -56,10 +56,15 @@ internal sealed class IslandController : IDisposable
 
     public ScreenInfo Screen { get; private set; }
 
-    public void MoveTo(ScreenInfo screen)
+    /// <param name="slide">Ada bulunduğu ekrandan yukarı çıkar, yeni ekranda yukarıdan iner.</param>
+    public void MoveTo(ScreenInfo screen, bool slide)
     {
+        slide &= screen.Id != Screen.Id || Window.IsLeaving;
         Screen = screen;
-        Window.Place(screen);
+        if (slide)
+            Window.Leave(screen);
+        else
+            Window.Place(screen);
     }
 
     public void Refresh() => Apply(_state.Current);
@@ -67,11 +72,13 @@ internal sealed class IslandController : IDisposable
     private void Apply(IslandSnapshot snapshot)
     {
         if (_screens.IsBlocked(Screen))
-            snapshot = snapshot with { Mode = IslandMode.Hidden, Drag = null, Typing = false };
+            snapshot = snapshot.InGame(_state.GameNotices);
         else if (_screens.Active != this && snapshot.Elsewhere is { } closed)
             snapshot = closed;
         if (_screens.IsCovered(Screen) && _state.Lyrics.Mode == LyricsMode.WhenClear && snapshot.ClosedLyrics is not null)
             snapshot = snapshot with { ClosedLyrics = null };
+        // Oyunun üstünde görünen hap fareyi ve tıklamayı oyundan almaz.
+        Window.SetPassive(_screens.IsBlocked(Screen));
         Window.Apply(snapshot);
     }
 

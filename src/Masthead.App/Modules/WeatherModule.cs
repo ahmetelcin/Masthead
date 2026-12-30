@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
+using Masthead.App.Platform;
 using Masthead.Core.Languages;
 using Masthead.Core.Modules;
 using Masthead.Core.Weather;
@@ -30,13 +31,14 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
         _context = context;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("weather-client/1.0");
         city.Changed += Wake;
+        GameMode.Changed += Wake;
         while (true)
         {
             if (_query != city.Query)
                 (_query, _report, _again) = (city.Query, null, TimeSpan.Zero);
             if (_report is null)
                 Show();
-            if (_query is not null && Stopwatch.GetElapsedTime(_triedAt) >= _again)
+            if (_query is not null && (!GameMode.Active || _again == TimeSpan.Zero) && Stopwatch.GetElapsedTime(_triedAt) >= _again)
                 await ReadAsync(_query, ct);
             Show();
             var wait = Timeout.InfiniteTimeSpan;
@@ -45,7 +47,8 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
                 // Saat başında ilk saat düşer; sayfa o zaman da yenilenir.
                 var hour = TimeSpan.FromHours(1) - TimeSpan.FromTicks(DateTime.UtcNow.TimeOfDay.Ticks % TimeSpan.TicksPerHour);
                 var next = _again - Stopwatch.GetElapsedTime(_triedAt);
-                wait = next < hour ? next : hour;
+                // Oyun bitince ayrıca uyandırılır.
+                wait = next < hour && !GameMode.Active ? next : hour;
                 wait = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
             }
             await _wake.WaitAsync(wait, ct);
@@ -121,6 +124,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
     public ValueTask DisposeAsync()
     {
         city.Changed -= Wake;
+        GameMode.Changed -= Wake;
         _http.Dispose();
         return ValueTask.CompletedTask;
     }

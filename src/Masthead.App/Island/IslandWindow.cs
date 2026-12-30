@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Masthead.App.Logging;
 using Masthead.App.Platform;
 using Masthead.Core.Content;
@@ -32,6 +33,9 @@ public sealed class IslandWindow : Window
     private readonly ShadowWindow _shadow;
     private readonly GlassWindow _glass = new();
     private ScreenInfo? _screen;
+    /// <summary>Ada bu ekrana geçmek üzere yukarı çıkıyor.</summary>
+    private ScreenInfo? _next;
+    private bool _through, _passive, _arriving;
     private Size _lineSize;
     private nint _previousWindow;
     private NoticeView? _notice, _under;
@@ -88,7 +92,7 @@ public sealed class IslandWindow : Window
         if (snapshot.Menu is null)
             _menu.Stop();
 
-        if (snapshot.Mode == IslandMode.Hidden)
+        if (snapshot.Mode == IslandMode.Hidden || _next is not null)
         {
             // Gölge de ekranın dışına çıksın.
             _main.Top.Target = -_main.PillHeight.Target - 3 * _theme.TopMargin;
@@ -104,6 +108,10 @@ public sealed class IslandWindow : Window
                 _shadow.Show();
                 Show();
             }
+            // Oyun da "her zaman üstte" olabilir.
+            if (_passive)
+                NativeMethods.SetWindowPos(new WindowInteropHelper(this).Handle, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0,
+                    NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
             SetTheme(snapshot);
             var size = ShowMain(snapshot);
             var mini = snapshot.Mode is IslandMode.Split or IslandMode.Notification ? snapshot.Mini : null;
@@ -134,11 +142,26 @@ public sealed class IslandWindow : Window
     /// <summary>Tıklamalar alttaki pencereye geçer, ada soluklaşır.</summary>
     public void SetClickThrough(bool on)
     {
+        _through = on;
+        PassClicks();
+        Opacity = _shadow.Opacity = _glass.Opacity = on ? SeenThrough : 1;
+    }
+
+    /// <summary>Ada soluklaşmadan tıklamaları alttakine geçirir.</summary>
+    public void SetPassive(bool on)
+    {
+        if (_passive == on)
+            return;
+        _passive = on;
+        PassClicks();
+    }
+
+    private void PassClicks()
+    {
         nint handle = new WindowInteropHelper(this).Handle;
         nint style = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE);
         NativeMethods.SetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE,
-            on ? style | NativeMethods.WS_EX_TRANSPARENT : style & ~NativeMethods.WS_EX_TRANSPARENT);
-        Opacity = _shadow.Opacity = _glass.Opacity = on ? SeenThrough : 1;
+            _through || _passive ? style | NativeMethods.WS_EX_TRANSPARENT : style & ~NativeMethods.WS_EX_TRANSPARENT);
     }
 
     /// <summary>Hapların ekranda kapladığı yer (fiziksel piksel).</summary>
@@ -342,10 +365,52 @@ public sealed class IslandWindow : Window
         _lyric.ApplyFrame();
         _shadow.Follow(_main, _mini, _side, _lyric);
         _glass.Follow(IsVisible && Looks.Current.Alpha < 1, _main, _mini, _side, _lyric);
+        // Yayın tamamen durması beklenmez: gözden çıkar çıkmaz geçilir.
+        if (_next is not null && IsOut(_main) && IsOut(_mini) && IsOut(_side) && IsOut(_lyric))
+            Arrive();
+    }
+
+    private bool IsOut(PillView pill) => pill.Top.Value + pill.PillHeight.Value <= -_theme.TopMargin;
+
+    public bool IsLeaving => _next is not null;
+
+    /// <summary>Ada yukarı çıkar, sonra öteki ekranda yukarıdan iner. Görünmüyorsa hemen geçer.</summary>
+    public void Leave(ScreenInfo next)
+    {
+        if (!IsVisible || _snapshot is not { Mode: not IslandMode.Hidden } snapshot)
+        {
+            Place(next);
+            return;
+        }
+        // Yoldan geri dönüldüyse olduğu ekranda yeniden iner.
+        _next = next.Id == _screen?.Id ? null : next;
+        if (_next is null)
+            _screen = next;
+        Apply(snapshot);
+    }
+
+    /// <summary>Pencereler taşınmadan önce boş kareleri çizilmiş olmalı; yoksa yeni ekranda bir an eski gölge görünür.</summary>
+    private void Arrive()
+    {
+        if (_arriving)
+            return;
+        _arriving = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
+        {
+            _arriving = false;
+            // Beklerken vazgeçilmiş veya hemen yerleştirilmiş olabilir.
+            if (_next is not { } next)
+                return;
+            Place(next);
+            if (_snapshot is { } snapshot)
+                Apply(snapshot);
+        });
     }
 
     private void OnSettled()
     {
+        if (_next is not null)
+            Arrive();
         if (_snapshot?.Mode == IslandMode.Hidden)
         {
             Hide();
@@ -376,7 +441,7 @@ public sealed class IslandWindow : Window
 
     public void Place(ScreenInfo screen)
     {
-        _screen = screen;
+        (_screen, _next) = (screen, null);
         new WindowInteropHelper(this).EnsureHandle();
         Place();
     }

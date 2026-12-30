@@ -9,7 +9,7 @@ namespace Masthead.App.Modules;
 public sealed partial class IndicatorModule : IIslandModule
 {
     private const int CapsLock = 0x14, NumLock = 0x90;
-    private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100), NoticeTime = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100), GamePoll = TimeSpan.FromMilliseconds(500), NoticeTime = TimeSpan.FromSeconds(1.5);
 
     private LaptopBrightness? _brightness;
     private int? _level;
@@ -38,7 +38,7 @@ public sealed partial class IndicatorModule : IIslandModule
                     context.Notify(notice, NoticeTime, transient: true);
                 before = now;
             }
-            while (!ct.WaitHandle.WaitOne(Poll));
+            while (!ct.WaitHandle.WaitOne(GameMode.Slower(Poll, GamePoll)));
         }, ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 

@@ -20,7 +20,7 @@ namespace Masthead.App.Modules;
 /// <param name="openPage">Giriş yapılmamışken Google Takvim sayfasını tarayıcıda açar.</param>
 internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, string? ownFile, Action<Uri> openPage) : IIslandModule
 {
-    private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(30), OpenRefresh = TimeSpan.FromMinutes(5), Retry = TimeSpan.FromMinutes(1), NoticeTime = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(30), OpenRefresh = TimeSpan.FromMinutes(5), NoticeTime = TimeSpan.FromSeconds(10);
     /// <summary>Zamanlayıcı birkaç ms erken uyanabilir.</summary>
     private static readonly TimeSpan Late = TimeSpan.FromMilliseconds(30);
 
@@ -45,6 +45,8 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
     private long _googleAt;
     private TimeSpan _googleAgain;
     private int _notices, _attempt, _googleEdits;
+    /// <summary>Art arda kaç kez ulaşılamadı.</summary>
+    private int _failures, _googleFailures;
     private volatile bool _open;
 
     public string Id => CalendarContent.ModuleId;
@@ -57,6 +59,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("calendar-client/1.0");
         link.Changed += Wake;
         google.Changed += OnAccount;
+        GameMode.Changed += Wake;
         SystemEvents.TimeChanged += OnTimeChanged;
         lock (_gate)
             Show();
@@ -65,11 +68,16 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             // Bildirimler ve sayfa, yavaş bir bağlantıyı beklemesin.
             if (_online is null && link.Address is not null)
                 await ReadEventsAsync();
-            await Task.WhenAll(DownloadAsync(ct), ReadGoogleAsync(ct));
+            // Oyun sürerken ağa çıkılmaz; hatırlatmalar eldeki takvimle yine gelir. Kullanıcı adayı açtıysa beklenmez.
+            if (MayDownload)
+                await Task.WhenAll(DownloadAsync(ct), ReadGoogleAsync(ct));
             await ReadEventsAsync();
             await _wake.WaitAsync(NextWake(), ct);
         }
     }
+
+    /// <summary>Yeni verilen bağlantı ve hesap oyun sırasında da hemen okunur.</summary>
+    private bool MayDownload => _open || !GameMode.Active || link.Address != _address || google.SignedIn && _googleMonth is null;
 
     private async Task DownloadAsync(CancellationToken ct)
     {
@@ -85,13 +93,14 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
             var online = IcalReader.Parse(Encoding.UTF8.GetString(await _http.GetByteArrayAsync(address, ct)));
             // Bozuk yanıt, eldeki takvimi silmesin.
             _online = online ?? _online;
+            _failures = 0;
             (status, _readAgain) = (online is null ? Texts.Get("calendar.notCalendar") : Texts.Get("general.connected"), Refresh);
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
         {
             var code = (e as HttpRequestException)?.StatusCode;
             bool refused = code is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.Gone;
-            (status, _readAgain) = (refused ? Texts.Get("calendar.refused") : Texts.Get("calendar.unreachable"), refused ? Refresh : Retry);
+            (status, _readAgain) = (refused ? Texts.Get("calendar.refused") : Texts.Get("calendar.unreachable"), refused ? Refresh : RetryRule.After(++_failures, Refresh));
             _context!.Log($"Couldn't read the calendar: {code?.ToString() ?? e.GetType().Name}"); // İleti adresi taşıyabilir, yazılmaz.
         }
         _readAt = Stopwatch.GetTimestamp();
@@ -131,12 +140,13 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
                 events = await FetchAsync(shown, ct);
                 if (events is null)
                     return; // İzin kaldırılmış; hesap bunu söyledi.
+                _googleFailures = 0;
                 (status, again) = (Texts.Get("general.connected"), Refresh);
             }
             catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException)
             {
                 bool refused = (e as HttpRequestException)?.StatusCode == HttpStatusCode.Forbidden;
-                (status, again) = (refused ? Texts.Get("google.refused") : Texts.Get("google.unreachable"), refused ? Refresh : Retry);
+                (status, again) = (refused ? Texts.Get("google.refused") : Texts.Get("google.unreachable"), refused ? Refresh : RetryRule.After(++_googleFailures, Refresh));
                 _context!.Log($"Couldn't read Google Calendar: {GoogleAccount.Reason(e)}");
             }
             lock (_gate)
@@ -302,8 +312,8 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
         TimeSpan?[] waits =
         [
             Refresh, // Windows takvimi de ara sıra okunur.
-            google.SignedIn ? _googleAgain - Stopwatch.GetElapsedTime(_googleAt) : null,
-            link.Address is null ? null : _readAgain - Stopwatch.GetElapsedTime(_readAt),
+            google.SignedIn && MayDownload ? _googleAgain - Stopwatch.GetElapsedTime(_googleAt) : null,
+            link.Address is null || !MayDownload ? null : _readAgain - Stopwatch.GetElapsedTime(_readAt),
             CalendarReminders.Next(events, now),
             // Başlayan etkinlik artık "sıradaki" değildir; gece yarısı "bugün" değişir.
             events.Where(e => !e.AllDay && e.Start > now).Select(e => (TimeSpan?)(e.Start - now)).Min(),

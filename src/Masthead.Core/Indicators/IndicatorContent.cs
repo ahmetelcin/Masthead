@@ -10,7 +10,7 @@ public readonly record struct LockKeys(bool Caps, bool Num);
 /// <summary>Kısa süre görünen göstergeler; sayfaları yoktur.</summary>
 public static class IndicatorContent
 {
-    public const string ModuleId = "indicators";
+    public const string ModuleId = "indicators", BrightnessId = "brightness";
 
     /// <param name="before">Önceki durum; ilk okumada <c>null</c>.</param>
     public static IEnumerable<IslandContent> Locks(LockKeys? before, LockKeys now)
@@ -26,7 +26,7 @@ public static class IndicatorContent
     /// <param name="before">Önceki yüzde; ilk okumada <c>null</c>.</param>
     /// <returns>Değişiklik yoksa <c>null</c>.</returns>
     public static IslandContent? Brightness(int? before, int now) => before is null || before == now ? null
-        : new IslandContent("brightness", Phrases.Percent(now), Texts.Get("controls.brightness"),
+        : new IslandContent(BrightnessId, Phrases.Percent(now), Texts.Get("controls.brightness"),
             new IslandIcon(now <= 33 ? "\uEC8A" : "\uE706"), now / 100.0);
 
     private static IslandContent Lock(string id, string name, bool on, string glyph) => new(id, name, on ? Texts.Get("indicator.on") : Texts.Get("indicator.off"), new IslandIcon(glyph));

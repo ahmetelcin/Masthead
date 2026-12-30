@@ -247,7 +247,8 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
     }
 
     /// <summary>İleti adres taşıyabilir, günlüğe yalnızca türü yazılır.</summary>
-    internal static string Reason(Exception e) => (e as HttpRequestException)?.StatusCode?.ToString() ?? e.GetType().Name;
+    internal static string Reason(Exception e) => e is not HttpRequestException http ? e.GetType().Name
+        : http.StatusCode?.ToString() ?? $"{http.HttpRequestError}{((e.GetBaseException() as System.Net.Sockets.SocketException) is { } socket ? $", {socket.SocketErrorCode}" : "")}";
 
     private static string? Text(JsonDocument doc, string name) =>
         doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

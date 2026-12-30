@@ -24,6 +24,11 @@
   "screen.one": "Screen {number} · {width} × {height}",
   "screen.fallback": "Use another screen when hidden",
   "screen.fallbackNote": "If a full-screen program hides the island, it moves to another screen until that ends.",
+  "screen.allNote": "While one screen has a full-screen program, the island stays on the others.",
+  "game.title": "During games",
+  "game.volume": "Show volume changes",
+  "game.notices": "Show notifications",
+  "game.note": "The island stays hidden in games. These appear over the game for a moment, and clicks go to the game. They may not show in a game's own full-screen mode, but they do in borderless mode. Notifications don't show if you turned on Do not disturb before the game.",
   "screen.missing": "The screen you chose isn't connected. The island is on the main screen until it is.",
   "screen.single": "Only one screen is connected now. Your choice applies when you connect another.",
 

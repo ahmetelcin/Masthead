@@ -16,7 +16,8 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
 {
     public const string ModuleId = "notices";
 
-    private static readonly TimeSpan Watch = TimeSpan.FromMilliseconds(250), Poll = TimeSpan.FromSeconds(2), AccessRetry = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Watch = TimeSpan.FromMilliseconds(250), Poll = TimeSpan.FromSeconds(2), GameWatch = TimeSpan.FromSeconds(1), AccessRetry = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan QuietSample = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan NoticeTime = TimeSpan.FromSeconds(5);
     private static readonly ContentKey InboxKey = new(ModuleId, NoticeContent.InboxId);
 
@@ -28,6 +29,8 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
     private string? _error;
     private bool _ringing;
     private long? _rangAt;
+    private bool _quietBefore, _quietNow;
+    private long _quietAt;
     private IReadOnlyList<RecentToast> _recent = [];
     private IReadOnlySet<uint> _readable = new HashSet<uint>();
 
@@ -55,6 +58,9 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             bool again = true;
             do
             {
+                if (_reader.CanWatch && GameMode.Slower(Watch, GameWatch) is var period && timer.Period != period)
+                    timer.Period = period;
+                SampleQuiet();
                 // Bildirimin sesli olup olmadığı ancak veritabanından bilinir; o yoksa Windows'un sesi kalır.
                 _ringing = WindowsTones.Set(silent: _reader.CanWatch && options.Settings.Tone is not null);
                 // Veritabanı dinleyiciden biraz önce değişebilir; bir sonraki turda bir kez daha okunur.
@@ -89,7 +95,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
             foreach (string gone in _inbox.TakeGone())
                 Withdraw(gone);
             // Rahatsız etmeyin açıkken gelenler yalnızca sayfada birikir.
-            bool quiet = fresh.Count > 0 && DoNotDisturb.IsOn;
+            bool quiet = fresh.Count > 0 && IsQuiet();
             if (!quiet && _ringing && settings.Tone is { } tone && NoticeTone.Rings(fresh, _rangAt is { } at ? Stopwatch.GetElapsedTime(at) : null))
             {
                 _rangAt = Stopwatch.GetTimestamp();
@@ -117,6 +123,20 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Windows oyun başlayınca "Rahatsız etmeyin"i kendiliğinden açar. Kullanıcı bildirimleri oyunda da istediyse
+    /// yalnızca oyundan önce de açık olan, yani kendi açtığı sayılır.
+    /// </summary>
+    private bool IsQuiet() => DoNotDisturb.IsOn && !(GameMode.Active && options.ShowsInGames && !_quietBefore);
+
+    /// <summary>Oyun algılanmadan az önce kendiliğinden açılmış olabilir; bu yüzden bir önceki örnek kullanılır.</summary>
+    private void SampleQuiet()
+    {
+        if (GameMode.Active || Stopwatch.GetElapsedTime(_quietAt) < QuietSample)
+            return;
+        (_quietBefore, _quietNow, _quietAt) = (_quietNow, DoNotDisturb.IsOn, Stopwatch.GetTimestamp());
     }
 
     /// <summary>Sayfayı ve ikinci menüyü eldeki listeyle çizer.</summary>

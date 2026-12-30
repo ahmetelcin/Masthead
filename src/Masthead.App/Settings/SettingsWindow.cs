@@ -393,6 +393,13 @@ internal sealed partial class SettingsWindow : Window
     private StackPanel Look() => Stack(
         Heading(Texts.Get("general.screen")),
         ScreenSection(),
+        Heading(Texts.Get("game.title")),
+        Tiles(2,
+        [
+            new SettingsTile(Texts.Get("game.volume"), "\uE767", _state.GameNotices.Volume, on => _state.SetGameNotices(_state.GameNotices with { Volume = on })),
+            new SettingsTile(Texts.Get("game.notices"), "\uEA8F", _state.GameNotices.Messages, on => _state.SetGameNotices(_state.GameNotices with { Messages = on })),
+        ]),
+        Note(Texts.Get("game.note")),
         MotionSection());
 
     private static StackPanel MotionSection() => Stack(
@@ -532,7 +539,9 @@ internal sealed partial class SettingsWindow : Window
         else if (_screens.Available.Count < 2)
             section.Children.Add(Note(Texts.Get("screen.single")));
         // Bütün ekranlardayken geçecek öteki ekran yok.
-        if (choice.Mode != ScreenMode.All)
+        if (choice.Mode == ScreenMode.All)
+            section.Children.Add(Note(Texts.Get("screen.allNote")));
+        else
             section.Children.Add(Tiles(1,
             [
                 new SettingsTile(Texts.Get("screen.fallback"), "\uE8AB", choice.Fallback, on =>

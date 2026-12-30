@@ -125,10 +125,14 @@ internal sealed class IslandScreens
             UpdateHidden();
     }
 
+    /// <summary>Bir ekranda tam ekran program var veya artık yok.</summary>
+    public event Action<bool>? BlockedChanged;
+
     /// <summary>Bir ekrandaki tam ekran pencere öteki ekrandaki adayı etkilemez.</summary>
     private void UpdateHidden()
     {
         _state.SetCovered(_islands.TrueForAll(i => IsCovered(i.Screen)));
+        BlockedChanged?.Invoke(_blocked.Count > 0);
         _state.SetHidden(HideReasons.Fullscreen, _islands.TrueForAll(i => IsBlocked(i.Screen)));
         foreach (var island in _islands)
             island.Refresh();
@@ -185,7 +189,7 @@ internal sealed class IslandScreens
                 gone.Dispose();
             }
             for (int i = 0; i < _islands.Count; i++)
-                _islands[i].MoveTo(picked[i]);
+                _islands[i].MoveTo(picked[i], slide: Available.Any(s => s.Id == _islands[i].Screen.Id));
             while (_islands.Count < picked.Count)
             {
                 // Ayrı satırda: dinleyen yokken "?." içindeki Add çağrılmaz, döngü bitmezdi.

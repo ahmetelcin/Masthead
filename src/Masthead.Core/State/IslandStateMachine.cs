@@ -47,6 +47,19 @@ public sealed record IslandSnapshot(
     /// <summary>Ada açıkken, öteki ekranlardaki kapalı adalar.</summary>
     public IslandSnapshot? Elsewhere { get; init; }
 
+    /// <summary>Tam ekran oyun olan ekrandaki ada: yalnızca izin verilen bildirim, tek hapta; yoksa gizli.</summary>
+    public IslandSnapshot InGame(GameNotices allowed)
+    {
+        var notice = Mode != IslandMode.Notification ? null
+            : Under is { } under && allowed.Shows(under) ? under
+            : Notification is { } main && allowed.Shows(main) ? main : null;
+        return this with
+        {
+            Mode = notice is null ? IslandMode.Hidden : IslandMode.Notification, Notification = notice ?? Notification,
+            Under = null, Mini = null, MiniFace = null, Companion = null, ClosedLyrics = null, Drag = null, Typing = false, Menu = null,
+        };
+    }
+
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
         ShowsNotificationPage && Notification is { } n ? new ContentEntry(n.Key, n.Content, n.ReceivedAt)
@@ -76,6 +89,8 @@ public sealed class IslandStateMachine(
     private readonly Dictionary<ContentKey, ContentEntry> _contents = [];
     private readonly List<NotificationEntry> _pending = [];
     private NotificationEntry? _notification, _under;
+    /// <summary>Ada oyun yüzünden gizliyken görünen; öteki bildirimlerin sırasını bozmaz.</summary>
+    private NotificationEntry? _inGame;
     private HideReasons _hidden;
     private bool _hovered, _pinned, _notificationSkipped, _wasExpanded, _covered, _typing, _menuOpen;
     private int _turn;
@@ -110,6 +125,20 @@ public sealed class IslandStateMachine(
     public bool HasHeldValues => _held.Any;
 
     public HideReasons Hidden => _hidden;
+
+    /// <summary>Oyun sırasında da görünecekler.</summary>
+    public GameNotices GameNotices { get; private set; } = new();
+
+    public event Action? GameNoticesChanged;
+
+    public void SetGameNotices(GameNotices notices)
+    {
+        if (notices == GameNotices)
+            return;
+        GameNotices = notices;
+        GameNoticesChanged?.Invoke();
+        Update();
+    }
 
     /// <summary>Kaydedilecek sıra; yayında olmayan içerikler de içindedir.</summary>
     public IReadOnlyList<ContentKey> Order => order.Known;
@@ -211,6 +240,11 @@ public sealed class IslandStateMachine(
             _notification = null;
             withdrawn = true;
         }
+        if (_inGame?.Key == key)
+        {
+            _inGame = null;
+            withdrawn = true;
+        }
         if (_contents.Remove(key) || withdrawn)
             Update();
     }
@@ -225,6 +259,8 @@ public sealed class IslandStateMachine(
             _notification = null;
         if (_under?.Key.ModuleId == moduleId)
             _under = null;
+        if (_inGame?.Key.ModuleId == moduleId)
+            _inGame = null;
         Update();
     }
 
@@ -234,6 +270,12 @@ public sealed class IslandStateMachine(
     {
         if (IsReplaced(notification.Key))
             return;
+        if (_hidden == HideReasons.Fullscreen && notification with { Transient = transient } is var shown && GameNotices.Shows(shown))
+        {
+            _inGame = shown;
+            Update();
+            return;
+        }
         if ((transient || dropWhenHidden) && _hidden != HideReasons.None || transient && IsOpen)
             return;
         if (transient)
@@ -256,7 +298,10 @@ public sealed class IslandStateMachine(
 
     public void NotificationExpired()
     {
-        _notification = null;
+        if (_inGame is not null)
+            _inGame = null;
+        else
+            _notification = null;
         Update();
     }
 
@@ -269,6 +314,8 @@ public sealed class IslandStateMachine(
     /// <param name="over">Farenin üstünde durduğu hapın içeriği; ada onun sayfasıyla açılır.</param>
     public void SetHovered(bool hovered, ContentKey? over = null)
     {
+        if (hovered && _hidden != HideReasons.None)
+            return;
         if (hovered && !IsOpen)
         {
             // Saat her zaman durur; onun üstüne gelmek bir seçim sayılmaz, hatırlanan sayfa açılır.
@@ -458,6 +505,7 @@ public sealed class IslandStateMachine(
         if (next == _hidden)
             return;
         _hidden = next;
+        _inGame = null;
         if (hidden)
         {
             _hovered = _pinned = _typing = false;
@@ -514,7 +562,7 @@ public sealed class IslandStateMachine(
         var activities = sorted.Where(e => Rank(e.Key) == 0).Take(2).ToArray();
         var main = activities.Length > 0 ? activities[0] : Array.Find(sorted, e => e.Key == idle && !e.Content.PanelOnly);
 
-        var mode = _hidden != HideReasons.None ? IslandMode.Hidden
+        var mode = _hidden != HideReasons.None ? _inGame is null ? IslandMode.Hidden : IslandMode.Notification
             : IsOpen ? IslandMode.Expanded
             : _notification is not null ? IslandMode.Notification
             : activities.Length > 1 ? IslandMode.Split
@@ -567,12 +615,14 @@ public sealed class IslandStateMachine(
         // Altta tek hap durur; ses değişirken söz kısa süre yerini ona bırakır.
         lyricsAllowed &= _under is null || Lyrics.Place != LyricsPlace.Below;
         var sung = lyricsAllowed ? Array.Find(activities, e => e.Content is { Playing: true, Lyrics: not null, Timeline: not null }) : null;
-        Current = new IslandSnapshot(mode, pages, _notification, main, mini,
+        Current = new IslandSnapshot(mode, pages, _inGame ?? _notification, main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
             companion, mode is IslandMode.Hidden or IslandMode.Expanded ? null : sung, Lyrics.Place, _under, _typing, menu,
             Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault(),
             _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors)) { Turn = _turn };
+        if (_inGame is not null)
+            Current = Current.InGame(GameNotices);
         if (mode == IslandMode.Expanded)
         {
             var second = activities.ElementAtOrDefault(1);

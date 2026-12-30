@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using Masthead.App.Logging;
+using Masthead.App.Platform;
 using Masthead.Core.Languages;
 using Masthead.Core.Updates;
 
@@ -146,7 +147,8 @@ internal sealed class Updater
     private async Task TickAsync()
     {
         var now = DateTimeOffset.Now;
-        if (Busy || Mode == UpdateMode.Off)
+        // Oyun sürerken ne bakılır, ne indirilir, ne de yeniden başlanır.
+        if (Busy || Mode == UpdateMode.Off || GameMode.Active)
             return;
         if (_ready)
         {
@@ -163,7 +165,7 @@ internal sealed class Updater
         if (Mode == UpdateMode.Automatic)
         {
             if (_state.MayInstall(now))
-                await DownloadAsync(found);
+                await DownloadAsync(found, stopForGames: true);
         }
         else if (Alerts && _state.ShouldAsk(now) && Ask(found.Version))
             Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
@@ -222,14 +224,22 @@ internal sealed class Updater
         }
     }
 
-    private async Task<bool> DownloadAsync(AppRelease release)
+    /// <param name="stopForGames">Kendiliğinden inen güncelleme oyun başlayınca yarıda kesilir, oyun bitince baştan iner.</param>
+    private async Task<bool> DownloadAsync(AppRelease release, bool stopForGames = false)
     {
         Busy = _downloading = true;
         ReportInstall(Texts.Format("update.downloading", ("version", release.Version)));
         string problem;
+        using var stop = new CancellationTokenSource(DownloadTime);
+        void StopForGame()
+        {
+            if (GameMode.Active)
+                stop.Cancel();
+        }
+        if (stopForGames)
+            GameMode.Changed += StopForGame;
         try
         {
-            using var stop = new CancellationTokenSource(DownloadTime);
             string address = $"{_files}/{release.Tag}/{SetupName}";
             string hash = await TextAsync(address + ".sha256", stop.Token), signature = await TextAsync(address + ".sig", stop.Token);
             Directory.CreateDirectory(Path.GetDirectoryName(_setup)!);
@@ -240,6 +250,10 @@ internal sealed class Updater
             _downloading = false;
             ReportInstall(Texts.Format("update.ready", ("version", release.Version)));
             return true;
+        }
+        catch (Exception e) when (stopForGames && GameMode.Active && e is OperationCanceledException)
+        {
+            problem = "";
         }
         catch (UpdateException e)
         {
@@ -254,6 +268,7 @@ internal sealed class Updater
         }
         finally
         {
+            GameMode.Changed -= StopForGame;
             Busy = _downloading = false;
         }
         Delete(_setup);

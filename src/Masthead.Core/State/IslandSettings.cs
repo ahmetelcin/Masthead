@@ -48,6 +48,8 @@ public sealed record IslandSettings(
     /// <summary>Yeni sürüm haber verilir ve menüde görünür.</summary>
     public bool UpdateAlerts { get; init; } = true;
 
+    public GameNotices Game { get; init; } = new();
+
     /// <summary>İlk açılış ekranı bitirilmedi. Eski dosyalarda yoktur: onların kurulumu bitmiş sayılır.</summary>
     public bool SetupPending { get; init; }
 
@@ -66,7 +68,7 @@ public sealed record IslandSettings(
         bool KeepClipSecrets = false, string? ClipKeep = null, Dictionary<string, string?>? PluginHashes = null,
         bool ShowClipSuspects = false, bool ClearClipsOnLock = false, string?[]? ClipPrograms = null, string? Updates = null, bool SetupPending = false,
         string?[]? PluginOptionsOff = null, string? PassKey = null, bool HideUpdateAlerts = false,
-        string? Theme = null, bool KeepThemeColor = false, string? Opacity = null, string? Corners = null);
+        string? Theme = null, bool KeepThemeColor = false, string? Opacity = null, string? Corners = null, bool VolumeInGames = false, bool NoticesInGames = false);
 
     /// <summary>Adanın sesi yerine Windows'unki.</summary>
     private const string WindowsTone = "windows";
@@ -108,7 +110,7 @@ public sealed record IslandSettings(
         KeepClipSecrets: !Clips.SkipSecrets, ClipKeep: Clips.Keep.ToString(), PluginHashes: PluginHashes?.ToDictionary(p => p.Key, p => (string?)p.Value),
         ShowClipSuspects: !Clips.MaskSuspects, ClearClipsOnLock: Clips.ClearOnLock,
         ClipPrograms: Clips.Programs == ClipSource.DefaultPrograms ? null : [.. Clips.Programs], Updates: Updates.ToString(), SetupPending: SetupPending, PluginOptionsOff: [.. PluginOptionsOff], PassKey: PassKey.ToString(), HideUpdateAlerts: !UpdateAlerts,
-        Theme: Look.Theme, KeepThemeColor: !Look.SongColor, Opacity: Look.Opacity.ToString(), Corners: Look.Corners.ToString()), Format);
+        Theme: Look.Theme, KeepThemeColor: !Look.SongColor, Opacity: Look.Opacity.ToString(), Corners: Look.Corners.ToString(), VolumeInGames: Game.Volume, NoticesInGames: Game.Messages), Format);
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -150,6 +152,7 @@ public sealed record IslandSettings(
                         },
                         PluginHashes = saved.PluginHashes?.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!),
                         SetupPending = saved.SetupPending,
+                        Game = new GameNotices(saved.VolumeInGames, saved.NoticesInGames),
                         PluginOptionsOff = Ids(saved.PluginOptionsOff),
                         Updates = ReadName(saved.Updates, UpdateMode.Ask),
                         Look = new IslandLook(ThemeColors.All.FirstOrDefault(t => t.Id == saved.Theme)?.Id ?? ThemeColors.DefaultId)

@@ -28,6 +28,9 @@ public sealed class NoticeOptions(NoticeSettings settings)
     /// <summary>Kullanıcı adayı gizledi; bildirimi Windows'un balonu göstersin.</summary>
     public volatile bool IslandHidden;
 
+    /// <summary>Bildirimler oyun sırasında da görünür.</summary>
+    public volatile bool ShowsInGames;
+
     public event Action? Changed;
 
     public void Set(NoticeSettings value)

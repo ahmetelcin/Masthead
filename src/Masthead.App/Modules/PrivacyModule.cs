@@ -14,7 +14,7 @@ namespace Masthead.App.Modules;
 /// </summary>
 internal sealed class PrivacyModule(Microphones microphones) : IIslandModule
 {
-    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2), NoticeTime = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2), GamePoll = TimeSpan.FromSeconds(5), NoticeTime = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly SensorAlerts _alerts = new();
@@ -67,7 +67,7 @@ internal sealed class PrivacyModule(Microphones microphones) : IIslandModule
                     context.Log($"Couldn't read microphone use: {e.Message}");
                 error = e.Message;
             }
-            await _wake.WaitAsync(Poll, ct);
+            await _wake.WaitAsync(GameMode.Slower(Poll, GamePoll), ct);
         }
 
         SensorApp App(string id, int pid, SensorUse use)

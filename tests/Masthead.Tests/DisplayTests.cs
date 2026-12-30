@@ -36,6 +36,10 @@ public class DisplayTests
     [InlineData(0, 0, 1920, 1080, false, false, false, true)]
     [InlineData(0, 0, 1920, 1080, true, false, false, true)]
     [InlineData(-1, -1, 1921, 1081, false, false, false, true)]
+    // Çerçevesini koruyan borderless oyun ekrana tam oturur (Minecraft).
+    [InlineData(0, 0, 1920, 1080, false, true, true, true)]
+    // Ekranı dolduran sıradan pencerenin görünmez kenarları taşar.
+    [InlineData(-8, 0, 1928, 1087, false, true, true, false)]
     // Sıradan pencere.
     [InlineData(100, 100, 900, 700, false, true, true, false)]
     public void Fullscreen_rule(int l, int t, int r, int b, bool maximized, bool caption, bool frame, bool expected) =>
@@ -47,6 +51,18 @@ public class DisplayTests
     [InlineData(0, -1080, 1920, 1080)]
     public void Window_spanning_monitors_is_not_fullscreen(int l, int t, int r, int b) =>
         Assert.False(FullscreenRule.IsFullscreen(new(new(l, t, r, b), false, false, false), Monitor));
+
+    [Theory]
+    [InlineData(-8, -8, 1928, 1088, true, true, true, true)]
+    [InlineData(0, 0, 1920, 1080, true, false, true, true)]
+    [InlineData(0, 0, 1920, 1079, false, false, false, true)]
+    [InlineData(-8, 0, 1928, 1087, false, true, true, true)]
+    // Pencere kipindeki oyun ve iki ekrana yayılan.
+    [InlineData(100, 100, 1380, 820, false, true, true, false)]
+    [InlineData(0, 0, 1920, 1040, true, true, true, false)]
+    [InlineData(0, 0, 3840, 1080, false, false, false, false)]
+    public void Known_game_only_has_to_cover_the_screen(int l, int t, int r, int b, bool maximized, bool caption, bool frame, bool expected) =>
+        Assert.Equal(expected, FullscreenRule.IsFullscreen(new(new(l, t, r, b), maximized, caption, frame, IsGame: true), Monitor));
 
     [Fact]
     public void Click_through_overlay_is_not_fullscreen() =>
