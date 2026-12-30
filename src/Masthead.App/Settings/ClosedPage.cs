@@ -151,7 +151,9 @@ internal sealed class ClosedPage : StackPanel
                 var chip = new ToggleButton { Content = order > 0 ? $"{order}  {name}" : name, IsChecked = order > 0 };
                 chip.SetResourceReference(StyleProperty, "Chip");
                 AutomationProperties.SetName(chip, $"{more}: {name}");
-                chip.Click += (_, _) => Set(part.Toggle(slot));
+                // Click değil: ekran okuyucu yalnızca işareti değiştirir.
+                chip.Checked += (_, _) => Set(part.Toggle(slot));
+                chip.Unchecked += (_, _) => Set(part.Toggle(slot));
                 chips.Children.Add(chip);
             }
             list.Children.Add(SettingsParts.Heading(more));
