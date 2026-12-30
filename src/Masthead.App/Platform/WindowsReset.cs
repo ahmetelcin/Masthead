@@ -14,12 +14,7 @@ internal static class WindowsReset
     public static void Run(string? testFolder)
     {
         string folder = testFolder ?? Path.GetDirectoryName(SettingsFile.DefaultPath)!;
-        WindowsTones.Start(Path.Combine(folder, "windows-tones.json"));
-        if (testFolder is null)
-        {
-            WindowsBanner.Release();
-            new WindowsFlyout().Dispose();
-        }
+        Restore(Path.Combine(folder, "windows-tones.json"), windows: testFolder is null);
         try
         {
             new Microphones(Path.Combine(folder, "microphones.json")).Release();
@@ -31,5 +26,17 @@ internal static class WindowsReset
         // Başka klasördeki kopyanın kaydına dokunulmaz.
         if (AutoStart.IsEnabled)
             AutoStart.Set(false);
+    }
+
+    /// <summary>Yalnızca görünüm ve ses. Susturulmuş mikrofon, kullanıcı fark etmeden açılmasın diye öyle bırakılır.</summary>
+    /// <param name="tones">Eski bildirim seslerinin dosyası.</param>
+    /// <param name="windows">Windows'un balonu ve ses göstergesi de geri gelir.</param>
+    public static void Restore(string? tones, bool windows)
+    {
+        WindowsTones.Start(tones);
+        if (!windows)
+            return;
+        WindowsBanner.Release();
+        WindowsFlyout.Show();
     }
 }

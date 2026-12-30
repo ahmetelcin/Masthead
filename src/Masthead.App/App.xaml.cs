@@ -89,6 +89,7 @@ public partial class App : System.Windows.Application
     private IslandScreens? _screens;
     private Overlays? _overlays;
     private WindowsFlyout? _flyout;
+    private Guard? _guard;
     private TrayIcon? _tray;
     private Action? _save;
     private Updater? _updater;
@@ -150,7 +151,10 @@ public partial class App : System.Windows.Application
         Language.Use(settings.Language, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture);
         var language = new LanguageOption(settings.Language, () => Restart(e.Args));
         // "tonefile=dosya" verilmeyen denemede Windows'un seslerine dokunulmaz.
-        WindowsTones.Start(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "windows-tones.json") : Option("tonefile="));
+        string? tones = test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "windows-tones.json") : Option("tonefile=");
+        WindowsTones.Start(tones);
+        if (test is null || test.Contains("guard"))
+            _guard = new Guard(signal, tones, windows: test is null);
         // "plugins=klasör": denemede kullanıcının eklentileri çalışmaz.
         string? pluginFolder = test is null ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Masthead", "plugins") : Option("plugins=");
         pluginFolder ??= Path.Combine(Path.GetTempPath(), "Masthead.Test", "plugins"); // Hiç oluşmaz.
@@ -619,6 +623,7 @@ public partial class App : System.Windows.Application
         _flyout?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+        _guard?.Dispose();
         _quitSignal?.Dispose();
         base.OnExit(e);
         _updater?.Finish();

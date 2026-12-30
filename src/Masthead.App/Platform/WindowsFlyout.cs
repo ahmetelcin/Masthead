@@ -68,22 +68,34 @@ internal sealed partial class WindowsFlyout : IDisposable
         if (IsWindow(_window))
             return;
         Unhook();
-        _window = 0;
+        _window = FindWindow();
+        if (_window == 0)
+            return;
+        uint thread = NativeMethods.GetWindowThreadProcessId(_window, out uint process);
+        if (thread != 0 && process != 0)
+        {
+            _visibilityHook = NativeMethods.HookEvents(EventShow, NativeMethods.EVENT_OBJECT_HIDE, _callback, process, thread);
+            _locationHook = NativeMethods.HookEvents(NativeMethods.EVENT_OBJECT_LOCATIONCHANGE, NativeMethods.EVENT_OBJECT_LOCATIONCHANGE, _callback, process, thread);
+        }
+        Apply();
+    }
+
+    /// <summary>Kapanmış bir adanın gizlediği göstergeyi geri getirir.</summary>
+    public static void Show()
+    {
+        if (FindWindow() is not 0 and var window)
+            WindowFade.Set(window, hidden: false);
+    }
+
+    private static nint FindWindow()
+    {
         for (nint h = FindWindowExW(0, 0, WindowClass, null); h != 0; h = FindWindowExW(0, h, WindowClass, null))
         {
             // Görev görünümü ve pencere yerleştirme de aynı sınıfı kullanır; odak almayan tek pencere göstergedir.
-            if ((NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_NOACTIVATE) == 0)
-                continue;
-            _window = h;
-            uint thread = NativeMethods.GetWindowThreadProcessId(h, out uint process);
-            if (thread != 0 && process != 0)
-            {
-                _visibilityHook = NativeMethods.HookEvents(EventShow, NativeMethods.EVENT_OBJECT_HIDE, _callback, process, thread);
-                _locationHook = NativeMethods.HookEvents(NativeMethods.EVENT_OBJECT_LOCATIONCHANGE, NativeMethods.EVENT_OBJECT_LOCATIONCHANGE, _callback, process, thread);
-            }
-            Apply();
-            return;
+            if ((NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_NOACTIVATE) != 0)
+                return h;
         }
+        return 0;
     }
 
     private void OnEvent(nint hook, uint evt, nint hwnd, int objectId, int childId, uint thread, uint time)
