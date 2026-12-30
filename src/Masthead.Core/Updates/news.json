@@ -1,30 +1,47 @@
 {
-  "version": "1.0.5",
+  "version": "1.0.6",
   "texts": {
     "en": {
-      "title": "A closed island you fill yourself, and a bubble for downloads",
+      "title": "A small fix for the settings",
       "items": [
-        { "glyph": "\uE9E9", "title": "Fill the closed island your way", "text": "Choose what takes a part's place when it's away, like when your earbuds are off. Up to three things can sit side by side." },
-        { "glyph": "\uE90A", "title": "A bubble next to the island", "text": "Steam, Epic and taskbar downloads now sit in a small bubble on the left. If the percentage is known, a ring shows it. Claude waits there too. Each download plugin has a switch for it." },
-        { "glyph": "\uE719", "title": "Updating several plugins", "text": "Updating one plugin no longer makes another one's update disappear." },
-        { "glyph": "\uE896", "title": "What's new, nothing skipped", "text": "If you skipped a version, you see what that one brought as well." },
-        { "glyph": "\uE713", "title": "The preview stays in view", "text": "On the Menus page the preview no longer scrolls away while you change things." },
-        { "glyph": "\uE7FC", "title": "Fixes in the plugins", "text": "Missing game icons turn up, play time isn't lost when the island closes, and Claude's bubble goes away once you've answered." }
+        { "glyph": "\uE713", "title": "The preview stays in its box", "text": "On the Menus page, pointing at another page no longer draws the old one over the buttons." }
       ]
     },
     "tr": {
-      "title": "Dilediğin gibi dolan kapalı ada ve indirmeler için balon",
+      "title": "Ayarlar için küçük bir düzeltme",
       "items": [
-        { "glyph": "\uE9E9", "title": "Kapalı adayı dilediğin gibi doldur", "text": "Bir şey gösterilmiyorken, ör. kulaklığın kapalıyken, yerine ne geleceğini seç. En çok üç şey yan yana durabilir." },
-        { "glyph": "\uE90A", "title": "Adanın yanında balon", "text": "Steam, Epic ve görev çubuğu indirmeleri artık soldaki küçük balonda. Yüzde biliniyorsa çevresindeki halka gösterir. Claude da orada bekler. İndirme eklentilerinin ayarından kapatabilirsin." },
-        { "glyph": "\uE719", "title": "Birden fazla eklentiyi güncelleme", "text": "Bir eklentiyi güncelleyince ötekinin güncellemesi artık kaybolmaz." },
-        { "glyph": "\uE896", "title": "Atlanan sürümler de yeniliklerde", "text": "Arada bir sürümü atladıysan onun getirdiklerini de görürsün." },
-        { "glyph": "\uE713", "title": "Önizleme hep görünür", "text": "Menüler sayfasında aşağı kaydırınca önizleme artık yukarıda kalmaz." },
-        { "glyph": "\uE7FC", "title": "Eklentilerde düzeltmeler", "text": "Eksik oyun simgeleri sonradan gelir, ada kapanınca oynama süresi kaybolmaz, cevap verince Claude'un balonu gider." }
+        { "glyph": "\uE713", "title": "Önizleme kutusunda kalıyor", "text": "Menüler sayfasında başka bir sayfanın üstüne gelince eskisi artık düğmelerin üstüne taşmaz." }
       ]
     }
   },
   "older": [
+    {
+      "version": "1.0.5",
+      "texts": {
+        "en": {
+          "title": "A closed island you fill yourself, and a bubble for downloads",
+          "items": [
+            { "glyph": "\uE9E9", "title": "Fill the closed island your way", "text": "Choose what takes a part's place when it's away, like when your earbuds are off. Up to three things can sit side by side." },
+            { "glyph": "\uE90A", "title": "A bubble next to the island", "text": "Steam, Epic and taskbar downloads now sit in a small bubble on the left. If the percentage is known, a ring shows it. Claude waits there too. Each download plugin has a switch for it." },
+            { "glyph": "\uE719", "title": "Updating several plugins", "text": "Updating one plugin no longer makes another one's update disappear." },
+            { "glyph": "\uE896", "title": "What's new, nothing skipped", "text": "If you skipped a version, you see what that one brought as well." },
+            { "glyph": "\uE713", "title": "The preview stays in view", "text": "On the Menus page the preview no longer scrolls away while you change things." },
+            { "glyph": "\uE7FC", "title": "Fixes in the plugins", "text": "Missing game icons turn up, play time isn't lost when the island closes, and Claude's bubble goes away once you've answered." }
+          ]
+        },
+        "tr": {
+          "title": "Dilediğin gibi dolan kapalı ada ve indirmeler için balon",
+          "items": [
+            { "glyph": "\uE9E9", "title": "Kapalı adayı dilediğin gibi doldur", "text": "Bir şey gösterilmiyorken, ör. kulaklığın kapalıyken, yerine ne geleceğini seç. En çok üç şey yan yana durabilir." },
+            { "glyph": "\uE90A", "title": "Adanın yanında balon", "text": "Steam, Epic ve görev çubuğu indirmeleri artık soldaki küçük balonda. Yüzde biliniyorsa çevresindeki halka gösterir. Claude da orada bekler. İndirme eklentilerinin ayarından kapatabilirsin." },
+            { "glyph": "\uE719", "title": "Birden fazla eklentiyi güncelleme", "text": "Bir eklentiyi güncelleyince ötekinin güncellemesi artık kaybolmaz." },
+            { "glyph": "\uE896", "title": "Atlanan sürümler de yeniliklerde", "text": "Arada bir sürümü atladıysan onun getirdiklerini de görürsün." },
+            { "glyph": "\uE713", "title": "Önizleme hep görünür", "text": "Menüler sayfasında aşağı kaydırınca önizleme artık yukarıda kalmaz." },
+            { "glyph": "\uE7FC", "title": "Eklentilerde düzeltmeler", "text": "Eksik oyun simgeleri sonradan gelir, ada kapanınca oynama süresi kaybolmaz, cevap verince Claude'un balonu gider." }
+          ]
+        }
+      }
+    },
     {
       "version": "1.0.4",
       "texts": {
