@@ -35,6 +35,14 @@ public class SensorTests
     public void Amd_corrections_are_applied(uint raw, string? name, float? celsius) => Assert.Equal(celsius, CpuHeat.FromAmd(raw, name));
 
     [Fact]
+    public void Published_heat_is_the_average_of_the_last_four()
+    {
+        var steady = new SteadyHeat();
+        Assert.Equal(60, steady.Add(60));
+        Assert.Equal([65, 70, 70, 75], new float[] { 70, 80, 70, 80 }.Select(steady.Add));
+    }
+
+    [Fact]
     public void Signal_expires_and_ignores_nonsense()
     {
         const long Now = 90L * 24 * 3600 * 1000;

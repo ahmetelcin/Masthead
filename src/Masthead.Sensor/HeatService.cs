@@ -64,11 +64,12 @@ internal sealed class HeatService : ServiceBase
         using var map = MemoryMappedFile.CreateOrOpen(HeatSignal.Map, HeatSignal.Size, MemoryMappedFileAccess.ReadWrite, MemoryMappedFileOptions.None, security, HandleInheritability.None);
         using var view = map.CreateViewAccessor(0, HeatSignal.Size);
         using var bus = module == CpuHeat.Amd ? OpenBus() : null;
+        var steady = new SteadyHeat();
         for (int turn = 1, failures = 0; failures < MaxFailures; turn++)
         {
             if (Read(driver, bus, name) is { } celsius)
             {
-                view.Write(0, HeatSignal.Pack(celsius, HeatSignal.Now));
+                view.Write(0, HeatSignal.Pack(steady.Add(celsius), HeatSignal.Now));
                 failures = 0;
             }
             else
