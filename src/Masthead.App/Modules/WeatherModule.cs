@@ -38,7 +38,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
                 (_query, _report, _again) = (city.Query, null, TimeSpan.Zero);
             if (_report is null)
                 Show();
-            if (_query is not null && (!GameMode.Active || _again == TimeSpan.Zero) && Stopwatch.GetElapsedTime(_triedAt) >= _again)
+            if (_query is not null && (!GameMode.Quiet || _again == TimeSpan.Zero) && Stopwatch.GetElapsedTime(_triedAt) >= _again)
                 await ReadAsync(_query, ct);
             Show();
             var wait = Timeout.InfiniteTimeSpan;
@@ -48,7 +48,7 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
                 var hour = TimeSpan.FromHours(1) - TimeSpan.FromTicks(DateTime.UtcNow.TimeOfDay.Ticks % TimeSpan.TicksPerHour);
                 var next = _again - Stopwatch.GetElapsedTime(_triedAt);
                 // Oyun bitince ayrıca uyandırılır.
-                wait = next < hour && !GameMode.Active ? next : hour;
+                wait = next < hour && !GameMode.Quiet ? next : hour;
                 wait = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
             }
             await _wake.WaitAsync(wait, ct);

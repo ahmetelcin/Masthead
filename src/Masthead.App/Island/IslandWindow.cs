@@ -94,11 +94,12 @@ public sealed class IslandWindow : Window
 
         if (snapshot.Mode == IslandMode.Hidden || _next is not null)
         {
-            // Gölge de ekranın dışına çıksın.
-            _main.Top.Target = -_main.PillHeight.Target - 3 * _theme.TopMargin;
-            _mini.Top.Target = -_theme.ClosedHeight - 3 * _theme.TopMargin;
-            _side.Top.Target = -_side.PillHeight.Target - 3 * _theme.TopMargin;
-            _lyric.Top.Target = -_lyric.PillHeight.Target - 3 * _theme.TopMargin;
+            // Gölge de ekranın dışına çıksın. Ekran değiştirirken hedef daha yukarıdadır: ada yavaşlamadan çıkar.
+            double away = 3 * _theme.TopMargin + (_next is null ? 0 : LeaveBoost);
+            _main.Top.Target = -_main.PillHeight.Target - away;
+            _mini.Top.Target = -_theme.ClosedHeight - away;
+            _side.Top.Target = -_side.PillHeight.Target - away;
+            _lyric.Top.Target = -_lyric.PillHeight.Target - away;
             _clock.Set(null);
         }
         else
@@ -137,7 +138,7 @@ public sealed class IslandWindow : Window
         _animator.Start();
     }
 
-    private const double SeenThrough = 0.15;
+    private const double SeenThrough = 0.15, LeaveBoost = 160;
 
     /// <summary>Tıklamalar alttaki pencereye geçer, ada soluklaşır.</summary>
     public void SetClickThrough(bool on)
@@ -402,6 +403,8 @@ public sealed class IslandWindow : Window
             if (_next is not { } next)
                 return;
             Place(next);
+            foreach (var pill in new[] { _main, _mini, _side, _lyric })
+                pill.Top.SnapTo(-pill.PillHeight.Value - 2 * _theme.TopMargin);
             if (_snapshot is { } snapshot)
                 Apply(snapshot);
         });

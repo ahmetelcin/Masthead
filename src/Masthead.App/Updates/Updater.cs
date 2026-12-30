@@ -148,7 +148,7 @@ internal sealed class Updater
     {
         var now = DateTimeOffset.Now;
         // Oyun sürerken ne bakılır, ne indirilir, ne de yeniden başlanır.
-        if (Busy || Mode == UpdateMode.Off || GameMode.Active)
+        if (Busy || Mode == UpdateMode.Off || GameMode.Quiet)
             return;
         if (_ready)
         {
@@ -233,7 +233,7 @@ internal sealed class Updater
         using var stop = new CancellationTokenSource(DownloadTime);
         void StopForGame()
         {
-            if (GameMode.Active)
+            if (GameMode.Quiet)
                 stop.Cancel();
         }
         if (stopForGames)
@@ -251,7 +251,7 @@ internal sealed class Updater
             ReportInstall(Texts.Format("update.ready", ("version", release.Version)));
             return true;
         }
-        catch (Exception e) when (stopForGames && GameMode.Active && e is OperationCanceledException)
+        catch (Exception e) when (stopForGames && GameMode.Quiet && e is OperationCanceledException)
         {
             problem = "";
         }

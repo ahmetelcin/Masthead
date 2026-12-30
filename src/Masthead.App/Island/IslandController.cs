@@ -72,9 +72,13 @@ internal sealed class IslandController : IDisposable
     private void Apply(IslandSnapshot snapshot)
     {
         if (_screens.IsBlocked(Screen))
-            snapshot = snapshot.InGame(_state.GameNotices);
+            snapshot = snapshot.InGame(_state.GameOptions);
+        else if (_screens.IsExtra(this))
+            snapshot = snapshot.InGame(new()); // Oyun kapandı; öteki ekrandaki ada birazdan buraya döner.
         else if (_screens.Active != this && snapshot.Elsewhere is { } closed)
             snapshot = closed;
+        else if (_screens.ShowsOnlyInGame)
+            snapshot = snapshot.BesideGame(_state.GameOptions);
         if (_screens.IsCovered(Screen) && _state.Lyrics.Mode == LyricsMode.WhenClear && snapshot.ClosedLyrics is not null)
             snapshot = snapshot with { ClosedLyrics = null };
         // Oyunun üstünde görünen hap fareyi ve tıklamayı oyundan almaz.

@@ -179,7 +179,7 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
         if (next == _accent)
             return;
         _accent = next;
-        Accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(next, TimeSpan.FromMilliseconds(300)));
+        Accent.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(next, TimeSpan.FromMilliseconds(300)).Paced());
     }
 
     internal IslandTheme Theme => theme;

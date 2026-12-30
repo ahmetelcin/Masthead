@@ -7,14 +7,14 @@ using Masthead.Core.Animation;
 namespace Masthead.App.Island;
 
 /// <summary>
-/// İçerikler arasında geçiş yapar: eskisi kaybolmadan yenisi başlamaz, yenisi bulanıktan netleşir.
-/// Böylece iki yazı hiç üst üste binmez.
+/// İçerikler arasında geçiş yapar: eskisi iyice solmadan yenisi başlamaz, yenisi bulanıktan netleşir.
+/// Böylece iki yazı okunur hâlde üst üste binmez.
 /// </summary>
 public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
 {
     private const double MaxBlur = 9, SlideDistance = 14, MinScale = 0.6;
     /// <summary>Eski içerik bunun altına inince yenisi belirmeye başlar.</summary>
-    private const double Gone = 0.12;
+    private const double Gone = 0.3;
 
     private sealed record Layer(object Identity, Border Host, Spring Opacity, ScaleTransform Scale, TranslateTransform Offset, int Direction, bool FromTop)
     {
@@ -88,7 +88,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
 
             double opacity = Math.Clamp(layer.Opacity.Value, 0, 1);
             layer.Host.Opacity = opacity;
-            SetBlur(layer, newest && !Motion.Reduced ? (1 - opacity) * MaxBlur : 0);
+            SetBlur(layer, newest && Quality.Current.Blur && !Motion.Reduced ? (1 - opacity) * MaxBlur : 0);
             double scale = Math.Clamp(Math.Min(width / layer.Host.Width, layer.FromTop ? 1 : height / layer.Host.Height), MinScale, 1);
             layer.Scale.ScaleX = layer.Scale.ScaleY = scale;
             layer.Offset.X = centerX - layer.Host.Width / 2 * scale;

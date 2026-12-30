@@ -10,7 +10,7 @@ namespace Masthead.App.Island;
 internal sealed class IslandScreens
 {
     /// <summary>Fare bu arayla iki kez aynı yeni ekranda görülürse ada oraya geçer; yoldan geçerken oynamaz.</summary>
-    private static readonly TimeSpan FollowCheck = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan FollowCheck = TimeSpan.FromMilliseconds(80), GameFollowCheck = TimeSpan.FromMilliseconds(250);
 
     private readonly IslandStateMachine _state;
     private readonly Func<IslandWindow> _create;
@@ -23,6 +23,10 @@ internal sealed class IslandScreens
     private readonly Dictionary<string, Watch> _watches = [];
     private readonly HashSet<string> _blocked = [], _covered = [];
     private string? _next;
+    /// <summary>Oyun olmasa adanın duracağı ekran.</summary>
+    private string? _home;
+    /// <summary>Bundan sonrakiler yalnızca oyunun üstünde bildirim gösterir.</summary>
+    private int _picked = 1;
 
     private sealed class Watch(ScreenInfo screen)
     {
@@ -43,6 +47,7 @@ internal sealed class IslandScreens
         Active = Add(picked.Count > 0 ? picked[0] : new ScreenInfo("", 0, 0, new(0, 0, 1920, 1080), 1, true));
         Active.Window.DisplayChanged += Arrange;
         Arrange();
+        state.GameOptionsChanged += Arrange;
     }
 
     public ScreenChoice Choice { get; private set; }
@@ -98,6 +103,15 @@ internal sealed class IslandScreens
     /// <summary>Bu ekranda tam ekran bir pencere var.</summary>
     public bool IsBlocked(ScreenInfo screen) => _blocked.Contains(screen.Id);
 
+    /// <summary>Herhangi bir ekranda tam ekran bir pencere var.</summary>
+    public bool AnyBlocked => _blocked.Count > 0;
+
+    /// <summary>Ada oyun yüzünden öteki ekrana geçti; bu, oyunun ekranında bildirim için kalandır.</summary>
+    public bool IsExtra(IslandController island) => _islands.IndexOf(island) >= _picked;
+
+    /// <summary>İzin verilen bildirimler oyunun ekranında görünüyor, ötekilerde görünmemeli.</summary>
+    public bool ShowsOnlyInGame => _state.GameOptions.OnlyThere && _home is not null && _blocked.Contains(_home) && _islands.Exists(i => i.Screen.Id == _home);
+
     /// <summary>Bu ekranda kapalı adanın çevresinde bir pencere var.</summary>
     public bool IsCovered(ScreenInfo screen) => _covered.Contains(screen.Id);
 
@@ -108,6 +122,11 @@ internal sealed class IslandScreens
             return;
         if (blocked && Active.Screen.Id == id)
             _state.Close();
+        if (blocked && _state.GameOptions.OnlyThere && Home()?.Id == id)
+        {
+            Arrange();
+            return;
+        }
         if (Choice.Fallback && Pick() is [var target] && target.Id != Main.Screen.Id)
         {
             // Kaplanan ekrandan hemen çıkılır; geri dönüş, açık ada kapanana kadar bekler.
@@ -131,9 +150,12 @@ internal sealed class IslandScreens
     /// <summary>Bir ekrandaki tam ekran pencere öteki ekrandaki adayı etkilemez.</summary>
     private void UpdateHidden()
     {
-        _state.SetCovered(_islands.TrueForAll(i => IsCovered(i.Screen)));
-        BlockedChanged?.Invoke(_blocked.Count > 0);
-        _state.SetHidden(HideReasons.Fullscreen, _islands.TrueForAll(i => IsBlocked(i.Screen)));
+        _state.SetCovered(_islands.Take(_picked).All(i => IsCovered(i.Screen)));
+        BlockedChanged?.Invoke(AnyBlocked);
+        var check = AnyBlocked ? GameFollowCheck : FollowCheck;
+        if (_follow.Interval != check)
+            _follow.Interval = check;
+        _state.SetHidden(HideReasons.Fullscreen, _islands.Take(_picked).All(i => IsBlocked(i.Screen)));
         foreach (var island in _islands)
             island.Refresh();
     }
@@ -166,6 +188,8 @@ internal sealed class IslandScreens
         }
     }
 
+    private ScreenInfo? Home() => Choice.Home(Available, _mouse(), _islands.Count > 0 ? Main.Screen.Id : null);
+
     private IReadOnlyList<ScreenInfo> Pick() => Choice.Pick(Available, _mouse(), _islands.Count > 0 ? Main.Screen.Id : null, _blocked);
 
     private void Arrange()
@@ -177,6 +201,11 @@ internal sealed class IslandScreens
         var picked = Pick();
         if (picked.Count > 0)
         {
+            _picked = picked.Count;
+            var home = Home();
+            _home = home?.Id;
+            if (_state.GameOptions.OnlyThere && home is not null && IsBlocked(home) && picked.All(s => s.Id != home.Id))
+                picked = [.. picked, home];
             while (_islands.Count > picked.Count)
             {
                 var gone = _islands[^1];

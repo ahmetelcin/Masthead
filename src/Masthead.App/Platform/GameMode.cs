@@ -10,11 +10,24 @@ internal static class GameMode
     /// <summary>Oyundan kısa süreliğine çıkılınca bekleyen işler hemen başlamasın.</summary>
     private static readonly TimeSpan EndDelay = TimeSpan.FromSeconds(10);
 
-    private static volatile bool _active;
+    private static volatile bool _active, _allowed = true;
     private static DispatcherTimer? _end;
 
     /// <summary>Her thread'den okunabilir.</summary>
     public static bool Active => _active;
+
+    /// <summary>Acelesi olmayan işler beklesin. Kullanıcı kapatabilir. Her thread'den okunabilir.</summary>
+    public static bool Quiet => _active && _allowed;
+
+    /// <summary>Oyunda sessiz çalışma seçimi; yalnızca arayüz thread'inden çağrılır.</summary>
+    public static void Allow(bool quiet)
+    {
+        if (quiet == _allowed)
+            return;
+        _allowed = quiet;
+        if (_active)
+            Changed?.Invoke();
+    }
 
     /// <summary>Arayüz thread'inde gelir.</summary>
     public static event Action? Changed;
@@ -45,5 +58,5 @@ internal static class GameMode
     }
 
     /// <summary>Yoklama aralığı.</summary>
-    public static TimeSpan Slower(TimeSpan normal, TimeSpan inGame) => _active ? inGame : normal;
+    public static TimeSpan Slower(TimeSpan normal, TimeSpan inGame) => Quiet ? inGame : normal;
 }

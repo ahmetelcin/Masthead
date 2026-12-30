@@ -63,7 +63,7 @@ public sealed class DragBar : FrameworkElement
                 return;
             _value = value;
             if (Smooth && IsVisible && !Motion.Reduced)
-                BeginAnimation(ShownProperty, new DoubleAnimation(value, SlideTime) { EasingFunction = new QuadraticEase() });
+                BeginAnimation(ShownProperty, new DoubleAnimation(value, SlideTime) { EasingFunction = new QuadraticEase() }.Paced());
             else
             {
                 BeginAnimation(ShownProperty, null); // Süren kaydırma yeni değeri ezmesin.

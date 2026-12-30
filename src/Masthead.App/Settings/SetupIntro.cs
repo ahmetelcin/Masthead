@@ -131,5 +131,5 @@ internal sealed class SetupIntro : Grid
     };
 
     public static void Animate(IAnimatable target, DependencyProperty property, double from, double to, int milliseconds, IEasingFunction? ease = null) =>
-        target.BeginAnimation(property, new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = ease ?? Out });
+        target.BeginAnimation(property, new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = ease ?? Out }.Paced());
 }

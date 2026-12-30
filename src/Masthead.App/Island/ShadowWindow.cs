@@ -45,7 +45,7 @@ public sealed class ShadowWindow : Window
     public void Follow(params ReadOnlySpan<PillView> pills)
     {
         for (int i = 0; i < pills.Length; i++)
-            _layer.Shadows[i].Set(pills[i].Bounds, pills[i].Radius);
+            _layer.Shadows[i].Set(Quality.Current.Shadow ? pills[i].Bounds : default, pills[i].Radius);
     }
 
     private sealed class Layer : FrameworkElement

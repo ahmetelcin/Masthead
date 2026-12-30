@@ -29,6 +29,10 @@ public sealed record ScreenChoice(ScreenMode Mode, string? Id = null)
         return free is null ? picked : [free];
     }
 
+    /// <summary>Tam ekran program olmasa adanın duracağı ekran; bütün ekranlardaysa ana ekran.</summary>
+    public ScreenInfo? Home(IReadOnlyList<ScreenInfo> screens, (int X, int Y) mouse, string? current = null) =>
+        (screens.FirstOrDefault(s => s.IsPrimary) ?? screens.FirstOrDefault()) is { } primary ? Choose(screens, primary, mouse, current)[0] : null;
+
     private IReadOnlyList<ScreenInfo> Choose(IReadOnlyList<ScreenInfo> screens, ScreenInfo primary, (int X, int Y) mouse, string? current)
     {
         return Mode switch

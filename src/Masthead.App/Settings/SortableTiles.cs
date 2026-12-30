@@ -144,8 +144,8 @@ internal sealed class SortableTiles : UniformGrid
             tile.RenderTransform = move = new TranslateTransform();
         var time = Motion.Slide(TimeSpan.FromMilliseconds(160));
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(by.X, time) { EasingFunction = ease });
-        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(by.Y, time) { EasingFunction = ease });
+        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(by.X, time) { EasingFunction = ease }.Paced());
+        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(by.Y, time) { EasingFunction = ease }.Paced());
     }
 
     private void Reset()

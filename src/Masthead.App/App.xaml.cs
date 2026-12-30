@@ -199,17 +199,22 @@ public partial class App : System.Windows.Application
             state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
         // "halves": denemede ana ekranın iki yarısı iki ayrı ekran sayılır. Denemede fare yerine verilen konuma bakılır.
         (int X, int Y) testMouse = default;
+        // "live": deneme adasını kullanıcı kendi faresiyle dener.
+        bool realMouse = test is null || test.Contains("live");
         var screens = _screens = new IslandScreens(state, settings.Screen, () => new IslandWindow(new IslandTheme(), input),
-            test?.Contains("halves") == true ? Halves : Screens.Read, () => test is null ? NativeMethods.CursorPosition() : testMouse,
-            testing: test is not null, watch: test is null || test.Contains("covered"));
+            test?.Contains("halves") == true ? Halves : Screens.Read, () => realMouse ? NativeMethods.CursorPosition() : testMouse,
+            testing: !realMouse, watch: test is null || test.Contains("covered"));
         var (controller, window) = (screens.Main, screens.Main.Window);
         Motion.Set(settings.Motion);
         Passing.Set(settings.PassKey);
         Looks.Set(settings.Look);
         Looks.Changed += screens.Refresh;
         screens.BlockedChanged += GameMode.Set;
-        state.SetGameNotices(settings.Game);
-        state.GameNoticesChanged += screens.Refresh;
+        state.SetGameOptions(settings.Game);
+        GameMode.Allow(state.GameOptions.Quiet);
+        state.GameOptionsChanged += () => GameMode.Allow(state.GameOptions.Quiet);
+        Quality.Set(settings.Quality);
+        Quality.Changed += screens.Refresh;
         Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));
         var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
             register: test is null || test.Contains("hotkey"), state.ToggleHidden);
@@ -229,8 +234,8 @@ public partial class App : System.Windows.Application
             page => { if (googleHost is null) OpenPage(page); else _ = new HttpClient().GetAsync(page); }, googleHost);
         var city = new WeatherCity(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "weather.json") : Option("weatherfile="));
         var notices = new NoticeOptions(settings.Notices ?? NoticeSettings.Default);
-        notices.ShowsInGames = state.GameNotices.Messages;
-        state.GameNoticesChanged += () => notices.ShowsInGames = state.GameNotices.Messages;
+        notices.ShowsInGames = state.GameOptions.Messages;
+        state.GameOptionsChanged += () => notices.ShowsInGames = state.GameOptions.Messages;
         state.Changed += _ => notices.IslandHidden = state.Hidden.HasFlag(HideReasons.User);
         var clips = new ClipOptions(settings.Clips);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
@@ -324,11 +329,12 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameNotices, PluginOptionsOff = pluginOptions.Off });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
             Motion.Changed += _save;
+            Quality.Changed += _save;
             Passing.Changed += _save;
             Looks.Changed += _save;
             hotKey.Changed += _save;
@@ -338,7 +344,7 @@ public partial class App : System.Windows.Application
             setup.Changed += _save;
             trust.Changed += () => Dispatcher.BeginInvoke(_save);
             state.LyricsChanged += _save;
-            state.GameNoticesChanged += _save;
+            state.GameOptionsChanged += _save;
             state.LayoutsChanged += _save;
             state.PagesChanged += _save;
             switches.Changed += _save;
@@ -358,7 +364,7 @@ public partial class App : System.Windows.Application
         {
             var flyout = _flyout = new WindowsFlyout();
             // Windows'un tek penceresi hem sesi hem parlaklığı gösterir; ada ikisini de gösterebiliyorsa gizlenir.
-            void Update() => flyout.Set((state.Hidden == HideReasons.None || state.Hidden == HideReasons.Fullscreen && state.GameNotices.Volume) && switches.IsOn(VolumeModule.ModuleId) && switches.IsOn(IndicatorContent.ModuleId));
+            void Update() => flyout.Set((state.Hidden == HideReasons.None || state.Hidden == HideReasons.Fullscreen && state.GameOptions.Volume) && switches.IsOn(VolumeModule.ModuleId) && switches.IsOn(IndicatorContent.ModuleId));
             state.Changed += _ => Update();
             switches.Changed += Update;
             switches.Faulted += Update;
@@ -506,7 +512,7 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, son ekrandaki ada için 3/2; lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı, 3 adada değil ve fare düğmesi basılı), + 13: farenin ekrandaki yeri (lParam),
-    /// + 14: ekranda (wParam: sırası) tam ekran program açıldı veya kapandı (lParam 1/0), + 15: çök.</summary>
+    /// + 14: ekranda (wParam: sırası) tam ekran program açıldı veya kapandı (lParam 1/0), + 15: çök, + 16: büyük menü (wParam: sayfanın sırası).</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)
@@ -520,6 +526,12 @@ public partial class App : System.Windows.Application
                 break;
             case 3:
                 state.TogglePinned();
+                break;
+            case 16 when state.Current.Menu?.Pages is { Count: > 0 } pages && wParam >= 0:
+                state.OpenMenu(pages[(int)wParam % pages.Count].Key);
+                break;
+            case 16:
+                state.OpenMenu();
                 break;
             case 4:
                 test.SendNotification();

@@ -15,13 +15,16 @@ namespace Masthead.App.Island;
 /// </summary>
 public sealed class BigMenu
 {
-    private static readonly Duration Fade = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan Out = TimeSpan.FromMilliseconds(90), In = TimeSpan.FromMilliseconds(200);
+    private const double Rise = 8;
 
     private readonly ContentView _view;
     private readonly IslandInput _input;
     private readonly Tabs _bar, _hidden;
     private readonly ActionButton _arrow;
-    private readonly Border _body = new() { Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TranslateTransform _rise = new();
+    /// <summary>Önceki sayfa yenisinin altında solar; tuvalde durduğu için menünün boyunu etkilemez.</summary>
+    private readonly Border _body, _leaving = new() { IsHitTestVisible = false };
     private bool _hiddenOpen;
     private IslandMenu? _menu;
     private readonly HomePage _home;
@@ -33,6 +36,8 @@ public sealed class BigMenu
         var theme = view.Theme;
         double width = theme.MenuWidth - 2 * theme.MenuPadding;
         _input = input;
+        _body = new Border { RenderTransform = _rise };
+        _leaving.Width = width;
         _home = new HomePage(view, input, width);
         _update = new UpdateBar(view, input);
         _view = view.Resized(theme with { Wide = true, PageWidth = width - 8, PageHeight = double.NaN, MaxTextWidth = 380 });
@@ -49,7 +54,7 @@ public sealed class BigMenu
         DockPanel.SetDock(gear, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Left);
         var top = new DockPanel { Height = 30, LastChildFill = false, Children = { gear, _bar, _arrow } };
-        Root = ContentView.Root(new StackPanel { Children = { top, _hidden, _body, _update.Root } }, new Thickness(theme.MenuPadding));
+        Root = ContentView.Root(new StackPanel { Children = { top, _hidden, new Grid { Margin = new Thickness(0, 8, 0, 0), Children = { new Canvas { Children = { _leaving } }, _body } }, _update.Root } }, new Thickness(theme.MenuPadding));
         Root.Width = theme.MenuWidth;
         Root.Background = Brushes.Transparent;
     }
@@ -91,6 +96,7 @@ public sealed class BigMenu
     {
         _home.Stop();
         LeavePage();
+        _leaving.Child = null;
         _hiddenOpen = false;
     }
 
@@ -104,8 +110,28 @@ public sealed class BigMenu
     {
         if (_body.Child == view)
             return;
+        var old = _body.Child;
+        _body.Child = _leaving.Child = null;
+        bool slides = old is not null && !Motion.Reduced;
+        if (slides)
+        {
+            _leaving.Child = old;
+            var gone = new DoubleAnimation(1, 0, Out).Paced();
+            gone.Completed += (_, _) =>
+            {
+                if (_leaving.Child == old)
+                    _leaving.Child = null;
+            };
+            _leaving.BeginAnimation(UIElement.OpacityProperty, gone);
+        }
         _body.Child = view;
-        _body.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Fade));
+        // Eskisi iyice solmadan yenisi belirmez; yazılar üst üste okunmasın.
+        _body.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames
+        {
+            KeyFrames = { new DiscreteDoubleKeyFrame(0, TimeSpan.Zero), new LinearDoubleKeyFrame(0, slides ? Out / 2 : TimeSpan.Zero), new LinearDoubleKeyFrame(1, In) },
+        }.Paced());
+        _rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slides ? Rise : 0, 0, slides ? In : TimeSpan.Zero)
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }.Paced());
     }
 
     private void ShowTabs(IslandMenu menu)

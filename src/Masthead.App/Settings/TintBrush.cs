@@ -23,7 +23,7 @@ internal sealed class TintBrush
             return;
         _color = next;
         var time = TimeSpan.FromMilliseconds(300);
-        _top.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(next, time));
-        _bottom.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(PillView.BottomShade(next), time));
+        _top.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(next, time).Paced());
+        _bottom.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(PillView.BottomShade(next), time).Paced());
     }
 }

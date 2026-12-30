@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Windows;
@@ -7,6 +8,8 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Masthead.App.Island;
 using Masthead.App.Logging;
 using Masthead.App.Modules;
@@ -90,7 +93,7 @@ internal sealed partial class SettingsWindow : Window
         UseLayoutRounding = true;
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Masthead;component/Settings/SettingsStyles.xaml", UriKind.Relative) });
 
-        Section general = new(Texts.Get("settings.general"), "\uE713", (Texts.Get("settings.general"), General), (Texts.Get("general.look"), Look),
+        Section general = new(Texts.Get("settings.general"), "\uE713", (Texts.Get("settings.general"), General),
             (Texts.Get("general.links"), Links), (Texts.Get("feedback.title"), () => new FeedbackPage(store.Account)), (Texts.Get("general.updates"), Updates));
         Section[] sections =
         [
@@ -100,6 +103,8 @@ internal sealed partial class SettingsWindow : Window
             new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("settings.notifications"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
             new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.clipboard"), ClipPage)),
             new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false)), (Texts.Get("themes.title"), Themes)),
+            new(Texts.Get("general.screen"), "\uE7F4", (Texts.Get("general.screen"), ScreenSection), (Texts.Get("quality.title"), QualityPage)),
+            new(Texts.Get("settings.game"), "\uE7FC", ("", GamePage)),
             general,
         ];
         _section = sections[0];
@@ -218,6 +223,8 @@ internal sealed partial class SettingsWindow : Window
             : Segments(section.Name, section.Parts.Select((p, i) => (i, p.Name)), part, i => Show(section, i));
         Rebuild();
         _page.ScrollToTop();
+        if (!Motion.Reduced)
+            _page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)).Paced());
     }
 
     private bool IsShown(Func<UIElement> build) => _section.Parts[_section.Part].Build == build;
@@ -239,7 +246,7 @@ internal sealed partial class SettingsWindow : Window
 
     private void OnGeneral() => Dispatcher.BeginInvoke(() =>
     {
-        if (IsShown(Look) || IsShown(Links) || IsShown(SetupLook) || IsShown(SetupLinks))
+        if (IsShown(ScreenSection) || IsShown(Links) || IsShown(SetupLook) || IsShown(SetupLinks))
             Rebuild();
     });
 
@@ -261,7 +268,14 @@ internal sealed partial class SettingsWindow : Window
             Rebuild();
     });
 
-    private void Rebuild() => _page.Content = _section.Parts[_section.Part].Build();
+    private void Rebuild()
+    {
+        long start = Stopwatch.GetTimestamp();
+        _page.Content = _section.Parts[_section.Part].Build();
+        if (IslandAnimator.Trace)
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Logging.FileLog.Write("settings",
+                $"{_section.Name} {_section.Part} shown in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms"));
+    }
 
     private StackPanel Music() => Stack(
         Heading(Texts.Get("lyrics.mode")),
@@ -390,17 +404,62 @@ internal sealed partial class SettingsWindow : Window
             _reopen();
         }));
 
-    private StackPanel Look() => Stack(
-        Heading(Texts.Get("general.screen")),
-        ScreenSection(),
-        Heading(Texts.Get("game.title")),
-        Tiles(2,
-        [
-            new SettingsTile(Texts.Get("game.volume"), "\uE767", _state.GameNotices.Volume, on => _state.SetGameNotices(_state.GameNotices with { Volume = on })),
-            new SettingsTile(Texts.Get("game.notices"), "\uEA8F", _state.GameNotices.Messages, on => _state.SetGameNotices(_state.GameNotices with { Messages = on })),
-        ]),
-        Note(Texts.Get("game.note")),
-        MotionSection());
+    private StackPanel QualityPage()
+    {
+        void Set(QualityOptions options)
+        {
+            Quality.Set(options);
+            Rebuild(); // Hazır seçim ile tek tek seçimler birbirini izler.
+        }
+        var now = Quality.Current;
+        return Stack(
+            Heading(Texts.Get("quality.preset")),
+            Chips(Texts.Get("quality.preset"), [(QualityOptions.Performance, Texts.Get("quality.performance")), (QualityOptions.Balanced, Texts.Get("quality.balanced")), (QualityOptions.Best, Texts.Get("quality.best"))], now, Set),
+            Note(Texts.Get("quality.presetNote")),
+            Heading(Texts.Get("quality.fps")),
+            Chips(Texts.Get("quality.fps"), QualityOptions.Rates.Select(r => (r, r == 0 ? Texts.Get("quality.fpsScreen") : r.ToString(CultureInfo.InvariantCulture))), now.Fps, v => Set(Quality.Current with { Fps = v })),
+            Note(Texts.Get("quality.fpsNote")),
+            Heading(Texts.Get("quality.effects")),
+            Tiles(2,
+            [
+                new SettingsTile(Texts.Get("quality.blur"), "\uE727", now.Blur, on => Set(Quality.Current with { Blur = on })),
+                new SettingsTile(Texts.Get("quality.shadow"), "\uE7C4", now.Shadow, on => Set(Quality.Current with { Shadow = on })),
+            ]),
+            MotionSection());
+    }
+
+    private StackPanel GamePage()
+    {
+        var game = _state.GameOptions;
+        return Stack(
+            Heading(Texts.Get("game.over")),
+            Tiles(3,
+            [
+                new SettingsTile(Texts.Get("game.volume"), "\uE767", game.Volume, on => _state.SetGameOptions(_state.GameOptions with { Volume = on })),
+                new SettingsTile(Texts.Get("game.brightness"), "\uE706", game.Brightness, on => _state.SetGameOptions(_state.GameOptions with { Brightness = on })),
+                new SettingsTile(Texts.Get("game.notices"), "\uEA8F", game.Messages, on => _state.SetGameOptions(_state.GameOptions with { Messages = on })),
+            ]),
+            Note(Texts.Get("game.note")),
+            Heading(Texts.Get("game.screens")),
+            Tiles(1,
+            [
+                new SettingsTile(Texts.Get("game.onlyThere"), "\uE7F4", game.OnlyThere, on =>
+                {
+                    // Hiçbiri açık değilken bu seçim bir şey yapmazdı; en azından bildirimler oyunda görünsün.
+                    var now = _state.GameOptions;
+                    bool none = on && now is { Volume: false, Brightness: false, Messages: false };
+                    _state.SetGameOptions(now with { OnlyThere = on, Messages = now.Messages || none });
+                    if (none)
+                        Rebuild();
+                }) { Note = Texts.Get("game.onlyThereNote") },
+            ]),
+            Heading(Texts.Get("game.background")),
+            Tiles(1,
+            [
+                new SettingsTile(Texts.Get("game.quiet"), "\uE708", game.Quiet, on => _state.SetGameOptions(_state.GameOptions with { Quiet = on }))
+                    { Note = Texts.Get("game.quietNote") },
+            ]));
+    }
 
     private static StackPanel MotionSection() => Stack(
         Heading(Texts.Get("general.motion")),

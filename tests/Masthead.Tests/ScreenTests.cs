@@ -11,6 +11,16 @@ public class ScreenTests
     private static readonly ScreenInfo C = new("c", 3, 3, new(-1280, 0, 0, 720), 1, false);
     private static readonly ScreenInfo[] All = [B, A, C];
 
+    [Fact]
+    public void Home_is_where_the_island_would_be_without_a_game()
+    {
+        string? Home(ScreenChoice c, int x = 0) => c.Home(All, (x, 10))?.Id;
+        Assert.Equal("a", Home(new(ScreenMode.All)));
+        Assert.Equal("a", Home(ScreenChoice.Default with { Fallback = true }));
+        Assert.Equal("b", Home(new(ScreenMode.Mouse), 2000));
+        Assert.Null(new ScreenChoice(ScreenMode.All).Home([], (0, 0)));
+    }
+
     private static string Pick(ScreenChoice choice, int x = 0, string? current = null, ScreenInfo[]? screens = null, params string[] blocked) =>
         string.Concat(choice.Pick(screens ?? All, (x, 10), current, blocked.ToHashSet()).Select(s => s.Id));
 

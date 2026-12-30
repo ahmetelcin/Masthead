@@ -47,8 +47,22 @@ public sealed record IslandSnapshot(
     /// <summary>Ada açıkken, öteki ekranlardaki kapalı adalar.</summary>
     public IslandSnapshot? Elsewhere { get; init; }
 
+    /// <summary>Bildirim varken, onu göstermeyecek adalar.</summary>
+    public IslandSnapshot? Unnoticed { get; init; }
+
+    /// <summary>Oyunun ekranında görünenler burada gösterilmez.</summary>
+    public IslandSnapshot BesideGame(GameOptions allowed)
+    {
+        if (Mode != IslandMode.Notification || Notification is not { } main)
+            return this;
+        var under = Under is { } level && !allowed.Shows(level) ? level : null;
+        return !allowed.Shows(main) ? this with { Under = under }
+            : under is not null ? this with { Notification = under, Under = null }
+            : Unnoticed ?? this;
+    }
+
     /// <summary>Tam ekran oyun olan ekrandaki ada: yalnızca izin verilen bildirim, tek hapta; yoksa gizli.</summary>
-    public IslandSnapshot InGame(GameNotices allowed)
+    public IslandSnapshot InGame(GameOptions allowed)
     {
         var notice = Mode != IslandMode.Notification ? null
             : Under is { } under && allowed.Shows(under) ? under
@@ -127,16 +141,16 @@ public sealed class IslandStateMachine(
     public HideReasons Hidden => _hidden;
 
     /// <summary>Oyun sırasında da görünecekler.</summary>
-    public GameNotices GameNotices { get; private set; } = new();
+    public GameOptions GameOptions { get; private set; } = new();
 
-    public event Action? GameNoticesChanged;
+    public event Action? GameOptionsChanged;
 
-    public void SetGameNotices(GameNotices notices)
+    public void SetGameOptions(GameOptions notices)
     {
-        if (notices == GameNotices)
+        if (notices == GameOptions)
             return;
-        GameNotices = notices;
-        GameNoticesChanged?.Invoke();
+        GameOptions = notices;
+        GameOptionsChanged?.Invoke();
         Update();
     }
 
@@ -270,7 +284,7 @@ public sealed class IslandStateMachine(
     {
         if (IsReplaced(notification.Key))
             return;
-        if (_hidden == HideReasons.Fullscreen && notification with { Transient = transient } is var shown && GameNotices.Shows(shown))
+        if (_hidden == HideReasons.Fullscreen && notification with { Transient = transient } is var shown && GameOptions.Shows(shown))
         {
             _inGame = shown;
             Update();
@@ -622,19 +636,17 @@ public sealed class IslandStateMachine(
             Array.FindAll(all, e => e.Content.Layout == IslandLayout.Media).OrderByDescending(e => e.Content.Playing).FirstOrDefault(),
             _contents.Values.Aggregate(SensorUse.None, (sum, e) => sum | e.Content.Sensors)) { Turn = _turn };
         if (_inGame is not null)
-            Current = Current.InGame(GameNotices);
-        if (mode == IslandMode.Expanded)
+            Current = Current.InGame(GameOptions);
+        if (mode == IslandMode.Expanded || mode == IslandMode.Notification && _inGame is null)
         {
             var second = activities.ElementAtOrDefault(1);
-            Current = Current with
+            var closedOne = Current with
             {
-                Elsewhere = Current with
-                {
-                    Mode = second is null ? IslandMode.Closed : IslandMode.Split, Notification = null, Mini = second,
-                    MiniFace = second?.Content is { Layout: IslandLayout.Media } waiting ? ClosedSlots.Mini(waiting) : null,
-                    Drag = null, ShowsNotificationPage = false, Companion = null, ClosedLyrics = sung, Typing = false, Menu = null,
-                },
+                Mode = second is null ? IslandMode.Closed : IslandMode.Split, Notification = null, Under = null, Mini = second,
+                MiniFace = second?.Content is { Layout: IslandLayout.Media } waiting ? ClosedSlots.Mini(waiting) : null,
+                Drag = null, ShowsNotificationPage = false, Companion = null, ClosedLyrics = sung, Typing = false, Menu = null,
             };
+            Current = mode == IslandMode.Expanded ? Current with { Elsewhere = closedOne } : Current with { Unnoticed = closedOne };
         }
         Changed?.Invoke(Current);
 

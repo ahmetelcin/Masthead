@@ -77,7 +77,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
     }
 
     /// <summary>Yeni verilen bağlantı ve hesap oyun sırasında da hemen okunur.</summary>
-    private bool MayDownload => _open || !GameMode.Active || link.Address != _address || google.SignedIn && _googleMonth is null;
+    private bool MayDownload => _open || !GameMode.Quiet || link.Address != _address || google.SignedIn && _googleMonth is null;
 
     private async Task DownloadAsync(CancellationToken ct)
     {
