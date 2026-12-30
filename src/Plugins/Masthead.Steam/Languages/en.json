@@ -1,5 +1,12 @@
 {
   "count": "{count} downloads",
+  "steam.break": "{time} played, take a break",
   "steam.downloading": "Downloading {size}",
+  "steam.finished": "Download finished",
+  "steam.left": "~{time} left",
+  "steam.open": "Open downloads",
+  "steam.played": "Played {time}",
+  "steam.playing": "Playing",
+  "steam.playingFor": "Playing · {time}",
   "steam.preparing": "Preparing"
 }

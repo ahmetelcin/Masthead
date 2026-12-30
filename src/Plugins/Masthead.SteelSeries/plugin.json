@@ -1,8 +1,9 @@
 {
   "id": "sonar",
   "name": "SteelSeries",
-  "version": "1.0",
+  "version": "1.1",
   "api": 1,
+  "app": "1.0.4",
   "file": "Masthead.SteelSeries.dll",
   "author": "Ahmet Elçin",
   "description": "Sonar channels, ChatMix, EQ and Arctis GameBuds battery. Needs SteelSeries GG.",
@@ -11,10 +12,33 @@
     { "id": "mixer", "name": "Sonar", "glyph": "\uE9E9" },
     { "id": "eq", "name": "Sonar EQ", "glyph": "\uE9D9" }
   ],
+  "groups": [
+    { "id": "mixer", "name": "Mixer", "names": { "tr": "Mikser" }, "glyph": "\uE9E9" },
+    { "id": "eq", "name": "Equalizer presets", "names": { "tr": "Ekolayzır ayarları" }, "glyph": "\uE9D9" },
+    { "id": "stream", "name": "Streamer mode", "names": { "tr": "Yayıncı modu" }, "glyph": "\uE714" },
+    { "id": "devices", "name": "Earbuds and devices", "names": { "tr": "Kulaklık ve aygıtlar" }, "glyph": "\uE7F6" }
+  ],
   "settings": [
-    { "id": "low-battery", "name": "Low earbud battery", "names": { "tr": "Kulaklık pili azalınca uyar" },
+    { "id": "volume-page", "group": "mixer", "name": "Sonar instead of Windows volume", "names": { "tr": "Ses sayfasında Sonar" },
+      "note": "While sound goes to Sonar, its mixer takes the place of the volume page.", "notes": { "tr": "Ses Sonar'a giderken ses sayfasının yerine mikser gelir." } },
+    { "id": "level-notice", "group": "mixer", "name": "Show level changes", "names": { "tr": "Ses değişince göster" },
+      "note": "A short notice when a Sonar channel or its main volume changes.", "notes": { "tr": "Sonar kanalı veya ana sesi değişince kısa bildirim." } },
+    { "id": "chatmix", "group": "mixer", "name": "ChatMix slider", "names": { "tr": "ChatMix kaydırıcısı" } },
+    { "id": "sonar-outputs", "group": "mixer", "name": "Sonar output menu", "names": { "tr": "Sonar çıkış menüsü" },
+      "note": "Choose the real device for all channels or one of them.", "notes": { "tr": "Bütün kanalların veya birinin gerçek aygıtını seç." } },
+    { "id": "eq-game", "group": "eq", "name": "Game channel presets", "names": { "tr": "Oyun kanalı ayarları" } },
+    { "id": "eq-chat", "group": "eq", "name": "Chat channel presets", "names": { "tr": "Sohbet kanalı ayarları" } },
+    { "id": "eq-media", "group": "eq", "name": "Media channel presets", "names": { "tr": "Medya kanalı ayarları" } },
+    { "id": "eq-mic", "group": "eq", "name": "Microphone presets", "names": { "tr": "Mikrofon ayarları" } },
+    { "id": "streamer", "group": "stream", "name": "Streamer mixes", "names": { "tr": "Yayın karışımları" },
+      "note": "Volume and mute of the personal and stream mix, and hearing the stream mix.", "notes": { "tr": "Kişisel ve yayın karışımının sesi, susturma ve yayını dinleme." } },
+    { "id": "mix-channels", "group": "stream", "name": "Channels in each mix", "names": { "tr": "Karışıma giden kanallar" },
+      "note": "Buttons that add a channel to the shown mix or take it out.", "notes": { "tr": "Seçili karışıma kanal ekleyip çıkaran düğmeler." }, "default": false },
+    { "id": "earbuds", "group": "devices", "name": "Earbud battery", "names": { "tr": "Kulaklık pili" },
+      "note": "Arctis GameBuds battery in the panel and the closed island.", "notes": { "tr": "Arctis GameBuds pili panelde ve kapalı adada." } },
+    { "id": "low-battery", "group": "devices", "name": "Low earbud battery", "names": { "tr": "Kulaklık pili azalınca uyar" },
       "note": "A notice when Arctis GameBuds run low.", "notes": { "tr": "Arctis GameBuds'ın pili azalınca bildirim çıkar." } },
-    { "id": "leave-virtual", "name": "Fix the sound output when GG closes", "names": { "tr": "GG kapanınca ses çıkışını düzelt" },
+    { "id": "leave-virtual", "group": "devices", "name": "Fix the sound output when GG closes", "names": { "tr": "GG kapanınca ses çıkışını düzelt" },
       "note": "Switches Windows to your real device if it's left on one of Sonar's.", "notes": { "tr": "Windows, Sonar'ın sanal aygıtında kalırsa gerçek aygıtına geçer." } }
   ]
 }

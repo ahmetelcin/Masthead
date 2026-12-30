@@ -1,120 +1,129 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Automation;
-using Masthead.Core.Content;
-using Masthead.Progress;
 
 namespace Masthead.Taskbar;
 
+/// <summary>Bir düğmedeki çubuk ve düğmenin programı.</summary>
+internal sealed record ButtonBar(BarReading Bar, string AutomationId, string Label);
+
 /// <summary>
-/// Ana görev çubuğundaki düğmelerin ilerleme çubukları. Windows bunu erişilebilirlik üzerinden verir ve
-/// değişince haber eder; yoklama gerekmez. Arayüz thread'inde kullanılmaz.
+/// Görev çubuklarındaki düğmelerin ilerleme çubukları. Windows bunu erişilebilirlik üzerinden verir ve
+/// değişince haber eder; yalnızca okunur. Arayüz thread'inde kullanılmaz.
 /// </summary>
 /// <param name="changed">Bir çubuk çıktı, değişti veya kalktı; herhangi bir thread'de gelir.</param>
 internal sealed class TaskbarReader(Action changed) : IDisposable
 {
-    /// <summary>Bazı programlar bitince çubuğunu kaldırmaz.</summary>
-    private static readonly TimeSpan Stuck = TimeSpan.FromMinutes(5);
     private static readonly PropertyCondition Buttons = new(AutomationElement.ClassNameProperty, "Taskbar.TaskListButtonAutomationPeer");
 
-    private readonly Dictionary<string, (string? Name, IslandIcon? Icon)> _programs = [];
-    private readonly Dictionary<string, (double Value, long Since)> _values = [];
-    private nint _window;
-    private AutomationElement? _root;
-    private AutomationPropertyChangedEventHandler? _handler;
+    private readonly Dictionary<nint, (AutomationElement Root, AutomationPropertyChangedEventHandler Handler)> _bars = [];
 
-    /// <returns>Yüzdesi belli olan işler; görev çubuğu bulunamazsa boş.</returns>
-    public IReadOnlyList<ProgressItem> Read()
+    /// <param name="otherScreens">Öteki ekranların görev çubuklarına da bakılsın.</param>
+    /// <returns>Görev çubuğu okunamadıysa <c>null</c>; çubuk yoksa boş liste.</returns>
+    public IReadOnlyList<ButtonBar>? Read(bool otherScreens)
     {
         try
         {
-            if (!Attach())
-                return [];
+            Attach(Windows(otherScreens));
             var cache = new CacheRequest { TreeScope = TreeScope.Element | TreeScope.Children };
             cache.Add(AutomationElement.NameProperty);
             cache.Add(AutomationElement.AutomationIdProperty);
             cache.Add(RangeValuePattern.ValueProperty);
             cache.Add(RangeValuePattern.MaximumProperty);
-            AutomationElementCollection buttons;
-            using (cache.Activate())
-                buttons = _root!.FindAll(TreeScope.Descendants, Buttons);
-            var items = new List<ProgressItem>();
-            foreach (AutomationElement button in buttons)
+            var found = new List<ButtonBar>();
+            int count = 0;
+            foreach (var (root, _) in _bars.Values)
             {
-                if (Value(button) is { } value)
-                    items.Add(Item(button.Cached.AutomationId, button.Cached.Name, value));
+                AutomationElementCollection buttons;
+                using (cache.Activate())
+                    buttons = root.FindAll(TreeScope.Descendants, Buttons);
+                count += buttons.Count;
+                foreach (AutomationElement button in buttons)
+                {
+                    if (Bar(button) is { } bar)
+                        found.Add(new(bar, button.Cached.AutomationId, button.Cached.Name));
+                }
             }
-            foreach (string gone in _values.Keys.Except(items.Select(i => i.Id)).ToArray())
-                _values.Remove(gone);
-            return [.. items.Where(i => Stopwatch.GetElapsedTime(_values[i.Id].Since) < Stuck).DistinctBy(i => i.Id)];
+            // Düğmesiz görev çubuğu: Explorer henüz kuruluyor.
+            return count == 0 ? null : [.. found.DistinctBy(b => b.Bar.Key)];
         }
         catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException or TimeoutException)
         {
             // Explorer yeniden başladı; sonraki okumada yeniden bağlanılır.
             Detach();
-            return [];
+            return null;
         }
     }
 
-    private static double? Value(AutomationElement button)
+    private static BarReading? Bar(AutomationElement button)
     {
         foreach (AutomationElement child in button.CachedChildren)
         {
-            // Süresi belirsiz işlerde en büyük değer 0'dır; biten iş 1'de kalabilir.
-            if (child.GetCachedPropertyValue(RangeValuePattern.MaximumProperty) is double max and > 0
-                && child.GetCachedPropertyValue(RangeValuePattern.ValueProperty) is double value && value >= 0 && value < max)
-                return value / max;
+            bool determinate = child.GetCachedPropertyValue(RangeValuePattern.MaximumProperty) is double and > 0;
+            if (!determinate && child.Cached.AutomationId != "ProgressIndicator")
+                continue;
+            // Süresi belirsiz işlerde değer ve en büyük değer yoktur.
+            double? fraction = determinate && child.GetCachedPropertyValue(RangeValuePattern.ValueProperty) is double value and >= 0
+                ? BarStates.Fraction(value, (double)child.GetCachedPropertyValue(RangeValuePattern.MaximumProperty))
+                : null;
+            string name = child.Cached.Name;
+            return new BarReading(Key(button.Cached.AutomationId), fraction,
+                fraction is null ? BarState.Normal : BarStates.Parse(name), fraction is null ? null : name);
         }
         return null;
     }
 
-    private ProgressItem Item(string automationId, string label, double value)
+    /// <summary>İçerik kimliğinin boyu sınırlı, yollar uzundur.</summary>
+    private static string Key(string automationId) => $"bar-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(automationId)), 0, 8)}";
+
+    private static List<nint> Windows(bool otherScreens)
     {
-        if (!_programs.TryGetValue(automationId, out var program))
-            _programs[automationId] = program = AppIcons.OfProgram(automationId);
-        // İçerik kimliğinin boyu sınırlı, yollar uzundur.
-        string id = $"bar-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(automationId)), 0, 8)}";
-        if (!_values.TryGetValue(id, out var last) || last.Value != value)
-            _values[id] = (value, Stopwatch.GetTimestamp());
-        return new ProgressItem(id, program.Name ?? TaskbarText.Name(label), value, Icon: program.Icon);
+        var windows = new List<nint>();
+        foreach (string name in otherScreens ? ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"] : new[] { "Shell_TrayWnd" })
+        {
+            nint tray = 0;
+            while ((tray = FindWindowEx(0, tray, name, null)) != 0)
+            {
+                if (FindWindowEx(tray, 0, "Windows.UI.Composition.DesktopWindowContentBridge", null) is var bridge and not 0)
+                    windows.Add(bridge);
+            }
+        }
+        return windows;
     }
 
-    private bool Attach()
+    private void Attach(List<nint> windows)
     {
-        nint window = FindWindowEx(FindWindow("Shell_TrayWnd", null), 0, "Windows.UI.Composition.DesktopWindowContentBridge", null);
-        if (window == _window && _root is not null)
-            return true;
+        if (_bars.Count == windows.Count && windows.All(_bars.ContainsKey))
+            return;
         Detach();
-        if (window == 0)
-            return false;
-        _root = AutomationElement.FromHandle(window);
-        _handler = (_, _) => changed();
-        // Çubuk çıkınca ve kalkınca düğmenin yardım metni değişir.
-        Automation.AddAutomationPropertyChangedEventHandler(_root, TreeScope.Descendants, _handler,
-            RangeValuePattern.ValueProperty, AutomationElement.HelpTextProperty);
-        _window = window;
-        return true;
+        foreach (nint window in windows)
+        {
+            var root = AutomationElement.FromHandle(window);
+            AutomationPropertyChangedEventHandler handler = (_, _) => changed();
+            // Çubuk çıkınca ve kalkınca düğmenin yardım metni değişir.
+            Automation.AddAutomationPropertyChangedEventHandler(root, TreeScope.Descendants, handler,
+                RangeValuePattern.ValueProperty, AutomationElement.HelpTextProperty);
+            _bars[window] = (root, handler);
+        }
     }
 
     private void Detach()
     {
-        if (_root is not null && _handler is not null)
+        foreach (var (root, handler) in _bars.Values)
         {
             try
             {
-                Automation.RemoveAutomationPropertyChangedEventHandler(_root, _handler);
+                Automation.RemoveAutomationPropertyChangedEventHandler(root, handler);
             }
             catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException or ArgumentException)
             {
             }
         }
-        (_root, _handler, _window) = (null, null, 0);
+        _bars.Clear();
     }
 
     public void Dispose() => Detach();
-
-    [DllImport("user32.dll", EntryPoint = "FindWindowW", CharSet = CharSet.Unicode)]
-    private static extern nint FindWindow(string name, string? title);
 
     [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)]
     private static extern nint FindWindowEx(nint parent, nint after, string name, string? title);

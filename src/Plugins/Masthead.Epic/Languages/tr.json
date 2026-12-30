@@ -1,0 +1,14 @@
+{
+  "download.active": "İndiriliyor",
+  "download.installed": "Kuruldu",
+  "download.open": "İndirmeleri aç",
+  "download.updated": "Güncellendi",
+  "free.from": "{date} sonrası",
+  "free.news": "Epic Games'te ücretsiz",
+  "free.newsText": "{games} · son gün {date}",
+  "free.open": "Aç",
+  "free.owned": "Kitaplığında",
+  "free.store": "Bütün ücretsizler",
+  "free.title": "Epic Games'te ücretsiz",
+  "free.until": "son: {date}"
+}

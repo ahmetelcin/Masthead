@@ -10,7 +10,7 @@ namespace Masthead.GHelper;
 internal sealed partial class AsusHardware : IDisposable
 {
     private const uint ReadCommand = 0x53545344, ControlCode = 0x0022240C, Present = 0x10000;
-    private const uint CpuTemperature = 0x00120094, CpuFan = 0x00110013, GpuFan = 0x00110014;
+    private const uint CpuTemperature = 0x00120094, CpuFan = 0x00110013, GpuFan = 0x00110014, MidFan = 0x00110031;
 
     private readonly NvidiaGpu _gpu = new();
     private SafeFileHandle? _device;
@@ -24,12 +24,16 @@ internal sealed partial class AsusHardware : IDisposable
         uint* output, int outputSize, out int read, nint overlapped);
 
     /// <returns>ASUS sürücüsü yoksa <c>null</c>.</returns>
-    public AsusSensors? Read()
+    public AsusSensors? Read(GpuQuery query)
     {
         if (!Open())
             return null;
-        var (asleep, temperature) = _gpu.Read();
-        return new AsusSensors(ReadCpuTemperature(), temperature, asleep, Sensor(CpuFan) * 100, Sensor(GpuFan) * 100);
+        var (asleep, temperature, stats) = _gpu.Read(query);
+        return new AsusSensors(ReadCpuTemperature(), temperature, asleep, Sensor(CpuFan) * 100, Sensor(GpuFan) * 100)
+        {
+            MidFan = Sensor(MidFan) * 100,
+            Gpu = stats,
+        };
     }
 
     /// <summary>Yalnızca işlemci; ekran kartına hiç dokunmaz.</summary>
@@ -60,7 +64,7 @@ internal sealed partial class AsusHardware : IDisposable
     }
 }
 
-/// <summary>NVIDIA kartının ısısı. Kart uykudaysa hiçbir şey sormaz, çünkü sormak uyandırır.</summary>
+/// <summary>NVIDIA kartının ısısı, yükü, gücü, saati ve belleği. Kart uykudaysa hiçbir şey sormaz, çünkü sormak uyandırır.</summary>
 internal sealed partial class NvidiaGpu : IDisposable
 {
     private const string PciVendor = "VEN_10DE";
@@ -72,6 +76,18 @@ internal sealed partial class NvidiaGpu : IDisposable
     {
         public Guid Format;
         public int Id;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Utilization
+    {
+        public uint Gpu, Memory;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Memory
+    {
+        public ulong Total, Free, Used;
     }
 
     private string? _deviceId;
@@ -106,18 +122,45 @@ internal sealed partial class NvidiaGpu : IDisposable
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial int nvmlDeviceGetTemperature(nint device, int sensor, out uint temperature);
 
-    public (bool Asleep, int? Temperature) Read()
+    [LibraryImport("nvml.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int nvmlDeviceGetUtilizationRates(nint device, out Utilization utilization);
+
+    [LibraryImport("nvml.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int nvmlDeviceGetPowerUsage(nint device, out uint milliwatts);
+
+    [LibraryImport("nvml.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int nvmlDeviceGetClockInfo(nint device, int type, out uint megahertz);
+
+    [LibraryImport("nvml.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int nvmlDeviceGetMemoryInfo(nint device, out Memory memory);
+
+    public (bool Asleep, int? Temperature, GpuStats? Stats) Read(GpuQuery query)
     {
-        _deviceId ??= Find() ?? "";
-        if (_deviceId.Length == 0 || CM_Locate_DevNodeW(out uint node, _deviceId, 0) != 0)
-            return (false, null); // Kart yok veya G-Helper'ın Eco modunda tamamen kapalı.
+        if (query == GpuQuery.None)
+        {
+            Dispose();
+            return default;
+        }
+        // Eco'da açılan bilgisayarda kart sonradan belirir; bulunana dek yeniden aranır.
+        _deviceId ??= Find();
+        if (_deviceId is null || CM_Locate_DevNodeW(out uint node, _deviceId, 0) != 0)
+        {
+            // Kart yok veya G-Helper'ın Eco modunda tamamen kapalı; geri gelince yeniden denenir.
+            Dispose();
+            _failed = false;
+            return default;
+        }
         if (!IsAwake(node))
         {
             Dispose();
-            return (true, null);
+            return (true, null, null);
         }
         if (_failed)
-            return (false, null);
+            return default;
         try
         {
             if (!_started)
@@ -128,7 +171,9 @@ internal sealed partial class NvidiaGpu : IDisposable
                 if (nvmlDeviceGetHandleByIndex_v2(0, out _device) != 0)
                     return Fail();
             }
-            return (false, nvmlDeviceGetTemperature(_device, 0, out uint temperature) == 0 ? (int)temperature : null);
+            int? heat = query.HasFlag(GpuQuery.Temperature) && nvmlDeviceGetTemperature(_device, 0, out uint temperature) == 0
+                ? (int)temperature : null;
+            return (false, heat, ReadStats(query));
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -136,11 +181,25 @@ internal sealed partial class NvidiaGpu : IDisposable
         }
     }
 
-    private (bool, int?) Fail()
+    /// <summary>Kartın uyanık olduğu görüldükten sonra çağrılır. Desteklenmeyen değer boş kalır.</summary>
+    private GpuStats ReadStats(GpuQuery query)
+    {
+        int? load = query.HasFlag(GpuQuery.Load) && nvmlDeviceGetUtilizationRates(_device, out var rates) == 0
+            ? (int)Math.Min(rates.Gpu, 100) : null;
+        double? watts = query.HasFlag(GpuQuery.Power) && nvmlDeviceGetPowerUsage(_device, out uint milliwatts) == 0
+            ? milliwatts / 1000.0 : null;
+        int? clock = query.HasFlag(GpuQuery.Clock) && nvmlDeviceGetClockInfo(_device, 0, out uint megahertz) == 0
+            ? (int)megahertz : null;
+        Memory memory = default;
+        bool known = query.HasFlag(GpuQuery.Memory) && nvmlDeviceGetMemoryInfo(_device, out memory) == 0;
+        return new GpuStats(load, watts, known ? (long)memory.Used : null, known ? (long)memory.Total : null, clock);
+    }
+
+    private (bool, int?, GpuStats?) Fail()
     {
         Dispose();
         _failed = true;
-        return (false, null);
+        return default;
     }
 
     private static unsafe string? Find()

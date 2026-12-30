@@ -3,12 +3,13 @@ using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using Masthead.App.Platform;
+using Masthead.Core.Content;
 using Masthead.Core.Modules;
 
 namespace Masthead.SteelSeries;
 
 /// <summary>
-/// SteelSeries Sonar'ın ses kanalları ve medya EQ'su. Sonar değişiklikleri haber vermediği için
+/// SteelSeries Sonar'ın ses kanalları, EQ ayarları ve yayıncı karışımları. Sonar değişiklikleri haber vermediği için
 /// okunur, ama yalnızca panel açıkken. Ses değişikliğini ise Sonar'ın sanal aygıtları her zaman haber verir. Ses tuşları
 /// Sonar'ı değiştirdiği sürece adanın ses sayfasının yerine geçer; GG kapanınca hemen çekilir, sessizce bekler.
 /// </summary>
@@ -46,10 +47,15 @@ internal sealed class SonarModule
     private volatile bool _open, _volumeChanged, _addressChanged, _reloadPresets, _lineOpen, _lineClosed;
     private int _retry;
     private SonarState? _state;
-    private bool _ownsVolume;
+    /// <summary>Ses tuşları şu an Sonar'ı mı değiştiriyor; ses sayfası ayarı kapalı olsa da.</summary>
+    private bool _onSonar;
+    /// <summary>Yayındaki sayfaların ayarları ve seçimleri.</summary>
+    private SonarView _view = new();
+    private string _eqChannel = SonarJson.PresetChannel, _mix = StreamMix.Personal;
+    private int _eqPage;
     /// <summary>Çıkışı değiştirilecek kanal; <c>null</c> hepsi.</summary>
     private string? _routed;
-    private SonarPreset[] _presets = [];
+    private SonarPresetLists _presets = SonarPresetLists.None;
     private DateTime _presetsAt;
 
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
@@ -124,7 +130,7 @@ internal sealed class SonarModule
                     _reloadPresets = true;
                     WatchOutputs();
                 }
-                var state = await _client.ReadAsync(_presets, ct);
+                var state = await _client.ReadAsync(_presets, _context!.IsOn("streamer"), ct);
                 Publish(state);
                 // Öbür kanallar da çoğunlukla oyunun çıktığı aygıta gider.
                 _realOutput = state.Routes.GetValueOrDefault("game") ?? _realOutput;
@@ -134,7 +140,7 @@ internal sealed class SonarModule
                     _presets = await _client.ReadPresetsAsync(ct);
                     _presetsAt = DateTime.UtcNow;
                     _reloadPresets = false;
-                    Publish(state with { Presets = _presets });
+                    Publish(state with { Presets = _presets.Media, OtherPresets = _presets.Other });
                 }
                 return true;
             }
@@ -155,9 +161,11 @@ internal sealed class SonarModule
         if (_state is null)
             return;
         _state = null;
-        _ownsVolume = false;
+        _onSonar = false;
         _context!.Remove(SonarContent.ContentId);
         _context.Remove(SonarContent.PresetsId);
+        _context.Remove(SonarContent.EqChannelsId);
+        _context.Remove(SonarContent.MixesId);
         _context.Remove(SonarContent.OutputsId);
         _context.Log("Sonar disconnected");
         if (!_rescuing)
@@ -263,8 +271,8 @@ internal sealed class SonarModule
                 masterMoved |= SonarContent.MasterChanged(state.Channels, channels);
                 // Ses Sonar'a gitmiyorsa ana sesi değil, Windows'un sesini adanın kendisi gösterir.
                 var notice = !masterMoved ? SonarContent.Notice(state.Channels, channels)
-                    : _ownsVolume ? SonarContent.MasterNotice(state.Channels, channels) : null;
-                if (!_open && notice is not null)
+                    : _onSonar ? SonarContent.MasterNotice(state.Channels, channels) : null;
+                if (!_open && notice is not null && _context!.IsOn("level-notice"))
                     _context!.Notify(notice, NoticeTime, transient: true);
                 Publish(state with { Channels = channels });
             }
@@ -293,30 +301,50 @@ internal sealed class SonarModule
         }
     }
 
+    private SonarView View() => new()
+    {
+        VolumePage = _context!.IsOn("volume-page"),
+        Outputs = _context.IsOn("sonar-outputs"),
+        ChatMix = _context.IsOn("chatmix"),
+        EqGame = _context.IsOn("eq-game"),
+        EqChat = _context.IsOn("eq-chat"),
+        EqMedia = _context.IsOn("eq-media"),
+        EqMic = _context.IsOn("eq-mic"),
+        Streamer = _context.IsOn("streamer"),
+        MixChannels = _context.IsOn("mix-channels"),
+        EqChannel = _eqChannel,
+        EqPage = _eqPage,
+        Mix = _mix,
+    };
+
     private void Publish(SonarState state)
     {
-        bool ownsVolume = SonarContent.OwnsVolume(state, _output?.Name);
-        if (SonarContent.IsSame(_state, state) && ownsVolume == _ownsVolume)
+        var view = View();
+        bool onSonar = SonarContent.OwnsVolume(state, _output?.Name);
+        if (SonarContent.IsSame(_state, state) && onSonar == _onSonar && view == _view)
             return;
-        _ownsVolume = ownsVolume;
+        _onSonar = onSonar;
+        _view = view;
         if (_state?.Mode != state.Mode)
             _context!.Log($"Sonar connected, mode: {state.Mode}");
         _state = state;
-        _context!.Publish(SonarContent.Build(state, ownsVolume));
-        if (SonarContent.BuildPresets(state) is { } presets)
-            _context.Publish(presets);
-        else
-            _context.Remove(SonarContent.PresetsId);
+        _context!.Publish(SonarContent.Build(state, onSonar && view.VolumePage, view));
+        Show(SonarContent.PresetsId, SonarContent.BuildPresets(state, view));
+        Show(SonarContent.EqChannelsId, SonarContent.BuildEqChannels(state, view));
+        Show(SonarContent.MixesId, SonarContent.BuildMixes(state, view));
         PublishOutputs();
     }
 
-    private void PublishOutputs()
+    private void Show(string id, IslandContent? content)
     {
-        if (_ownsVolume && SonarContent.BuildOutputs(_state!, _routed) is { } outputs)
-            _context!.Publish(outputs);
+        if (content is not null)
+            _context!.Publish(content);
         else
-            _context!.Remove(SonarContent.OutputsId);
+            _context!.Remove(id);
     }
+
+    private void PublishOutputs() =>
+        Show(SonarContent.OutputsId, _onSonar && _view.Outputs ? SonarContent.BuildOutputs(_state!, _routed) : null);
 
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
@@ -334,33 +362,68 @@ internal sealed class SonarModule
     }
 
     public Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) =>
-        SendAsync(_ => SonarContent.SliderRequest(sliderId, value) is { } path ? [path] : [], state => SonarContent.WithSlider(state, sliderId, value), ct);
+        SendAsync(state => SonarContent.Request(state, sliderId, value) is { } path ? [path] : [], state => SonarContent.WithSlider(state, sliderId, value), ct);
 
     public async Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
-        if (contentId != SonarContent.OutputsId)
+        if (contentId == SonarContent.OutputsId && actionId == SonarContent.NextRouteId)
         {
-            await SendAsync(state => SonarContent.ActionRequest(actionId, state) is { } path ? [path] : [], state => SonarContent.WithAction(state, actionId), ct);
-        }
-        else if (actionId == SonarContent.NextRouteId)
-        {
-            await _gate.WaitAsync(ct);
-            try
+            await SelectAsync(() =>
             {
-                if (_state is null)
-                    return;
-                _routed = SonarContent.NextRoute(_state, _routed);
+                _routed = SonarContent.NextRoute(_state!, _routed);
                 PublishOutputs();
-            }
-            finally
-            {
-                _gate.Release();
-            }
+            }, ct);
         }
-        else
+        else if (contentId == SonarContent.OutputsId)
         {
             string? routed = _routed;
             await SendAsync(state => SonarContent.RouteRequests(state, routed, actionId), state => SonarContent.WithRoute(state, routed, actionId), ct);
+        }
+        else if (contentId == SonarContent.EqChannelsId)
+        {
+            await SelectAsync(() =>
+            {
+                if (actionId == SonarContent.EqMoreId)
+                {
+                    _eqPage++;
+                }
+                else if (actionId.StartsWith(SonarContent.EqChannelPrefix, StringComparison.Ordinal))
+                {
+                    _eqChannel = actionId[SonarContent.EqChannelPrefix.Length..];
+                    _eqPage = 0;
+                }
+                Publish(_state!);
+            }, ct);
+        }
+        else if (contentId == SonarContent.MixesId && actionId.StartsWith(SonarContent.MixPrefix, StringComparison.Ordinal))
+        {
+            await SelectAsync(() =>
+            {
+                string mix = actionId[SonarContent.MixPrefix.Length..];
+                if (StreamMix.IsMix(mix))
+                    _mix = mix;
+                Publish(_state!);
+            }, ct);
+        }
+        else
+        {
+            var view = _view;
+            await SendAsync(state => SonarContent.ActionRequest(actionId, state, view) is { } path ? [path] : [], state => SonarContent.WithAction(state, actionId, view), ct);
+        }
+    }
+
+    /// <summary>Yalnızca görünümü değiştiren seçim; Sonar'a bir şey yazılmaz.</summary>
+    private async Task SelectAsync(Action select, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (_state is not null)
+                select();
+        }
+        finally
+        {
+            _gate.Release();
         }
     }
 
@@ -370,10 +433,10 @@ internal sealed class SonarModule
         await _gate.WaitAsync(ct);
         try
         {
-            if (_state is not { Mode: SonarMode.Classic } state || request(state) is not { Count: > 0 } paths)
+            if (_state is not { } state || request(state) is not { Count: > 0 } paths)
                 return;
-            // Mod son okumadan sonra değişmiş olabilir; yayıncı modunda klasik kanala yazılmaz.
-            if (await _client.ReadModeAsync(ct) != SonarMode.Classic)
+            // Mod son okumadan sonra değişmiş olabilir; öbür kipin kanallarına yazılmaz.
+            if (await _client.ReadModeAsync(ct) != state.Mode)
             {
                 Wake();
                 return;

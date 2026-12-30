@@ -1,0 +1,14 @@
+{
+  "download.active": "Downloading",
+  "download.installed": "Installed",
+  "download.open": "Open downloads",
+  "download.updated": "Updated",
+  "free.from": "from {date}",
+  "free.news": "Free on Epic Games",
+  "free.newsText": "{games} · until {date}",
+  "free.open": "Open",
+  "free.owned": "In your library",
+  "free.store": "All free games",
+  "free.title": "Free on Epic Games",
+  "free.until": "until {date}"
+}

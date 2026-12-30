@@ -1,5 +1,12 @@
 {
   "count": "{count} indirme",
+  "steam.break": "{time} oldu, bir mola ver",
   "steam.downloading": "{size} iniyor",
+  "steam.finished": "İndirme bitti",
+  "steam.left": "~{time} kaldı",
+  "steam.open": "İndirmeleri aç",
+  "steam.played": "{time} oynadın",
+  "steam.playing": "Oyunda",
+  "steam.playingFor": "Oyunda · {time}",
   "steam.preparing": "Hazırlanıyor"
 }
