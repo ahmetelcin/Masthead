@@ -29,6 +29,10 @@ from a plugin is limited in size, number and speed; broken content is dropped, a
 **Plugin store.** The list of plugins is signed like updates, with the same offline key, and an older list is refused. A package is
 installed only if it matches its hash in that list. The ratings server has no part in this: it can't offer or change a plugin.
 
+**Temperature service.** Only if you turn on the processor's temperature in the Performance plugin. It's the one part that runs with system
+rights, so it takes no commands, files or settings: it publishes a single number that programs can only read. It's installed in a folder that
+needs administrator rights to change, and stops when Masthead closes. The driver's setup is checked against a hash built into the plugin.
+
 **Updates.** An update is installed only if its SHA-256 hash and Ed25519 signature match the public key built into the app, and the
 version inside the signed file is the one offered and newer than yours. The file is checked again right before it runs. So someone who takes over the download page can't install
 their own program, or bring back an old version. The private key is kept offline, encrypted, and not on GitHub.

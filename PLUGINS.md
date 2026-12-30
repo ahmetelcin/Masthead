@@ -13,7 +13,7 @@ The rule: anything that needs a specific brand or app is a plugin. Anything usef
 | **SteelSeries** (`sonar`) | Sonar channels, ChatMix, EQ, Arctis GameBuds battery; earbuds in the closed island |
 | **Performance** (`performance`) | FPS, temperatures, usage and power, over the game too; a report when a game ends. FPS needs a one-time permission; values it can't read itself come from MSI Afterburner when that is running |
 | **Counter-Strike 2** (`cs2`) | Score, economy, bomb and your last matches, from the game's own Game State Integration. Off until you press Connect, which writes one file to the game's `cfg` folder |
-| **League of Legends** (`lol`) | Score, KDA, gold and your last matches, from the Live Client Data the game opens on this PC. Not tested in a real match |
+| **League of Legends** (`lol`) | Score, KDA, gold and your last matches, from the Live Client Data the game opens on this PC. Not tested in a real match, and not in the store until it's registered with Riot Games |
 | **Claude Code** (`claude-code`) | Claude's answer when it arrives, a reply from the island, permission questions. Off until you press Connect, which adds hooks to `~/.claude/settings.json` |
 
 SteelSeries replaces the volume page only while GG is running, Sonar is in classic mode and the default output is Sonar's

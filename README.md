@@ -37,7 +37,11 @@ Some parts are plugins, because they need a specific brand or app. Install them 
 |---|---|
 | SteelSeries | Arctis GameBuds battery. Sonar channels, mute, ChatMix and favorite media EQ presets (classic mode) |
 | G-Helper | Power mode, temperatures and fans on ASUS laptops, and a button for the next mode |
-| Steam | The game Steam is downloading |
+| Steam | Your games to pin and start, downloads with speed and time left, and the game you're playing |
+| Epic Games | Your games to pin and start, finished downloads and the week's free game |
+| Performance | FPS, temperatures, usage and power, over games too, and a report when a game ends. FPS needs a one-time permission; the processor's temperature is optional and installs a driver |
+| Counter-Strike 2 | Score, economy, bomb and your last matches, from the game's own Game State Integration |
+| Claude Code | Claude's answers, a reply box and permission questions |
 | Taskbar progress | Apps that show a percentage on the taskbar |
 
 Plugins run inside the island and can do anything it can, so they stay off until you turn them on. If a plugin's files change
@@ -110,7 +114,8 @@ videos in your browser aren't sent.
 **Run anyway**. Download it only from this repository's releases.
 
 To uninstall, use **Installed apps** in Windows Settings. The Windows notification sounds, hidden Windows pop-ups and microphones
-that Masthead muted go back to how they were. You're asked whether to delete your settings and plugins too.
+that Masthead muted go back to how they were. You're asked whether to delete your settings and plugins too, and
+whether to remove the temperature service if you installed it with the Performance plugin.
 
 ## Updates
 
@@ -174,5 +179,5 @@ See [SECURITY.md](SECURITY.md) for what is and isn't protected.
 
 [MIT](LICENSE). Packages are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Masthead isn't affiliated with, or endorsed by, Spotify, SteelSeries, ASUS, Google, Apple or Microsoft. Their names are
+Masthead isn't affiliated with, or endorsed by, Spotify, SteelSeries, ASUS, Google, Apple, Microsoft, Valve, Epic Games or Anthropic. Their names are
 trademarks of their owners.

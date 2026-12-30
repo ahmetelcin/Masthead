@@ -175,7 +175,8 @@ static bool IsInsideGitRepository(string path)
 {
     for (var folder = Path.GetDirectoryName(path); folder is not null; folder = Path.GetDirectoryName(folder))
     {
-        if (Directory.Exists(Path.Combine(folder, ".git")))
+        // A file in a linked worktree.
+        if (Path.Exists(Path.Combine(folder, ".git")))
             return true;
     }
 

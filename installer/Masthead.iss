@@ -78,6 +78,8 @@ Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 [CustomMessages]
 en.StillOpen=Masthead couldn't be closed. Close it from the tray icon, then try again.
 tr.StillOpen=Masthead kapatılamadı. Tray simgesinden kapatıp yeniden dene.
+en.Newer=A newer version of Masthead (%1) is already installed.%n%nDo you want to go back to %2? Some of your settings may be lost.
+tr.Newer=Masthead'in daha yeni bir sürümü (%1) zaten kurulu.%n%n%2 sürümüne dönmek istiyor musun? Bazı ayarların kaybolabilir.
 en.DeleteData=Do you also want to delete your settings and plugins?%n%nIf you choose No, they're still there when you install Masthead again.
 tr.DeleteData=Ayarların ve eklentilerin de silinsin mi?%n%nHayır dersen Masthead'i yeniden kurduğunda yerinde olurlar.
 en.RemoveSensor=Do you also want to remove Masthead Sensor, the service that reads the processor's temperature?%n%nOnly Masthead uses it. Windows will ask for administrator approval.
@@ -138,6 +140,23 @@ begin
   Result := not CheckForMutexes('Local\{#Id}');
   if Result and (I > 0) then
     Sleep(300);
+end;
+
+{ An old installer that was still in the downloads folder must not replace a newer version unnoticed. }
+function InitializeSetup: Boolean;
+var
+  Folder, Shown: String;
+  Own, Found: Int64;
+begin
+  Result := True;
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Id}_is1', 'InstallLocation', Folder)
+    and GetPackedVersion(AddBackslash(Folder) + 'Masthead.exe', Found) and StrToVersion('{#Version}', Own) and (ComparePackedVersion(Found, Own) > 0) then begin
+    Shown := VersionToStr(Found);
+    { 1.0.4.0 is written as 1.0.4 }
+    if Copy(Shown, Length(Shown) - 1, 2) = '.0' then
+      Shown := Copy(Shown, 1, Length(Shown) - 2);
+    Result := SuppressibleMsgBox(FmtMessage(CustomMessage('Newer'), [Shown, '{#Short}']), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, {#Answer}) = IDYES;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

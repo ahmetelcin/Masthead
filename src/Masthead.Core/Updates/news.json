@@ -2,29 +2,29 @@
   "version": "1.0.4",
   "texts": {
     "en": {
-      "title": "Your own home screens and apps on the island",
+      "title": "Your own home screens, new plugins, and FPS over your games",
       "items": [
         { "glyph": "\uE80F", "title": "Home screens of your own", "text": "Lay out the big island on a grid, resize the cards and scroll down as far as you like. You can have several home screens." },
         { "glyph": "\uECAA", "title": "Your apps on the island", "text": "Pick your favorite apps and open them from the island." },
+        { "glyph": "\uE9D9", "title": "Performance plugin", "text": "FPS, temperatures, usage and power of your PC, over games too, and a report when a game ends. Afterburner isn't needed." },
+        { "glyph": "\uE7FC", "title": "Counter-Strike 2, Epic Games and Claude Code", "text": "Three more new plugins in the store: your match, your Epic games and the week's free one, and Claude's answers with a reply box." },
+        { "glyph": "\uE9E9", "title": "Fuller plugins", "text": "Steam lists and starts your games and shows download speed. G-Helper, SteelSeries and Taskbar progress show more, with settings in tabs." },
         { "glyph": "\uE7F4", "title": "Quicker between screens", "text": "The island follows the mouse sooner. You choose how fast: calm, fast or instant." },
-        { "glyph": "\uE7FC", "title": "Tables over games", "text": "A plugin can show a small table over a game. You choose its screen and corner, and clicks go through it." },
-        { "glyph": "\uE9E9", "title": "Tidier plugin settings", "text": "Settings of a plugin can be split into tabs and offer choices, not only switches." },
-        { "glyph": "\uE8BD", "title": "Icons and long texts", "text": "A plugin can put its icon in the closed island and show long texts that scroll." },
-        { "glyph": "\uE896", "title": "What's new", "text": "Updates now tell you what they bring, before and after you install them." },
-        { "glyph": "\uEA8F", "title": "Update alert after hiding", "text": "If a new version comes out while the island is hidden, you hear about it as soon as the island is back." }
+        { "glyph": "\uE713", "title": "Settings that answer at once", "text": "The first click in the settings no longer gets lost, and what you change shows on the island right away." },
+        { "glyph": "\uE896", "title": "What's new", "text": "Updates now tell you what they bring, before and after you install them." }
       ]
     },
     "tr": {
-      "title": "Kendi ana ekranların ve uygulamaların adada",
+      "title": "Kendi ana ekranların, yeni eklentiler ve oyunun üstünde FPS",
       "items": [
         { "glyph": "\uE80F", "title": "Kendi ana ekranların", "text": "Büyük adayı ızgarada dilediğin gibi diz, kartları büyüt, aşağıya doğru istediğin kadar ekle. Birden fazla ana ekranın olabilir." },
         { "glyph": "\uECAA", "title": "Uygulamaların adada", "text": "Sevdiğin uygulamaları seç, adadan tek tıkla aç." },
+        { "glyph": "\uE9D9", "title": "Performans eklentisi", "text": "FPS, sıcaklık, kullanım ve güç tüketimi, oyunların üstünde de; oyun bitince kısa bir rapor. Afterburner gerekmez." },
+        { "glyph": "\uE7FC", "title": "Counter-Strike 2, Epic Games ve Claude Code", "text": "Mağazada üç yeni eklenti daha: maçın, Epic oyunların ve haftanın ücretsiz oyunu, Claude'un yanıtları ve cevap kutusu." },
+        { "glyph": "\uE9E9", "title": "Daha dolu eklentiler", "text": "Steam oyunlarını listeler, açar ve indirme hızını gösterir. G-Helper, SteelSeries ve Görev çubuğu daha çok şey gösterir; ayarları sekmeli." },
         { "glyph": "\uE7F4", "title": "Ekranlar arasında daha hızlı", "text": "Ada fareyi daha çabuk takip eder. Hızını sen seçersin: sakin, hızlı veya anında." },
-        { "glyph": "\uE7FC", "title": "Oyunun üstünde tablolar", "text": "Eklentiler oyunun üstünde küçük bir tablo gösterebilir. Ekranını ve köşesini sen seçersin, tıklamalar içinden geçer." },
-        { "glyph": "\uE9E9", "title": "Derli toplu eklenti ayarları", "text": "Eklentilerin ayarları sekmelere ayrılabilir; aç/kapa dışında seçenekler de olabilir." },
-        { "glyph": "\uE8BD", "title": "Simgeler ve uzun yazılar", "text": "Eklentiler kapalı adaya simgelerini koyabilir, uzun yazıları kaydırarak okutabilir." },
-        { "glyph": "\uE896", "title": "Yenilikler", "text": "Güncellemeler ne getirdiğini kurmadan önce de kurduktan sonra da gösterir." },
-        { "glyph": "\uEA8F", "title": "Gizliyken çıkan sürüm", "text": "Ada gizliyken yeni sürüm çıkarsa ada geri gelir gelmez haber verilir." }
+        { "glyph": "\uE713", "title": "Hemen karşılık veren ayarlar", "text": "Ayarlardaki ilk tıklama artık kaybolmaz, değiştirdiğin şey adada hemen görünür." },
+        { "glyph": "\uE896", "title": "Yenilikler", "text": "Güncellemeler ne getirdiğini kurmadan önce de kurduktan sonra da gösterir." }
       ]
     }
   }
