@@ -170,6 +170,7 @@ internal sealed class Overlays
     private readonly IslandScreens _screens;
     private readonly Func<ContentKey, OverlayPlace> _place;
     private readonly SortedDictionary<string, (ContentKey Key, IslandOverlay Overlay, OverlayWindow? Window)> _shown = new(StringComparer.Ordinal);
+    private bool _hidden;
 
     public Overlays(IslandScreens screens, Func<ContentKey, OverlayPlace> place)
     {
@@ -200,6 +201,15 @@ internal sealed class Overlays
         Arrange();
     }
 
+    /// <summary>Hepsini gizler, yeniden çağrılınca getirir. Görünen tablo yokken gizlemez; sonraki oyunda çıkmaması şaşırtırdı.</summary>
+    public void ToggleHidden()
+    {
+        if (!_hidden && !_shown.Values.Any(s => s.Window is { IsVisible: true }))
+            return;
+        _hidden = !_hidden;
+        Arrange();
+    }
+
     /// <summary>Yeri, ekranı veya görünürlüğü değişmiş olabilenleri yerleştirir.</summary>
     public void Arrange()
     {
@@ -207,7 +217,7 @@ internal sealed class Overlays
         foreach (var (id, (key, overlay, open)) in _shown.ToArray())
         {
             var place = _place(key);
-            if (overlay.OnlyInGame && !_screens.AnyBlocked || place.Pick(_screens.Available, _screens.Blocked, _screens.HomeId) is not { } screen)
+            if (_hidden || overlay.OnlyInGame && !_screens.AnyBlocked || place.Pick(_screens.Available, _screens.Blocked, _screens.HomeId) is not { } screen)
             {
                 open?.Hide();
                 continue;

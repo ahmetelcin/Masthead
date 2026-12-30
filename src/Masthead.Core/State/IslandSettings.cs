@@ -73,6 +73,9 @@ public sealed record IslandSettings(
     /// <summary>Adayı gizleyip gösteren kısayol; <c>null</c> ise kapalı.</summary>
     public Shortcut? Shortcut { get; init; } = Shortcut.Default;
 
+    /// <summary>Oyun üstü tabloları gizleyip gösteren kısayol; <c>null</c> ise kapalı.</summary>
+    public Shortcut? OverlayShortcut { get; init; }
+
     public static IslandSettings Empty { get; } = new([], null, []);
 
     /// <summary>Dosya biçimi; alanlar eksik olabilir.</summary>
@@ -88,7 +91,7 @@ public sealed record IslandSettings(
         string? Theme = null, bool KeepThemeColor = false, string? Opacity = null, string? Corners = null, bool VolumeInGames = false, bool NoticesInGames = false,
         bool BrightnessInGames = false, bool NoticesOnlyInGame = false, bool BusyInGames = false, int MaxFps = 0, bool NoBlur = false, bool NoShadow = false,
         string?[]? PluginOptionsOn = null, Dictionary<string, string?>? PluginChoices = null, Dictionary<string, Place?>? OverlayPlaces = null,
-        string? FollowSpeed = null, HomeSaved?[]? Homes = null, Key?[]? SharedCards = null, PinSaved?[]? Apps = null);
+        string? FollowSpeed = null, HomeSaved?[]? Homes = null, Key?[]? SharedCards = null, PinSaved?[]? Apps = null, string? OverlayShortcut = null);
 
     private sealed record HomeSaved(string? Id, string? Name, string? Glyph, TileSaved?[]? Tiles);
 
@@ -146,7 +149,7 @@ public sealed record IslandSettings(
         FollowSpeed: Screen.Speed.ToString(),
         Homes: Homes.Layouts.Count == 0 ? null : [.. Homes.Layouts.Select(l => new HomeSaved(l.Id, l.Name, l.Glyph, [.. l.Tiles.Select(t => new TileSaved(t.Page.ModuleId, t.Page.ContentId, t.Width, t.Height))]))],
         SharedCards: Homes.Shared.Count == 0 ? null : Keys(Homes.Shared),
-        Apps: Apps.Count == 0 ? null : [.. Apps.Select(a => new PinSaved(a.Name, a.Target))]), Format);
+        Apps: Apps.Count == 0 ? null : [.. Apps.Select(a => new PinSaved(a.Name, a.Target))], OverlayShortcut: OverlayShortcut?.ToString()), Format);
 
     private static HomeScreens ReadHomes(HomeSaved?[]? homes, Key?[]? shared) => new(
         [.. (homes ?? []).Where(h => !string.IsNullOrEmpty(h?.Id)).DistinctBy(h => h!.Id).Select(h => new HomeLayout(h!.Id!, h.Name, h.Glyph is { Length: 1 } ? h.Glyph : HomeLayout.DefaultGlyph,
@@ -218,6 +221,7 @@ public sealed record IslandSettings(
                         PassKey = ReadName(saved.PassKey, State.PassKey.Ctrl),
                         Motion = ReadName(saved.Motion, MotionMode.Windows),
                         Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,
+                        OverlayShortcut = saved.OverlayShortcut is { } overlayKeys ? Shortcut.Parse(overlayKeys) : null,
                     }
                 : null;
         }

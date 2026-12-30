@@ -481,6 +481,8 @@
   "overlay.Bottom": "Alt",
   "overlay.BottomRight": "Sağ alt",
   "overlay.note": "Fare içinden geçer, oyuna hiçbir şey eklenmez. Tam ekran (exclusive) oyunların üstünde görünmez; oyunda kenarlıksız pencereyi seç.",
+  "overlay.shortcut": "Oyun üstü tabloları gizleme kısayolu",
+  "overlay.shortcutNote": "Oyundayken bütün tabloları gizler, yeniden basınca getirir. Ekranda bir tablo varken çalışır.",
   "store.details": "Ayrıntılar",
   "programs.noPlugins": "Henüz eklenti yok.",
   "programs.newPlugin": "Yeni eklenti, sen açana kadar çalışmaz.",

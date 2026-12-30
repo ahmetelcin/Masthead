@@ -47,6 +47,15 @@ public class InputTests
         Assert.Equal(Shortcut.Default, IslandSettings.Parse("""{"shortcut":"bozuk"}""")!.Shortcut);
     }
 
+    [Fact]
+    public void Overlay_shortcut_is_off_until_chosen()
+    {
+        Assert.Null(IslandSettings.Parse("{}")!.OverlayShortcut);
+        Assert.Null(IslandSettings.Parse("""{"overlayShortcut":"bozuk"}""")!.OverlayShortcut);
+        var saved = IslandSettings.Parse((IslandSettings.Empty with { OverlayShortcut = Shortcut.Parse("Ctrl+F10") }).Serialize())!;
+        Assert.Equal(("Ctrl + F10", Shortcut.Default), (saved.OverlayShortcut!.ToString(), saved.Shortcut));
+    }
+
     [Theory]
     [InlineData(PassKey.Ctrl, true, false, false, true)]
     [InlineData(PassKey.Ctrl, true, true, false, false)] // AltGr

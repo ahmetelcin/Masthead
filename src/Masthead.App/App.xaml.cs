@@ -226,8 +226,10 @@ public partial class App : System.Windows.Application
         Quality.Set(settings.Quality);
         Quality.Changed += screens.Refresh;
         Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));
-        var hotKey = new HotKey(HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!, settings.Shortcut,
-            register: test is null || test.Contains("hotkey"), state.ToggleHidden);
+        var keyWindow = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
+        bool useKeys = test is null || test.Contains("hotkey");
+        var hotKey = new HotKey(keyWindow, 1, settings.Shortcut, useKeys, state.ToggleHidden);
+        var overlayKey = new HotKey(keyWindow, 2, settings.OverlayShortcut, useKeys, overlays.ToggleHidden);
 
         var drops = new FileDrops();
         void Attach(IslandController island) => drops.Attach(island.Window, state, ShelfContent.Page,
@@ -352,7 +354,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, OverlayShortcut = overlayKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
@@ -361,6 +363,7 @@ public partial class App : System.Windows.Application
             Passing.Changed += _save;
             Looks.Changed += _save;
             hotKey.Changed += _save;
+            overlayKey.Changed += _save;
             screens.Changed += _save;
             clips.Changed += _save;
             pins.Changed += _save;
@@ -378,7 +381,7 @@ public partial class App : System.Windows.Application
             state.PanelChanged += open => { if (!open) _save(); };
         }
         _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
-            new StoreLinks(store, account, plugins, switches, pluginOptions, screens, state, OpenPage, language.Restart))
+            new StoreLinks(store, account, plugins, switches, pluginOptions, overlayKey, screens, state, OpenPage, language.Restart))
             { ShowActivated = test is null, OnMainScreen = test is not null };
         switches.StartEnabled();
         WarmSettings();

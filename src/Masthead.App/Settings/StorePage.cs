@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Masthead.App.Logging;
 using Masthead.App.Island;
+using Masthead.App.Platform;
 using Masthead.App.Store;
 using Masthead.Core.Display;
 using Masthead.Core.Languages;
@@ -21,8 +22,9 @@ using static Masthead.App.Settings.SettingsParts;
 namespace Masthead.App.Settings;
 
 /// <summary>Sayfanın çalışan adayla bağı.</summary>
+/// <param name="OverlayKey">Oyun üstü tabloları gizleyip gösteren kısayol.</param>
 /// <param name="Restart">Bekleyen güncelleme ve kaldırmalar için adayı yeniden açar.</param>
-internal sealed record StoreLinks(PluginStore Store, StoreAccount Account, PluginList Plugins, ModuleSwitches Switches, PluginOptions Options, IslandScreens Screens, IslandStateMachine State, Action<Uri> OpenPage, Action Restart)
+internal sealed record StoreLinks(PluginStore Store, StoreAccount Account, PluginList Plugins, ModuleSwitches Switches, PluginOptions Options, HotKey OverlayKey, IslandScreens Screens, IslandStateMachine State, Action<Uri> OpenPage, Action Restart)
 {
     private const string Site = "https://ahmetelcin.github.io/Masthead/";
 
@@ -186,7 +188,9 @@ internal sealed class StorePage : StackPanel
             Chips(overlay.Name, where, chosen, to => Move(p => to with { Position = p.Position })),
             Label(Texts.Get("overlay.position")),
             Chips(overlay.Name, Enum.GetValues<OverlayPosition>().Select(p => (p, Texts.Get($"overlay.{p}"))), place.Position, to => Move(p => p with { Position = to })),
-            Note(Texts.Get("overlay.note")));
+            Note(Texts.Get("overlay.note")),
+            Label(Texts.Get("overlay.shortcut")),
+            new ShortcutField(_links.OverlayKey, Texts.Get("overlay.shortcut"), Texts.Get("overlay.shortcutNote")));
     }
 
     // Mağaza

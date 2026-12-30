@@ -12,13 +12,16 @@ namespace Masthead.App.Settings;
 internal sealed class ShortcutField : StackPanel
 {
     private readonly HotKey _hotKey;
+    private readonly string _name, _about;
     private readonly Button _keys, _remove;
     private readonly TextBlock _note = Note("");
     private bool _waiting;
 
-    public ShortcutField(HotKey hotKey)
+    /// <param name="name">Ekran okuyucunun söylediği ad.</param>
+    /// <param name="about">Kısayolun ne yaptığı.</param>
+    public ShortcutField(HotKey hotKey, string name, string about)
     {
-        _hotKey = hotKey;
+        (_hotKey, _name, _about) = (hotKey, name, about);
         _keys = TextButton("", () => Wait(true));
         _remove = TextButton(Texts.Get("shortcut.remove"), () =>
         {
@@ -74,8 +77,8 @@ internal sealed class ShortcutField : StackPanel
     private void Show()
     {
         _keys.Content = _waiting ? Texts.Get("shortcut.waiting") : _hotKey.Shortcut?.ToString() ?? Texts.Get("shortcut.choose");
-        AutomationProperties.SetName(_keys, $"{Texts.Get("general.shortcut")}: {_keys.Content}");
+        AutomationProperties.SetName(_keys, $"{_name}: {_keys.Content}");
         _remove.Visibility = _hotKey.Shortcut is null || _waiting ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
-        _note.Text = _waiting ? Texts.Get("shortcut.waitingNote") : _hotKey.IsTaken ? Texts.Get("shortcut.taken") : Texts.Get("shortcut.note");
+        _note.Text = _waiting ? Texts.Get("shortcut.waitingNote") : _hotKey.IsTaken ? Texts.Get("shortcut.taken") : _about;
     }
 }

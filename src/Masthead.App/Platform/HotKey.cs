@@ -5,23 +5,25 @@ using Masthead.Core.State;
 
 namespace Masthead.App.Platform;
 
-/// <summary>Adayı gizleyip gösteren klavye kısayolu; hangi program önde olursa olsun çalışır.</summary>
+/// <summary>Klavye kısayolu; hangi program önde olursa olsun çalışır.</summary>
 internal sealed partial class HotKey
 {
-    private const int Pressed = 0x0312, Id = 1;
+    private const int Pressed = 0x0312;
     private const uint NoRepeat = 0x4000;
 
     private readonly nint _window;
+    private readonly int _id;
     private readonly bool _register;
     private bool _registered, _paused;
 
     /// <param name="register">Denemede <c>false</c>: açık olan asıl adanın kısayoluyla çakışmasın.</param>
-    public HotKey(HwndSource window, Shortcut? shortcut, bool register, Action pressed)
+    /// <param name="id">Aynı penceredeki her kısayolda farklı.</param>
+    public HotKey(HwndSource window, int id, Shortcut? shortcut, bool register, Action pressed)
     {
-        (_window, _register, Shortcut) = (window.Handle, register, shortcut);
+        (_window, _id, _register, Shortcut) = (window.Handle, id, register, shortcut);
         window.AddHook((nint _, int msg, nint wParam, nint _, ref bool handled) =>
         {
-            if (msg == Pressed && wParam == Id)
+            if (msg == Pressed && wParam == _id)
             {
                 handled = true;
                 pressed();
@@ -58,11 +60,11 @@ internal sealed partial class HotKey
     private void Register()
     {
         if (_registered)
-            UnregisterHotKey(_window, Id);
+            UnregisterHotKey(_window, _id);
         _registered = IsTaken = false;
         if (Shortcut is not { } shortcut || _paused || !_register)
             return;
-        _registered = RegisterHotKey(_window, Id, (uint)shortcut.Modifiers | NoRepeat, (uint)shortcut.Key);
+        _registered = RegisterHotKey(_window, _id, (uint)shortcut.Modifiers | NoRepeat, (uint)shortcut.Key);
         IsTaken = !_registered;
         if (IsTaken)
             FileLog.Write("shortcut", $"Another program uses {shortcut}");

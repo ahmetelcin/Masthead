@@ -226,6 +226,6 @@ internal sealed partial class SettingsWindow
             Fact("\uE71D", Texts.Get("setup.running"), programs.Length == 0 ? Texts.Get("clip.noPrograms") : string.Join(", ", programs)),
             Tiles(1, [new SettingsTile(Texts.Get("general.autostart"), "\uE7E8", AutoStart.IsEnabled, SetAutoStart) { Note = Texts.Get("setup.autostartNote") }]),
             Heading(Texts.Get("general.shortcut")),
-            new ShortcutField(_hotKey));
+            new ShortcutField(_hotKey, Texts.Get("general.shortcut"), Texts.Get("shortcut.note")));
     }
 }

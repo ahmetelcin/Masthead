@@ -489,6 +489,8 @@
   "overlay.Bottom": "Bottom",
   "overlay.BottomRight": "Bottom right",
   "overlay.note": "The mouse goes through it, and nothing is added to the game. It can't be seen over games in exclusive full screen; choose borderless there.",
+  "overlay.shortcut": "Shortcut to hide and show tables over games",
+  "overlay.shortcutNote": "Hides every table over games and brings them back, from any game. It works once a table is on screen.",
   "store.details": "Details",
   "programs.noPlugins": "No plugins yet.",
   "programs.newPlugin": "A new plugin doesn't run until you turn it on.",

@@ -79,7 +79,7 @@ screen and position:
 ```
 
 It's an ordinary window that stays on top: it doesn't touch the game, takes no clicks and no focus, and so can't be seen over a game in
-exclusive full screen. A plugin can show 4 overlays of 8 rows.
+exclusive full screen. A plugin can show 4 overlays of 8 rows. The user can choose a shortcut that hides and shows them all.
 Set `Graph` on a row to draw a line under it: up to 240 values from 0 (bottom) to 1 (top), oldest first. Keep the number of values the
 same so that it scrolls. Pages don't draw it.
 

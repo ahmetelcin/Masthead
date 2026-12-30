@@ -413,7 +413,7 @@ internal sealed partial class SettingsWindow : Window
         Heading(Texts.Get("general.language")),
         LanguageSection(),
         Heading(Texts.Get("general.shortcut")),
-        new ShortcutField(_hotKey),
+        new ShortcutField(_hotKey, Texts.Get("general.shortcut"), Texts.Get("shortcut.note")),
         Heading(Texts.Get("general.passKey")),
         Chips(Texts.Get("general.passKey"), [(PassKey.Ctrl, "Ctrl"), (PassKey.Alt, "Alt"), (PassKey.Shift, "Shift"), (PassKey.Off, Texts.Get("general.passKeyOff"))], Passing.Key, Passing.Set),
         Note(Texts.Get("general.passKeyNote")),
