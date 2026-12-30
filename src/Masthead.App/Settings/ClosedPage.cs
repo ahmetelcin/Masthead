@@ -91,50 +91,94 @@ internal sealed class ClosedPage : StackPanel
     {
         var face = _state.Preview(Layout);
         SlotFace?[] faces = [face.Left, face.Center, face.Right];
-        ClosedSlot[] kinds = [.. Layout.All];
+        var parts = Layout.Parts;
         for (int i = 0; i < _slots.Length; i++)
         {
-            string name = ClosedSlots.Name(kinds[i]);
+            string name = parts[i].Slots.Count == 0 ? ClosedSlots.Name(ClosedSlot.Empty) : string.Join(" · ", parts[i].Slots.Select(ClosedSlots.Name));
             AutomationProperties.SetName(_slots[i], $"{Places[i]}: {name}");
             _slots[i].Content = Face(faces[i], name);
         }
     }
 
-    /// <summary>Üstte o anki bilgi, altında ne olduğu; bilgi yoksa yalnızca ad.</summary>
-    private StackPanel Face(SlotFace? face, string name)
+    /// <summary>Üstte o an görünenler, altında seçilenler; bilgi yoksa yalnızca adlar.</summary>
+    private StackPanel Face(SlotFace? first, string name)
     {
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        if (face is { Slot: not ClosedSlot.Bars } && (face.Text is not null || face.Icon is not null))
+        var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var faces = (first?.Row() ?? []).Where(f => f.Slot != ClosedSlot.Bars && (f.Text is not null || f.Icon is not null)).ToList();
+        foreach (var face in faces)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            double before = line.Children.Count > 0 ? 7 : 0;
             if (face.Icon is not null)
             {
-                var icon = new IconBox(_view, face.Slot == ClosedSlot.Cover ? 20 : 13, face.Slot == ClosedSlot.Cover ? 5 : 0) { Margin = new Thickness(0, 0, face.Text is null ? 0 : 5, 0) };
+                var icon = new IconBox(_view, face.Slot == ClosedSlot.Cover ? 20 : 13, face.Slot == ClosedSlot.Cover ? 5 : 0) { Margin = new Thickness(before, 0, face.Text is null ? 0 : 5, 0) };
                 icon.Set(face.Icon, Brushes.White);
                 line.Children.Add(icon);
+                before = 0;
             }
             if (face.Text is not null)
-                line.Children.Add(new TextBlock { Text = face.Text, FontWeight = FontWeights.SemiBold, MaxWidth = 95, TextTrimming = TextTrimming.CharacterEllipsis });
+                line.Children.Add(new TextBlock { Text = face.Text, FontWeight = FontWeights.SemiBold, MaxWidth = 95 / faces.Count, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(before, 0, 0, 0) });
+        }
+        if (line.Children.Count > 0)
             stack.Children.Add(line);
-            stack.Children.Add(new TextBlock { Text = name, FontSize = 11, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Center });
-        }
-        else
+        stack.Children.Add(new TextBlock
         {
-            stack.Children.Add(new TextBlock { Text = name, Opacity = 0.8 });
-        }
+            Text = name,
+            FontSize = line.Children.Count > 0 ? 11 : 13.5,
+            Opacity = line.Children.Count > 0 ? 0.65 : 0.8,
+            MaxWidth = 122,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        });
         return stack;
     }
 
     private void ShowChoices()
     {
-        var layout = Layout;
+        var part = Layout.Parts[_place];
         _heading.Text = _place switch { 0 => Texts.Get("closed.leftHeading"), 1 => Texts.Get("closed.centerHeading"), _ => Texts.Get("closed.rightHeading") };
-        _choices.Content = SettingsParts.Chips(Places[_place],
-            Enum.GetValues<ClosedSlot>().Where(s => _music || !ClosedSlots.NeedsMusic(s)).Select(s => (s, ClosedSlots.Name(s))),
-            layout.All.ElementAt(_place), slot =>
+        ClosedSlot[] all = [.. Enum.GetValues<ClosedSlot>().Where(s => _music || !ClosedSlots.NeedsMusic(s))];
+        var list = new StackPanel { Children = { SettingsParts.Chips(Places[_place], all.Select(s => (s, ClosedSlots.Name(s))), part.First, slot => Set(part.WithFirst(slot))) } };
+        if (part.First != ClosedSlot.Empty)
+        {
+            string more = Texts.Get("closed.more"), together = Texts.Get("closed.together");
+            var chosen = part.More.ToList();
+            var chips = new WrapPanel { Margin = new Thickness(4, 0, 0, 0) };
+            foreach (var slot in all.Where(s => s != ClosedSlot.Empty && s != part.First))
             {
-                var next = _place switch { 0 => layout with { Left = slot }, 1 => layout with { Center = slot }, _ => layout with { Right = slot } };
-                _state.SetLayouts(_music ? _state.Layouts with { Music = next } : _state.Layouts with { Idle = next });
-            });
+                int order = chosen.IndexOf(slot) + 1;
+                string name = ClosedSlots.Name(slot);
+                var chip = new ToggleButton { Content = order > 0 ? $"{order}  {name}" : name, IsChecked = order > 0 };
+                chip.SetResourceReference(StyleProperty, "Chip");
+                AutomationProperties.SetName(chip, $"{more}: {name}");
+                chip.Click += (_, _) => Set(part.Toggle(slot));
+                chips.Children.Add(chip);
+            }
+            list.Children.Add(SettingsParts.Heading(more));
+            list.Children.Add(chips);
+            list.Children.Add(SettingsParts.Note(Texts.Get("closed.moreNote")));
+            if (chosen.Count > 0)
+            {
+                list.Children.Add(SettingsParts.Heading(together));
+                list.Children.Add(SettingsParts.Chips(together, Enumerable.Range(1, Math.Min(part.Slots.Count, SlotChoice.MaxTogether)).Select(n => (n, $"{n}")), part.Together, n => Set(part.WithTogether(n))));
+            }
+        }
+        // Her basışta yeniden kurulur; klavyeyle seçen aynı yerde kalsın.
+        int row = -1, focused = -1;
+        WrapPanel[] rows = [.. (_choices.Content as Panel)?.Children.OfType<WrapPanel>() ?? []];
+        for (int i = 0; i < rows.Length && focused < 0; i++)
+            (row, focused) = (i, rows[i].Children.OfType<UIElement>().ToList().FindIndex(c => c.IsKeyboardFocused));
+        _choices.Content = list;
+        if (focused < 0 || list.Children.OfType<WrapPanel>().ElementAtOrDefault(row) is not { } same || focused >= same.Children.Count)
+            return;
+        list.UpdateLayout();
+        same.Children[focused].Focus();
+    }
+
+    private void Set(SlotChoice choice)
+    {
+        var layout = Layout;
+        var next = _place switch { 0 => layout with { Left = choice }, 1 => layout with { Center = choice }, _ => layout with { Right = choice } };
+        _state.SetLayouts(_music ? _state.Layouts with { Music = next } : _state.Layouts with { Idle = next });
     }
 }

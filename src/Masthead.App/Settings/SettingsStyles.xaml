@@ -50,14 +50,14 @@
     </Style>
 
     <!-- Seçeneklerden biri. -->
-    <Style x:Key="Chip" TargetType="RadioButton">
+    <Style x:Key="Chip" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="White" />
         <Setter Property="Background" Value="#17FFFFFF" />
         <Setter Property="Margin" Value="0,0,7,7" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
+                <ControlTemplate TargetType="ToggleButton">
                     <Border Background="{TemplateBinding Background}" CornerRadius="15" Height="30" Padding="14,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>

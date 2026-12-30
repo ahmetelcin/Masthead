@@ -106,14 +106,22 @@ public sealed record IslandSettings(
 
     private sealed record App(string? Id, string? Name);
 
-    private sealed record Slots(string? Left, string? Center, string? Right)
+    /// <summary>Asıl seçimler; yedekleri tanımayan sürümler de okuyabilsin diye ayrı durur.</summary>
+    private sealed record Slots(string? Left, string? Center, string? Right, More? LeftMore = null, More? CenterMore = null, More? RightMore = null)
     {
         public static Slots? From(ClosedLayout? layout) => layout is null ? null
-            : new(layout.Left.ToString(), layout.Center.ToString(), layout.Right.ToString());
+            : new(layout.Left.First.ToString(), layout.Center.First.ToString(), layout.Right.First.ToString(), More.From(layout.Left), More.From(layout.Center), More.From(layout.Right));
 
         /// <summary>Tanınmayan bölüm varsayılana döner.</summary>
-        public ClosedLayout Read(ClosedLayout fallback) =>
-            new(ReadName(Left, fallback.Left), ReadName(Center, fallback.Center), ReadName(Right, fallback.Right));
+        public ClosedLayout Read(ClosedLayout fallback) => new(Read(Left, LeftMore, fallback.Left), Read(Center, CenterMore, fallback.Center), Read(Right, RightMore, fallback.Right));
+
+        private static SlotChoice Read(string? first, More? more, SlotChoice fallback) => ReadName(first, fallback.First) is var slot && slot == ClosedSlot.Empty ? slot
+            : new SlotChoice([slot, .. (more?.Slots ?? []).Select(s => ReadName(s, ClosedSlot.Empty))], more?.Together ?? 1);
+    }
+
+    private sealed record More(string?[]? Slots, int Together)
+    {
+        public static More? From(SlotChoice choice) => choice.Slots.Count < 2 ? null : new([.. choice.More.Select(s => s.ToString())], choice.Together);
     }
 
     private static T ReadName<T>(string? name, T fallback) where T : struct, Enum =>

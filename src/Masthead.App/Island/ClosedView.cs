@@ -12,7 +12,7 @@ public sealed class ClosedView
     private const double Padding = 13, Gap = 12, MaxTitle = 160;
 
     private readonly ContentView _view;
-    private readonly Slot?[] _slots;
+    private readonly Part?[] _slots;
     private readonly BadgeStrip _badges;
     private ClosedFace _face;
 
@@ -23,14 +23,14 @@ public sealed class ClosedView
         _badges = badges;
         _slots = [Create(face.Left), Create(face.Center), Create(face.Right)];
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = view.Theme.ClosedHeight, HorizontalAlignment = HorizontalAlignment.Center };
-        var shown = _slots.OfType<Slot>().ToArray();
+        var shown = _slots.OfType<Part>().ToArray();
         for (int i = 0; i < shown.Length; i++)
         {
             // Yuvarlak kapak hapın yuvarlak ucuna tam oturur.
             double round = (view.Theme.ClosedHeight - view.Theme.ClosedCover) / 2;
             shown[i].Element.Margin = new Thickness(
-                i > 0 ? Gap / 2 : shown[i].Kind == ClosedSlot.Cover ? round : Padding, 0,
-                i < shown.Length - 1 ? Gap / 2 : shown[i].Kind == ClosedSlot.Cover ? round : Padding, 0);
+                i > 0 ? Gap / 2 : shown[i].Items[0].Kind == ClosedSlot.Cover ? round : Padding, 0,
+                i < shown.Length - 1 ? Gap / 2 : shown[i].Items[^1].Kind == ClosedSlot.Cover ? round : Padding, 0);
             row.Children.Add(shown[i].Element);
         }
         if (shown.Length == 0)
@@ -58,7 +58,7 @@ public sealed class ClosedView
             return false;
         if (face == _face)
             return true;
-        if (face.Left?.Slot != _face.Left?.Slot || face.Center?.Slot != _face.Center?.Slot || face.Right?.Slot != _face.Right?.Slot)
+        if (!SameKinds(face.Left, _face.Left) || !SameKinds(face.Center, _face.Center) || !SameKinds(face.Right, _face.Right))
             return false;
         _face = face;
         Write(face);
@@ -79,9 +79,11 @@ public sealed class ClosedView
         right.Element.Width = width - Sides(right);
     }
 
-    private static double Sides(Slot slot) => slot.Element.Margin.Left + slot.Element.Margin.Right;
+    private static bool SameKinds(SlotFace? a, SlotFace? b) => (a?.Row() ?? []).Select(f => f.Slot).SequenceEqual((b?.Row() ?? []).Select(f => f.Slot));
 
-    private static double Outer(Slot slot)
+    private static double Sides(Part slot) => slot.Element.Margin.Left + slot.Element.Margin.Right;
+
+    private static double Outer(Part slot)
     {
         slot.Element.Width = double.NaN;
         slot.Element.InvalidateMeasure();
@@ -89,7 +91,33 @@ public sealed class ClosedView
         return slot.Element.DesiredSize.Width;
     }
 
-    private Slot? Create(SlotFace? face) => face is null ? null : new Slot(_view, face.Slot);
+    private Part? Create(SlotFace? face) => face is null ? null : new Part(_view, face);
+
+    /// <summary>Bir bölüm; içinde yan yana birden fazla bilgi durabilir.</summary>
+    private sealed class Part
+    {
+        public Part(ContentView view, SlotFace first)
+        {
+            Items = [.. first.Row().Select(f => new Slot(view, f.Slot))];
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var item in Items)
+            {
+                item.Element.Margin = new Thickness(item == Items[0] ? 0 : Gap, 0, 0, 0);
+                row.Children.Add(item.Element);
+            }
+            Element = new Border { Child = row };
+        }
+
+        public Slot[] Items { get; }
+
+        public Border Element { get; }
+
+        public void Set(SlotFace first)
+        {
+            foreach (var (item, face) in Items.Zip(first.Row()))
+                item.Set(face);
+        }
+    }
 
     private sealed class Slot
     {

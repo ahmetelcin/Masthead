@@ -23,6 +23,48 @@ public class ClosedSlotTests
 
     private static IslandContent Music(bool playing = true) => new("now", "Yalan", Icon: new("\uE8D6"), Layout: IslandLayout.Media, Playing: playing);
 
+    private static ContentEntry Facts(params (ClosedSlot Slot, string Text)[] facts) =>
+        new(new("m", "c"), new IslandContent("c", "", Facts: [.. facts.Select(f => new IslandFact(f.Slot, f.Text))]), 0);
+
+    private static string Row(SlotFace? face) => string.Join(" ", (face?.Row() ?? []).Select(f => f.Text));
+
+    [Fact]
+    public void Next_choice_takes_the_place_of_one_with_nothing_to_show()
+    {
+        var right = new SlotChoice([ClosedSlot.Earbuds, ClosedSlot.Laptop, ClosedSlot.Weather]);
+        var layout = new ClosedLayout(ClosedSlot.Empty, ClosedSlot.Time, right);
+        string Shown(ClosedLayout l, params (ClosedSlot, string)[] facts) => Row(ClosedSlots.Build(l, [Facts([(ClosedSlot.Time, "14:32"), .. facts])], null).Right);
+        Assert.Equal("%60", Shown(layout, (ClosedSlot.Earbuds, "%60"), (ClosedSlot.Laptop, "%80")));
+        Assert.Equal("%80", Shown(layout, (ClosedSlot.Laptop, "%80"), (ClosedSlot.Weather, "12°")));
+        Assert.Equal("", Shown(layout));
+        // İkisi birden: hazır olanlar yan yana gelir.
+        var two = layout with { Right = right.WithTogether(2) };
+        Assert.Equal("%60 %80", Shown(two, (ClosedSlot.Earbuds, "%60"), (ClosedSlot.Laptop, "%80"), (ClosedSlot.Weather, "12°")));
+        Assert.Equal("%60 12°", Shown(two, (ClosedSlot.Earbuds, "%60"), (ClosedSlot.Weather, "12°")));
+        // Yedek, başka bölümde görüneni tekrarlamaz; asıl seçim kullanıcınındır, tekrarlansa da görünür.
+        Assert.Equal("%60", Shown(two with { Left = ClosedSlot.Laptop }, (ClosedSlot.Earbuds, "%60"), (ClosedSlot.Laptop, "%80")));
+        Assert.Equal("14:32", Shown(layout with { Right = ClosedSlot.Time }));
+    }
+
+    [Fact]
+    public void Slot_choices_keep_their_order_and_limits()
+    {
+        SlotChoice choice = ClosedSlot.Earbuds;
+        choice = choice.Toggle(ClosedSlot.Weather).Toggle(ClosedSlot.Laptop).WithTogether(9);
+        Assert.Equal([ClosedSlot.Earbuds, ClosedSlot.Weather, ClosedSlot.Laptop], choice.Slots);
+        Assert.Equal(3, choice.Together);
+        Assert.Equal([ClosedSlot.Laptop, ClosedSlot.Weather], choice.WithFirst(ClosedSlot.Laptop).Slots);
+        choice = choice.Toggle(ClosedSlot.Weather);
+        Assert.Equal(new SlotChoice([ClosedSlot.Earbuds, ClosedSlot.Laptop], 2), choice);
+        Assert.Equal((SlotChoice)ClosedSlot.Empty, choice.WithFirst(ClosedSlot.Empty));
+        // Ayar dosyasından aynen döner; asıl seçimi eski sürüm de okur.
+        var closed = new ClosedLayouts(new(choice, ClosedSlot.Time, ClosedSlot.Empty), ClosedLayouts.Default.Music);
+        string json = (IslandSettings.Empty with { Closed = closed }).Serialize();
+        Assert.Equal(closed, IslandSettings.Parse(json)!.Closed);
+        Assert.Contains("\"left\": \"Earbuds\"", json, StringComparison.Ordinal);
+        Assert.Contains(ClosedSlot.Laptop, closed.Idle.All);
+    }
+
     private static (string?, string?, string?) Texts(ClosedFace f) => (f.Left?.Text, f.Center?.Text, f.Right?.Text);
 
     [Fact]

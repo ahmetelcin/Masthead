@@ -412,6 +412,9 @@
   "closed.when": "Ne zaman",
   "closed.idle": "Boşta",
   "closed.playing": "Müzik çalarken",
+  "closed.more": "Görünmüyorsa sırayla",
+  "closed.moreNote": "Seçtiğinin o an bilgisi yoksa, örneğin kulaklık kutudaysa, yerine sıradaki gelir. Birden fazla seçebilirsin; bastığın sırayla denenir.",
+  "closed.together": "Aynı anda en çok",
   "closed.reset": "Varsayılana dön",
 
   "lyrics.mode": "Şarkı sözü",

@@ -420,6 +420,9 @@
   "closed.when": "When",
   "closed.idle": "Idle",
   "closed.playing": "While music plays",
+  "closed.more": "If it has nothing to show, in this order",
+  "closed.moreNote": "When your choice has nothing to show, such as earbuds in their case, the next one takes its place. Pick as many as you like; they are tried in the order you press them.",
+  "closed.together": "At most at the same time",
   "closed.reset": "Back to default",
 
   "lyrics.mode": "Lyrics",
