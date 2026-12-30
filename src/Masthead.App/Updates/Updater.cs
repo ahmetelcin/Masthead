@@ -71,10 +71,10 @@ internal sealed class Updater
     public AppRelease? Found => IsAvailable && UpdateRules.ParseTag(_state.Tag) is { } found && found.Version > Current ? found with { News = _state.News } : null;
 
     /// <summary>Yeni sürümün getirdikleri; açıklamasında yoksa <c>null</c>.</summary>
-    public ReleaseNews? News => Found is { } found ? ReleaseNews.Parse(found.News, found.Version) : null;
+    public IReadOnlyList<ReleaseNews> News => Found is { } found ? ReleaseNews.Parse(found.News, found.Version, after: Current) : [];
 
     /// <summary>Çalışan sürümün getirdikleri.</summary>
-    public ReleaseNews? OwnNews => ReleaseNews.Parse(ReleaseNews.Own, Current);
+    public IReadOnlyList<ReleaseNews> OwnNews => ReleaseNews.Parse(ReleaseNews.Own, Current);
 
     public bool Busy { get; private set; }
 
@@ -83,7 +83,7 @@ internal sealed class Updater
 
     /// <summary>Büyük menüde gösterilecek; yoksa, ertelendiyse veya istenmiyorsa <c>null</c>.</summary>
     public UpdateOffer? Offer => Found is not { } found || !_downloading && (!Alerts || Mode == UpdateMode.Off || _state.IsPostponed(DateTimeOffset.Now)) ? null
-        : new(found.Version, _installStatus.Length > 0 ? _installStatus : News?.Title ?? Texts.Get("update.text"), _downloading);
+        : new(found.Version, _installStatus.Length > 0 ? _installStatus : News.FirstOrDefault()?.Title ?? Texts.Get("update.text"), _downloading);
 
     /// <summary>Ayarlarda görünen durum; söylenecek bir şey yoksa boş.</summary>
     public string Status { get; private set; } = "";
@@ -144,7 +144,7 @@ internal sealed class Updater
         if (_state.ShouldTell(Current))
         {
             Save(_state with { ToldTag = _state.TriedTag });
-            if (Alerts && OwnNews is { } news)
+            if (Alerts && OwnNews is [var news, ..])
                 Tell(Current, news);
         }
         await Task.Delay(_startDelay);
@@ -191,7 +191,7 @@ internal sealed class Updater
     /// <summary>Yeni sürümü sorar. Ada gizliyken sorulamaz; geri açılınca da çağrılır ki bir sonraki denetim beklenmesin.</summary>
     public void AskNow()
     {
-        if (Busy || _ready || Mode != UpdateMode.Ask || GameMode.Quiet || !Alerts || Found is not { } found || !_state.ShouldAsk(DateTimeOffset.Now) || !Ask(found.Version, News?.Title))
+        if (Busy || _ready || Mode != UpdateMode.Ask || GameMode.Quiet || !Alerts || Found is not { } found || !_state.ShouldAsk(DateTimeOffset.Now) || !Ask(found.Version, News.FirstOrDefault()?.Title))
             return;
         Save(_state with { AskedTag = _state.Tag, Asked = DateTimeOffset.Now });
     }

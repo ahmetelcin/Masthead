@@ -12,11 +12,12 @@ public sealed record NewsItem(string? Glyph, string Title, string Text);
 /// görünmeyen bir yorum olarak durur, böylece kurulmamış sürümünki de okunur. Yalnızca düz yazı olarak gösterilir.
 /// </summary>
 /// <param name="Title">Sürümü anlatan başlık.</param>
-public sealed partial record ReleaseNews(string Title, IReadOnlyList<NewsItem> Items)
+public sealed partial record ReleaseNews(Version Version, string Title, IReadOnlyList<NewsItem> Items)
 {
-    private const int MaxItems = 8, MaxTitle = 70, MaxText = 240, MaxJson = 20_000;
+    private const int MaxItems = 8, MaxTitle = 70, MaxText = 240, MaxJson = 20_000, MaxOlder = 20;
 
-    private sealed record Saved(string? Version, Dictionary<string, SavedTexts?>? Texts);
+    /// <param name="Older">Önceki sürümlerinki; arada atlanan sürüm varsa onlar da gösterilir. 1.0.4 bunu tanımaz, yok sayar.</param>
+    private sealed record Saved(string? Version, Dictionary<string, SavedTexts?>? Texts, Saved?[]? Older);
 
     private sealed record SavedTexts(string? Title, SavedItem?[]? Items);
 
@@ -33,22 +34,31 @@ public sealed partial record ReleaseNews(string Title, IReadOnlyList<NewsItem> I
         body is not null && Comment().Match(body) is { Success: true } match && match.Groups[1].Length <= MaxJson ? match.Groups[1].Value : null;
 
     /// <summary>Seçili dilde yoksa İngilizcesini verir.</summary>
-    /// <returns>Bozuksa, boşsa veya başka bir sürümünse <c>null</c>.</returns>
-    public static ReleaseNews? Parse(string? json, Version version)
+    /// <param name="after">Yalnızca bundan yeni sürümler; atlanan sürümlerinki de görünsün diye.</param>
+    /// <returns>En yenisi başta. Bozuksa veya başka bir sürümünse boş.</returns>
+    public static IReadOnlyList<ReleaseNews> Parse(string? json, Version version, Version? after = null)
     {
         try
         {
-            if (json is null || JsonSerializer.Deserialize<Saved>(json, JsonSerializerOptions.Web) is not { Texts: { } all } saved || UpdateRules.ParseTag(saved.Version)?.Version != version
-                || (all.GetValueOrDefault(Language.Code) ?? all.GetValueOrDefault(Language.Fallback)) is not { } texts || Clip(texts.Title, MaxTitle) is not { } title)
-                return null;
-            NewsItem[] items = [.. (texts.Items ?? []).OfType<SavedItem>().Where(i => !string.IsNullOrWhiteSpace(i.Title)).Take(MaxItems)
-                .Select(i => new NewsItem(i.Glyph is { Length: 1 } ? i.Glyph : null, Clip(i.Title, MaxTitle)!, Clip(i.Text, MaxText) ?? ""))];
-            return items.Length == 0 ? null : new(title, items);
+            if (json is null || JsonSerializer.Deserialize<Saved>(json, JsonSerializerOptions.Web) is not { } saved || Read(saved) is not { } first || first.Version != version)
+                return [];
+            return [first, .. (saved.Older ?? []).OfType<Saved>().Take(MaxOlder).Select(Read).OfType<ReleaseNews>()
+                .Where(n => n.Version < version && (after is null || n.Version > after)).DistinctBy(n => n.Version).OrderByDescending(n => n.Version)];
         }
         catch (JsonException)
         {
-            return null;
+            return [];
         }
+    }
+
+    private static ReleaseNews? Read(Saved saved)
+    {
+        if (saved.Texts is not { } all || UpdateRules.ParseTag(saved.Version)?.Version is not { } version
+            || (all.GetValueOrDefault(Language.Code) ?? all.GetValueOrDefault(Language.Fallback)) is not { } texts || Clip(texts.Title, MaxTitle) is not { } title)
+            return null;
+        NewsItem[] items = [.. (texts.Items ?? []).OfType<SavedItem>().Where(i => !string.IsNullOrWhiteSpace(i.Title)).Take(MaxItems)
+            .Select(i => new NewsItem(i.Glyph is { Length: 1 } ? i.Glyph : null, Clip(i.Title, MaxTitle)!, Clip(i.Text, MaxText) ?? ""))];
+        return items.Length == 0 ? null : new(version, title, items);
     }
 
     private static string? Clip(string? text, int max) =>

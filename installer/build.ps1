@@ -15,8 +15,17 @@ if ($LASTEXITCODE) { throw 'The installer could not be built.' }
 # The app reads what's new in a version from an invisible comment in its GitHub release.
 $notes = Join-Path $root 'artifacts\release-notes.md'
 if (Test-Path $notes) {
-    $news = Get-Content (Join-Path $root 'src\Masthead.Core\Updates\news.json') -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 9 -Compress -EscapeHandling EscapeNonAscii
+    # The app doesn't read a longer comment than 20,000 characters, so the oldest versions are left out first.
+    $all = Get-Content (Join-Path $root 'src\Masthead.Core\Updates\news.json') -Raw | ConvertFrom-Json -AsHashtable
+    do {
+        $news = ($all | ConvertTo-Json -Depth 12 -Compress -EscapeHandling EscapeNonAscii).Replace('>', '\u003e')
+        $fits = $news.Length -le 19500
+        if (-not $fits) {
+            if (@($all.older).Count -eq 0) { throw 'news.json is too long.' }
+            $all.older = @($all.older | Select-Object -SkipLast 1)
+        }
+    } until ($fits)
     $text = (Get-Content $notes -Raw) -replace '(?s)\s*<!--\s*news.*?-->', ''
-    Set-Content $notes ($text.TrimEnd() + "`n`n<!-- news " + $news.Replace('>', '\u003e') + " -->")
+    Set-Content $notes ($text.TrimEnd() + "`n`n<!-- news " + $news + " -->")
 }
 Get-Item (Join-Path $root 'artifacts\Masthead-Setup.exe') | Select-Object FullName, Length

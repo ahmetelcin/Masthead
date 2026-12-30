@@ -603,22 +603,26 @@ internal sealed partial class SettingsWindow : Window
     }
 
     /// <param name="page">Sürümün GitHub'daki sayfası; yeniliklerini uygulamanın okuyamadığı sürümde düğme onu açar.</param>
-    private void AddNews(StackPanel section, ReleaseNews? news, Uri? page)
+    private void AddNews(StackPanel section, IReadOnlyList<ReleaseNews> news, Uri? page)
     {
-        if (news is null)
+        if (news.Count == 0)
         {
             if (page is not null)
                 section.Children.Add(TextButton(Texts.Get("update.notes"), () => _openPage(page)));
             return;
         }
-        var list = Stack(Heading(news.Title));
-        foreach (var item in news.Items)
+        var list = Stack();
+        foreach (var version in news)
         {
-            var icon = new TextBlock { Text = item.Glyph ?? "\uE735", FontSize = 18, Width = 36, Margin = new Thickness(2, 3, 0, 0) };
-            icon.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
-            list.Children.Add(Box(new DockPanel { Children = { icon, Stack(
-                new TextBlock { Text = item.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = item.Text, FontSize = 12.5, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) }) } }));
+            list.Children.Add(Heading($"{version.Version} · {version.Title}"));
+            foreach (var item in version.Items)
+            {
+                var icon = new TextBlock { Text = item.Glyph ?? "\uE735", FontSize = 18, Width = 36, Margin = new Thickness(2, 3, 0, 0) };
+                icon.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
+                list.Children.Add(Box(new DockPanel { Children = { icon, Stack(
+                    new TextBlock { Text = item.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = item.Text, FontSize = 12.5, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) }) } }));
+            }
         }
         if (page is not null)
             list.Children.Add(TextButton(Texts.Get("update.page"), () => _openPage(page)));

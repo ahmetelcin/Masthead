@@ -125,11 +125,23 @@ public sealed class UpdateTests : IDisposable
         string news = """{"version":"3.2.1","texts":{"en":{"title":"Big\nnews","items":[{"glyph":"X","title":"One","text":"a > b"},{"text":"no title"},null]}}}""";
         string json = System.Text.Json.JsonSerializer.Serialize(new { tag_name = "v3.2.1", body = $"## New\n\n- x\n\n<!-- news\n{news}\n-->\n" });
         var release = UpdateRules.ParseLatest(json)!;
-        var read = ReleaseNews.Parse(UpdateState.Parse(new UpdateState { News = release.News }.Serialize()).News, own)!;
+        var read = Assert.Single(ReleaseNews.Parse(UpdateState.Parse(new UpdateState { News = release.News }.Serialize()).News, own));
         Assert.Equal(("Big news", new NewsItem("X", "One", "a > b")), (read.Title, Assert.Single(read.Items)));
-        Assert.Null(ReleaseNews.Parse(release.News, new(3, 2, 2)));
+        Assert.Empty(ReleaseNews.Parse(release.News, new(3, 2, 2)));
         foreach (string? body in new[] { null, "", "<!-- news -->", "<!-- news {] } -->", "<!-- news {\"version\":\"3.2.1\"} -->" })
-            Assert.Null(ReleaseNews.Parse(ReleaseNews.Find(body), own));
+            Assert.Empty(ReleaseNews.Parse(ReleaseNews.Find(body), own));
+    }
+
+    [Fact]
+    public void News_of_skipped_versions_are_shown_too()
+    {
+        static string One(string version, string more = "") => $$$"""{"version":"{{{version}}}","texts":{"en":{"title":"T{{{version}}}","items":[{"title":"One"}]}}{{{more}}}}""";
+        string news = One("1.0.6", $""","older":[{One("1.0.4")},{One("1.0.5")},null,{One("1.0.5")},{One("1.0.9")},{"{}"}]""");
+        string[] Shown(Version? after) => [.. ReleaseNews.Parse(news, new(1, 0, 6), after).Select(n => n.Title)];
+        Assert.Equal(["T1.0.6", "T1.0.5", "T1.0.4"], Shown(new(1, 0, 3)));
+        Assert.Equal(["T1.0.6"], Shown(new(1, 0, 5)));
+        Assert.Equal(["T1.0.6", "T1.0.5", "T1.0.4"], Shown(null));
+        Assert.Empty(ReleaseNews.Parse(news, new(1, 0, 5)));
     }
 
     /// <summary>Sürüm yükseltilirken yenilikler unutulmasın.</summary>
@@ -138,7 +150,7 @@ public sealed class UpdateTests : IDisposable
     {
         string project = File.ReadAllText(Path.Combine(Root(), "src", "Masthead.App", "Masthead.App.csproj"));
         var version = Version.Parse(System.Text.RegularExpressions.Regex.Match(project, "<Version>(.+?)</Version>").Groups[1].Value);
-        Assert.NotNull(ReleaseNews.Parse(ReleaseNews.Own, version));
+        Assert.NotEmpty(ReleaseNews.Parse(ReleaseNews.Own, version));
         using var doc = System.Text.Json.JsonDocument.Parse(ReleaseNews.Own);
         var texts = doc.RootElement.GetProperty("texts");
         Assert.Single(Masthead.Core.Languages.Language.All.Select(l => texts.GetProperty(l.Code).GetProperty("items").GetArrayLength()).Distinct());
