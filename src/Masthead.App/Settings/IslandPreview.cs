@@ -73,6 +73,13 @@ internal sealed class IslandPreview : Border
         _animator.Start();
     }
 
+    /// <summary>Gerçek adada hapın şekli kırpar: kısa sayfaya geçerken sönen uzun sayfa dışarı taşmasın.</summary>
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        Clip = new RectangleGeometry(new Rect(RenderSize), CornerRadius.TopLeft, CornerRadius.TopLeft);
+    }
+
     /// <summary>İçindeki düğmeler çalışmaz; ekran okuyucu onları okumasın.</summary>
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
