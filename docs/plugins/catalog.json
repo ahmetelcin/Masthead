@@ -1,5 +1,5 @@
 {
-  "serial": 2,
+  "serial": 3,
   "plugins": [
     {
       "id": "claude-code",
@@ -10,12 +10,12 @@
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE8BD",
-      "version": "1.0",
+      "version": "1.1",
       "api": 1,
       "app": "1.0.4",
-      "file": "claude-code-1.0.zip",
-      "sha256": "ad261ba9e9b200d3a1a9f4597d2f4139e063ed3bf939586f578a3071c8b88ec5",
-      "size": 46292
+      "file": "claude-code-1.1.zip",
+      "sha256": "65b7442c48f7355897746fdc2e8eeb7bd9e9c06d924868018052c0b6e5f449dc",
+      "size": 46213
     },
     {
       "id": "cs2",
@@ -42,12 +42,12 @@
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE7FC",
-      "version": "1.0",
+      "version": "1.1",
       "api": 1,
-      "app": "1.0.4",
-      "file": "epic-1.0.zip",
-      "sha256": "09b1e42e0eefd652769c941a158b377d2c6349b1b7203b9c1022a4ce732bfca6",
-      "size": 38474
+      "app": "1.0.5",
+      "file": "epic-1.1.zip",
+      "sha256": "99b33fa5952e50ead942ea2cc8e9fb9dcd9e69dcd58b9888cdee18de57270199",
+      "size": 39049
     },
     {
       "id": "ghelper",
@@ -93,12 +93,12 @@
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE9E9",
-      "version": "1.1",
+      "version": "1.2",
       "api": 1,
       "app": "1.0.4",
-      "file": "sonar-1.1.zip",
-      "sha256": "ea5067071a90eb347753a39bea292945e75b561dae5bd547039a5d413be89d0a",
-      "size": 62881
+      "file": "sonar-1.2.zip",
+      "sha256": "49932d1889b826a5c99da65fb7e19684a50292fca0875695c1e8a1902e1b15ab",
+      "size": 62879
     },
     {
       "id": "steam",
@@ -109,12 +109,12 @@
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE7FC",
-      "version": "1.1",
+      "version": "1.2",
       "api": 1,
-      "app": "1.0.4",
-      "file": "steam-1.1.zip",
-      "sha256": "ac691573d3d01589cb032a1cbbd2aaf135e0ac7e8f5273f429af459223c40602",
-      "size": 45498
+      "app": "1.0.5",
+      "file": "steam-1.2.zip",
+      "sha256": "2fe56284739fa95eeea656a02ff4eb4842dd8133e52e1949b7dda56ad7231543",
+      "size": 46146
     },
     {
       "id": "taskbar",
@@ -128,12 +128,12 @@
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE9F5",
-      "version": "1.1",
+      "version": "1.2",
       "api": 1,
-      "app": "1.0.4",
-      "file": "taskbar-1.1.zip",
-      "sha256": "777b27df0feea32f5a599b9e17c71d9d8939d06534f5f60e3eb3ab8b3161e350",
-      "size": 32520
+      "app": "1.0.5",
+      "file": "taskbar-1.2.zip",
+      "sha256": "3699da6f7bf29d15e46e8ae8aa3dcedc23924f7c9bcfe794d0d02a61e0c80578",
+      "size": 32732
     }
   ]
 }
