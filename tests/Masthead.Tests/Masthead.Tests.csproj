@@ -50,7 +50,7 @@
     <Compile Include="..\..\src\Plugins\Masthead.ClaudeCode\Data\*.cs" LinkBase="ClaudeCode\Data" />
     <Compile Include="..\..\src\Plugins\Masthead.Cs2\Data\*.cs" LinkBase="Cs2\Data" />
     <Compile Include="..\..\src\Plugins\Masthead.Performance\Data\*.cs" LinkBase="Performance\Data" />
-    <Compile Include="..\..\src\Masthead.Sensor\Shared\HeatSignal.cs;..\..\src\Masthead.Sensor\Shared\CpuHeat.cs;..\..\src\Masthead.Sensor\Shared\SteadyHeat.cs" LinkBase="Sensor" />
+    <Compile Include="..\..\src\Masthead.Sensor\Shared\HeatSignal.cs;..\..\src\Masthead.Sensor\Shared\CpuHeat.cs;..\..\src\Masthead.Sensor\Shared\SteadyHeat.cs;..\..\src\Masthead.Sensor\DriverPackage.cs" LinkBase="Sensor" />
     <Compile Include="..\..\src\Plugins\Masthead.GHelper\Data\*.cs" LinkBase="GHelper\Data" />
     <Compile Include="..\..\src\Plugins\Masthead.Steam\Data\*.cs" LinkBase="Steam\Data" />
     <Compile Include="..\..\src\Plugins\Masthead.SteelSeries\Data\*.cs" LinkBase="SteelSeries\Data" />

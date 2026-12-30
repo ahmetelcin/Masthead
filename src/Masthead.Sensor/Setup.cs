@@ -114,8 +114,22 @@ internal static class Setup
         Registry.LocalMachine.DeleteSubKey(Entry, throwOnMissingSubKey: false);
         Clear();
         if (ownsDriver && PawnRelease.Read("UninstallString") is { Length: > 0 } remove && Ask())
+        {
             Run(Path.Combine(System32, "cmd.exe"), $"/s /c \"{remove}\"");
+            // Kaldırıcısından vazgeçildiyse kayıt durur, sürücüye dokunulmaz.
+            if (PawnRelease.Read("UninstallString") is null)
+                ClearDriver();
+        }
         return Done;
+    }
+
+    /// <summary>PawnIO'nun kaldırıcısı sürücüyü durdurur ama paketini bırakır (2.2.0). Hizmet kaydını Windows sonraki açılışta siler.</summary>
+    private static void ClearDriver()
+    {
+        using var service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO");
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "INF");
+        foreach (string package in DriverPackage.Find(service?.GetValue("Owners"), folder))
+            Run(Path.Combine(System32, "pnputil.exe"), $"/delete-driver {package} /uninstall");
     }
 
     /// <summary>Çalışan dosya silinemez ama taşınabilir; kalıntısını Windows sonraki açılışta siler.</summary>

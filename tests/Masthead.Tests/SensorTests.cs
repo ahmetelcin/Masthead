@@ -42,6 +42,35 @@ public class SensorTests
         Assert.Equal([65, 70, 70, 75], new float[] { 70, 80, 70, 80 }.Select(steady.Add));
     }
 
+    [Theory]
+    [InlineData("oem101.inf", "ServiceBinary = %13%\\PawnIO.sys", true)]
+    [InlineData("OEM7.INF", "[Files]\r\npawnio.sys,,,2\r\n", true)]
+    [InlineData("oem101.inf", "ServiceBinary = %13%\\other.sys", false)]
+    [InlineData("oem101.inf", "NotPawnIO.sys", false)]
+    [InlineData("oem101.inf", "PawnIO.system", false)]
+    [InlineData("usb.inf", "PawnIO.sys", false)] // Windows'un kendi sürücüsü.
+    [InlineData("oem1.inf /force", "PawnIO.sys", false)]
+    [InlineData("..\\oem1.inf", "PawnIO.sys", false)]
+    public void Only_the_pawnio_package_is_removed(string name, string inf, bool expected) => Assert.Equal(expected, DriverPackage.IsPawn(name, inf));
+
+    [Fact]
+    public void Leftover_package_is_found_through_its_service()
+    {
+        string folder = Directory.CreateTempSubdirectory("masthead-inf").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "oem5.inf"), "%13%\\PawnIO.sys", System.Text.Encoding.Unicode);
+            File.WriteAllText(Path.Combine(folder, "oem6.inf"), "%13%\\other.sys");
+            Assert.Equal(["oem5.inf"], DriverPackage.Find(new[] { "oem5.inf", "oem6.inf", "oem7.inf" }, folder));
+            Assert.Equal(["oem5.inf"], DriverPackage.Find("oem5.inf", folder));
+            Assert.Empty(DriverPackage.Find(null, folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void Signal_expires_and_ignores_nonsense()
     {
