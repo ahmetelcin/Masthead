@@ -187,6 +187,8 @@
 
   "menu.home": "Home",
   "menu.big": "Big menu",
+  "menu.previous": "Previous pages",
+  "menu.next": "More pages",
   "menu.settings": "Settings",
   "menu.showOff": "Show hidden pages",
   "menu.hideOff": "Hide them again",

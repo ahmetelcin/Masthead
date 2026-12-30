@@ -8,7 +8,7 @@ using Masthead.Core.Content;
 
 namespace Masthead.App.Island.Pages;
 
-/// <summary>Tıklanabilen üç (büyük menüde sekiz, yüksek kartta sığdığı kadar) satır; ötekiler "+N" ile sırayla gelir. Üstünde durulan satırın metni ayrıca açılır.</summary>
+/// <summary>Tıklanabilen üç (büyük menüde sekiz, yüksek kartta sığdığı kadar) satır; ötekiler "1/3" düğmesiyle sırayla gelir. Üstünde durulan satırın metni ayrıca açılır.</summary>
 public sealed class InboxPage : Page
 {
     /// <summary>İkinci menüye inerken geçilen satırlar onu değiştirmesin.</summary>
@@ -137,12 +137,12 @@ public sealed class InboxPage : Page
         if (_group * _lines >= _all.Count)
             _group = 0;
         _more.Visibility = _all.Count > _lines ? Visibility.Visible : Visibility.Collapsed;
-        _more.Set(new IslandAction("more", $"+{Math.Max(1, _all.Count - _lines)}"));
         WriteRows();
     }
 
     private void WriteRows()
     {
+        _more.Set(new IslandAction("more", $"{_group + 1}/{Math.Max(1, (_all.Count + _lines - 1) / _lines)}"));
         // Son grup da tamamlanır.
         int first = Math.Max(0, Math.Min(_group * _lines, _all.Count - _lines));
         for (int i = 0; i < _lines; i++)

@@ -186,6 +186,8 @@
 
   "menu.home": "Ana sayfa",
   "menu.big": "Büyük menü",
+  "menu.previous": "Önceki sayfalar",
+  "menu.next": "Sonraki sayfalar",
   "menu.settings": "Ayarlar",
   "menu.showOff": "Gizlileri göster",
   "menu.hideOff": "Gizlileri kapat",

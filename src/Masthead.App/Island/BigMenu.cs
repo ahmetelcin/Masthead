@@ -16,12 +16,18 @@ namespace Masthead.App.Island;
 public sealed class BigMenu
 {
     private static readonly TimeSpan Out = TimeSpan.FromMilliseconds(90), In = TimeSpan.FromMilliseconds(200);
-    private const double Rise = 8, BodyTop = 8;
+    /// <summary>Bir simgenin aralığıyla birlikte eni.</summary>
+    private const double Rise = 8, BodyTop = 8, Slot = 33;
+    /// <summary>Ana ekranlar yerinde durur; ama ötekilere en az bu kadar yer kalmalı.</summary>
+    private const int LeastSlots = 6;
 
     private readonly ContentView _view;
     private readonly IslandInput _input;
-    private readonly Tabs _bar, _hidden;
-    private readonly ActionButton _arrow;
+    private readonly Tabs _homes, _bar, _hidden;
+    private readonly ActionButton _arrow, _back, _next;
+    /// <summary>Üst satırın görünen parçası; oklarla değişir.</summary>
+    private int _part;
+    private ContentKey? _shown;
     private readonly TranslateTransform _rise = new();
     /// <summary>Önceki sayfa yenisinin altında solar; tuvalde durduğu için menünün boyunu etkilemez.</summary>
     private readonly Border _body, _leaving = new() { IsHitTestVisible = false };
@@ -47,7 +53,9 @@ public sealed class BigMenu
         _home = new HomePage(view, input, width);
         _update = new UpdateBar(view, input);
         _view = view.Resized(theme with { Wide = true, PageWidth = width - 8, PageHeight = double.NaN, MaxTextWidth = 380 });
-        _bar = new Tabs(_view, input, named: false) { MaxWidth = width - 72 };
+        _homes = new Tabs(_view, input, named: false);
+        _bar = new Tabs(_view, input, named: false);
+        (_back, _next) = (Turn(-1, Texts.Get("menu.previous"), "\uE76B"), Turn(1, Texts.Get("menu.next"), "\uE76C"));
         _hidden = new Tabs(_view, input, named: true) { Margin = new Thickness(0, 6, 0, -5) };
         _arrow = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
         {
@@ -58,10 +66,8 @@ public sealed class BigMenu
         var gear = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ => input.OpenSettings(), 15);
         gear.Set(new IslandAction("settings", Texts.Get("menu.settings"), new IslandIcon("\uE713")));
         DockPanel.SetDock(gear, Dock.Right);
-        DockPanel.SetDock(_bar, Dock.Left);
         gear.VerticalAlignment = _arrow.VerticalAlignment = VerticalAlignment.Top;
-        // Çok sayıda ana ekran ve eklenti olunca simgeler ikinci satıra geçer.
-        var bar = new DockPanel { MinHeight = 30, Margin = new Thickness(0, 0, 0, -3), LastChildFill = false, Children = { gear, _bar, _arrow } };
+        var bar = new DockPanel { MinHeight = 30, Margin = new Thickness(0, 0, 0, -3), LastChildFill = false, Children = { gear, _homes, _back, _bar, _next, _arrow } };
         _top = new StackPanel { Children = { bar, _hidden } };
         Root = ContentView.Root(new StackPanel { Children = { _top, new Grid { Margin = new Thickness(0, BodyTop, 0, 0), Children = { new Canvas { Children = { _leaving } }, _body } }, _update.Root } }, new Thickness(theme.MenuPadding));
         Root.Width = theme.MenuWidth;
@@ -126,6 +132,8 @@ public sealed class BigMenu
         LeavePage();
         _leaving.Child = null;
         _hiddenOpen = false;
+        // Yeniden açılınca ilk simgeler ya da açık sayfanınki görünsün.
+        (_part, _shown) = (0, null);
     }
 
     private void LeavePage()
@@ -166,13 +174,40 @@ public sealed class BigMenu
     {
         PageInfo?[] homes = menu.Homes.Count == 0 ? [null] : [.. menu.Homes.Select((h, i) => new PageInfo(h.Key, NameOf(h, i), h.Glyph))];
         var selected = menu.Page?.Key ?? (menu.Homes.Count > 0 ? menu.Homes[menu.Home].Key : null);
-        _bar.Set([.. homes, .. menu.Pages.Select(PageList.Describe)], selected);
+        // Dişli, gizlileri açan ok ve kalan yere sığan simgeler.
+        int slots = (int)((_width - 28) / Slot) - (menu.Hidden.Count > 0 ? 1 : 0);
+        PageInfo?[] pages = [.. menu.Pages.Select(PageList.Describe)];
+        if (homes.Length > slots - LeastSlots)
+            (homes, pages) = ([], [.. homes, .. pages]);
+        var parts = TabStrip.Split(pages.Length, slots - homes.Length);
+        int at = Array.FindIndex(pages, p => p?.Key == selected);
+        // Oklarla gezerken arada gelen bir değişiklik başa döndürmesin.
+        if (selected != _shown && at >= 0)
+            _part = TabStrip.Of(at, parts);
+        _shown = selected;
+        _part = Math.Clamp(_part, 0, parts.Count - 1);
+        _homes.Set(homes, selected);
+        _bar.Set(pages[parts[_part]], selected);
+        _back.Visibility = _part > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _next.Visibility = _part < parts.Count - 1 ? Visibility.Visible : Visibility.Collapsed;
         _hidden.Set([.. menu.Hidden.Select(PageList.Describe)], selected);
         _arrow.Visibility = menu.Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Açık sayfa gizlilerdense seçili simgesi görünsün.
         bool open = menu.Hidden.Count > 0 && (_hiddenOpen || menu.Hidden.Any(e => e.Key == menu.Page?.Key));
         _hidden.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         _arrow.Set(new IslandAction("hidden", open ? Texts.Get("menu.hideOff") : Texts.Get("menu.showOff"), new IslandIcon(open ? "\uE70E" : "\uE70D")));
+    }
+
+    /// <summary>Üst satırı bir parça kaydıran ok; açık sayfayı değiştirmez.</summary>
+    private ActionButton Turn(int step, string name, string glyph)
+    {
+        var button = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
+        {
+            _part += step;
+            ShowTabs(_menu!);
+        }, 11) { Margin = new Thickness(0, 0, 5, 5), VerticalAlignment = VerticalAlignment.Top };
+        button.Set(new IslandAction("turn", name, new IslandIcon(glyph)));
+        return button;
     }
 
     /// <param name="index">Adı yoksa sırasıyla adlandırılır.</param>
