@@ -25,7 +25,7 @@ public sealed class TaskbarModule : IIslandModule
         var tracker = new JobTracker();
         var clock = Stopwatch.StartNew();
         IReadOnlyList<TaskbarLine> shown = [];
-        bool shownFocus = false, busy = false, woken = true;
+        bool shownFocus = false, shownBubble = false, busy = false, woken = true;
         long checkedAt = 0;
         while (true)
         {
@@ -50,11 +50,12 @@ public sealed class TaskbarModule : IIslandModule
                 {
                     tracker.Clear();
                 }
-                if (!lines.SequenceEqual(shown) || options.Focus != shownFocus)
+                bool bubble = context.IsOn("bubble");
+                if (!lines.SequenceEqual(shown) || options.Focus != shownFocus || bubble != shownBubble)
                 {
-                    (shown, shownFocus) = (lines, options.Focus);
+                    (shown, shownFocus, shownBubble) = (lines, options.Focus, bubble);
                     if (TaskbarContent.Build(lines, words, options.Focus) is { } content)
-                        context.Publish(content);
+                        context.Publish(bubble ? content.InBubble() : content);
                     else
                         context.Remove(TaskbarContent.Id);
                 }

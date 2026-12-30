@@ -57,7 +57,8 @@ public sealed class SteamModule : IIslandModule
             DownloadView[] views = context.IsOn("download")
                 ? [.. snapshot.Downloads.Select(v => cover ? v : v with { Icon = null })]
                 : [];
-            download = Show(download, DownloadContent.Build(views, options, now), ProgressItem.ContentId);
+            var built = DownloadContent.Build(views, options, now);
+            download = Show(download, context.IsOn("bubble") ? built?.InBubble() : built, ProgressItem.ContentId);
 
             if (context.IsOn("finished"))
             {
@@ -192,7 +193,11 @@ public sealed class SteamModule : IIslandModule
         }
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        _log.Close(DateTime.Now);
+        return ValueTask.CompletedTask;
+    }
 
     private IslandContent? Show(IslandContent? shown, IslandContent? content, string id)
     {

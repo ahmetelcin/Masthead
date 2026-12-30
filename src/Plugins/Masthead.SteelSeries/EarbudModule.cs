@@ -7,7 +7,7 @@ namespace Masthead.SteelSeries;
 /// <summary>Arctis GameBuds pili. Panel açılınca, panel kapalıyken en fazla beş dakikada bir sorulur.</summary>
 internal sealed class EarbudModule
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
     /// <summary>Panel art arda açılıp kapanınca kulaklık her seferinde sorulmasın.</summary>
     private static readonly TimeSpan MinInterval = TimeSpan.FromSeconds(10);
 

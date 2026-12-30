@@ -99,11 +99,12 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
         }
         else if (content.Progress is { } progress)
         {
-            grid.Children.Add(Ring(1, Track));
-            grid.Children.Add(Ring(progress, Accent));
+            grid.Children.Add(Ring(progress));
         }
         return Root(grid, default);
     }
+
+    internal Grid Ring(double progress) => new() { Children = { Ring(1, Track), Ring(progress, Accent) } };
 
     private static Shape Ring(double progress, Brush brush)
     {

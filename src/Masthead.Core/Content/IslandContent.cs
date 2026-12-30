@@ -54,6 +54,12 @@ public sealed record IslandContent(
     /// <summary>İçerik yayındayken kapalı adanın solunda duran simge; üstüne gelinince ada bu içeriğin sayfasıyla açılır.</summary>
     public IslandIcon? Badge { get; init; }
 
+    /// <summary>Balondaki simgenin çevresindeki halka, 0 ile 1 arası; ör. inen oyun.</summary>
+    public double? BadgeProgress { get; init; }
+
+    /// <summary>Kapalı adayı değiştirmez: simgesi ve ilerlemesi yalnızca soldaki balonda, kendisi açık adada görünür.</summary>
+    public IslandContent InBubble() => this with { PanelOnly = true, Badge = Icon, BadgeProgress = Progress };
+
     /// <summary><see cref="IslandLayout.Detail"/> düzeninde kaydırılarak okunan uzun yazı; satır sonları korunur. <see cref="Text"/> onun üstünde kalır.</summary>
     public string? LongText { get; init; }
 }

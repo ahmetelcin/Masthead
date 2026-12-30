@@ -157,7 +157,12 @@ public sealed class ClaudeSessions(Func<string, bool> isOn, ClaudeWaits waits, T
         {
             bool resolved;
             lock (_gate)
+            {
                 resolved = Resolve(pending, null, unseen: true);
+                // İstek Claude Code'un kendisinde cevaplandı; araç sürerken balon "?" ile kalmasın.
+                if (resolved && ct.IsCancellationRequested && IsUrgent(pending))
+                    (pending.Session.State, pending.Session.Unseen) = (State.Working, false);
+            }
             if (resolved)
                 Changed?.Invoke();
         });
@@ -253,7 +258,8 @@ public sealed class ClaudeSessions(Func<string, bool> isOn, ClaudeWaits waits, T
     {
         if (type == "idle_prompt")
         {
-            (session.State, session.Unseen) = (State.Done, true);
+            // Bitişi zaten haber verildiyse, görülen yanıt için balon geri gelmesin.
+            (session.State, session.Unseen) = (State.Done, session.Unseen || session.State != State.Done);
             return isOn("idle-notice") ? Note(session, Texts.Get("notice.idle"), null, asking: false) : null;
         }
         if (type is not ("permission_prompt" or "elicitation_dialog" or "agent_needs_input") || _pending.Any(p => p.Session == session && IsUrgent(p)))

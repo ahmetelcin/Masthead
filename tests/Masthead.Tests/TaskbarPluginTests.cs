@@ -259,7 +259,7 @@ public class TaskbarPluginTests
     {
         string json = File.ReadAllText(Path.Combine(Folder(), "plugin.json"));
         var manifest = PluginManifest.Parse(json, "taskbar");
-        Assert.Equal("1.1", manifest.Version);
+        Assert.Equal("1.2", manifest.Version);
         string code = File.ReadAllText(Path.Combine(Folder(), "TaskbarModule.cs"));
         var declared = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("settings").EnumerateArray().Select(s => s.GetProperty("id").GetString()!).ToArray();
         // Ada fazlasını okumaz.

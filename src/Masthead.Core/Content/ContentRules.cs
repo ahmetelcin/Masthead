@@ -28,6 +28,8 @@ public static class ContentRules
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
+    private static double? Fraction(double? value) => value is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : null;
+
     /// <returns>Temizlenmiş içerik; kimliği geçersizse <c>null</c>.</returns>
     public static IslandContent? Normalize(IslandContent? content)
     {
@@ -40,8 +42,9 @@ public static class ContentRules
             Text = Clip(content.Text, MaxText),
             LongText = ClipLines(content.LongText, MaxLongText),
             Badge = Normalize(content.Badge),
+            BadgeProgress = Fraction(content.BadgeProgress),
             Icon = Normalize(content.Icon),
-            Progress = content.Progress is { } p && double.IsFinite(p) ? Math.Clamp(p, 0, 1) : null,
+            Progress = Fraction(content.Progress),
             Actions = Normalize(content.Actions),
             Timeline = Normalize(content.Timeline),
             Sliders = Normalize(content.Sliders),

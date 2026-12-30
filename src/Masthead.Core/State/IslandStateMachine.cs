@@ -91,7 +91,8 @@ public sealed record IslandSnapshot(
 }
 
 /// <param name="Key">Üstüne gelinince açılan sayfa.</param>
-public sealed record IslandBadge(ContentKey Key, IslandIcon Icon);
+/// <param name="Progress">Simgenin çevresindeki halka.</param>
+public sealed record IslandBadge(ContentKey Key, IslandIcon Icon, double? Progress = null);
 
 /// <summary>
 /// Girdileri tek bir duruma indirger. Öncelik: gizli, açık, bildirim, bölünmüş, kapalı.
@@ -690,7 +691,7 @@ public sealed class IslandStateMachine(
     public const int MaxBadges = 3;
 
     private static IslandBadge[] Badges(ContentEntry[] sorted) =>
-        [.. sorted.Where(e => e.Content.Badge is not null).Take(MaxBadges).Select(e => new IslandBadge(e.Key, e.Content.Badge!))];
+        [.. sorted.Where(e => e.Content.Badge is not null).Take(MaxBadges).Select(e => new IslandBadge(e.Key, e.Content.Badge!, e.Content.BadgeProgress))];
 
     /// <summary>Eşlik ettiği içerik başka sayfaya katıldıysa ikinci menü o sayfada görünür.</summary>
     private static ContentEntry? Companion(ContentEntry[] sorted, ContentKey page) => Array.Find(sorted, e =>

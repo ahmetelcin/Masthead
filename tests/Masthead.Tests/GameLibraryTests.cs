@@ -191,6 +191,43 @@ public sealed class GameLibraryTests : IDisposable
         Assert.Empty(log.Week(new DateOnly(2026, 12, 27)));
     }
 
+    [Fact]
+    public void Closing_the_island_keeps_the_minutes_since_the_last_save()
+    {
+        var store = new GameStore(_folder);
+        var log = new PlayLog(store, store.Read());
+        var start = At("2026-12-30 20:00:00");
+        for (int i = 0; i <= 3; i++)
+            log.Update("730", start.AddMinutes(i));
+        log.Close(start.AddMinutes(4));
+        Assert.Equal(4, new PlayLog(store, store.Read()).Week(new DateOnly(2026, 12, 30)).Single().Time.TotalMinutes, 3);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public long Now;
+        public override long GetTimestamp() => Now;
+        public override long TimestampFrequency => 1;
+    }
+
+    [Fact]
+    public void Missing_icon_is_looked_for_again_and_a_found_one_is_kept()
+    {
+        var clock = new Clock();
+        IslandIcon? there = null;
+        int reads = 0;
+        var icons = new IconCache<string>(_ => { reads++; return there; }, clock);
+        Assert.Null(icons.Get("a"));
+        there = new("X");
+        Assert.Null(icons.Get("a"));
+        Assert.Equal(1, reads);
+        clock.Now = 31;
+        Assert.Same(there, icons.Get("a"));
+        clock.Now = 1000;
+        Assert.Same(there, icons.Get("a"));
+        Assert.Equal(2, reads);
+    }
+
     private PlayLog Log(GameStore store, DateOnly day, params (string Game, double Minutes)[] played)
     {
         var state = store.Read();

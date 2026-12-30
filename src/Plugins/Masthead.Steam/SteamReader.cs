@@ -16,7 +16,7 @@ internal sealed class SteamReader(string? root = null)
 {
     private const string Key = @"HKEY_CURRENT_USER\Software\Valve\Steam";
 
-    private readonly Dictionary<int, IslandIcon?> _icons = [];
+    private IconCache<int>? _icons;
     private readonly SteamActivity _activity = new();
     private SteamLogTail? _tail;
     private string _folder = "";
@@ -104,12 +104,7 @@ internal sealed class SteamReader(string? root = null)
         }
     }
 
-    public IslandIcon? Icon(int app)
-    {
-        if (!_icons.TryGetValue(app, out var icon))
-            _icons[app] = icon = GameIcon.Read(Path.Combine(_folder, "appcache", "librarycache", app.ToString(CultureInfo.InvariantCulture)));
-        return icon;
-    }
+    public IslandIcon? Icon(int app) => (_icons ??= new(id => GameIcon.Read(Path.Combine(_folder, "appcache", "librarycache", id.ToString(CultureInfo.InvariantCulture))))).Get(app);
 
     /// <returns>Dosya yoksa veya Steam o an yazıyorsa <c>null</c>.</returns>
     private static string? ReadText(string path)

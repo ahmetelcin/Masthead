@@ -60,8 +60,9 @@ public sealed class EpicModule : IIslandModule
 
             var (count, words) = epic.Queue();
             string[] active = [.. epic.Titles.Keys.Concat(epic.Installs.Select(i => i.Id)).Distinct().Where(id => words.Contains(id) || words.Any(w => w.EndsWith(":" + id, StringComparison.Ordinal))).Take(3)];
-            progress = Show(progress, context.IsOn("download") ? EpicDownloads.Content(count, [.. active.Select(Title)], active is [var one] ? Icon(one) : null,
-                context.IsOn("after-download") ? _after.Button : null) : null, EpicDownloads.PageId);
+            var built = context.IsOn("download") ? EpicDownloads.Content(count, [.. active.Select(Title)], active is [var one] ? Icon(one) : null,
+                context.IsOn("after-download") ? _after.Button : null) : null;
+            progress = Show(progress, context.IsOn("bubble") ? built?.InBubble() : built, EpicDownloads.PageId);
             foreach (var (key, updated) in finished)
             {
                 if (context.IsOn(updated ? "updated-notice" : "installed-notice"))
@@ -238,5 +239,9 @@ public sealed class EpicModule : IIslandModule
         return content;
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        _log.Close(DateTime.Now);
+        return ValueTask.CompletedTask;
+    }
 }

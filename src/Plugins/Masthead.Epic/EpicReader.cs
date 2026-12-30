@@ -15,7 +15,7 @@ namespace Masthead.Epic;
 /// <param name="manifests">Eski Launcher'ın kurulum kayıtları.</param>
 internal sealed partial class EpicReader(string data, string manifests)
 {
-    private readonly Dictionary<string, IslandIcon?> _icons = [];
+    private IconCache<string>? _icons;
     private Dictionary<string, string> _titles = [];
     private DateTime _titlesRead;
 
@@ -90,12 +90,8 @@ internal sealed partial class EpicReader(string data, string manifests)
         return null;
     }
 
-    public IslandIcon? Icon(string id)
-    {
-        if (!_icons.TryGetValue(id, out var icon))
-            _icons[id] = icon = Installs.FirstOrDefault(i => i.Id == id) is { } install ? ReadIcon(Path.Combine(install.Folder, install.Program)) : null;
-        return icon;
-    }
+    public IslandIcon? Icon(string id) => (_icons ??= new(key =>
+        Installs.FirstOrDefault(i => i.Id == key) is { } install ? ReadIcon(Path.Combine(install.Folder, install.Program)) : null)).Get(id);
 
     private static IslandIcon? ReadIcon(string program)
     {

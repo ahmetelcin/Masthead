@@ -28,7 +28,7 @@ public class PluginManifestFileTests
         Assert.All(manifest.Overlays, o => Assert.NotNull(o.Group));
         Assert.All(manifest.Groups, g => Assert.Contains(manifest.Settings, s => s.Group == g.Id));
         // Eski ada bölümleri ve kapalı başlayan ayarları bilmez.
-        Assert.Equal("1.0.4", root.GetProperty("app").GetString());
+        Assert.True(Version.Parse(root.GetProperty("app").GetString()!) >= new Version(1, 0, 4));
     }
 
     /// <summary>Ada, DLL'de birden çok modül bulursa eklentiyi hiç açmaz.</summary>

@@ -23,6 +23,9 @@ public sealed class PlayLog(GameStore store, GameState state)
             Add(game, now);
     }
 
+    /// <summary>Ada kapanırken son kayıttan beri geçen süre de yazılır.</summary>
+    public void Close(DateTime now) => Update(null, now);
+
     private void Add(string? game, DateTime now)
     {
         // Uyku ve saat değişikliği süre sayılmaz.

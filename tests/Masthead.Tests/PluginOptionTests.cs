@@ -129,6 +129,22 @@ public class PluginOptionTests
     }
 
     [Fact]
+    public void An_activity_in_the_bubble_leaves_the_closed_island_alone()
+    {
+        IslandContent download = new("progress", "Oyun", "%42", new("X"), 0.42);
+        var state = new IslandStateMachine(new ContentOrder([]), idle: new("clock", "clock"));
+        state.Publish(new(new("clock", "clock"), new("clock", "10:00"), 0));
+        state.Publish(new(new("steam", "progress"), ContentRules.Normalize(download)!, 0));
+        Assert.Equal("steam", state.Current.Main!.Key.ModuleId);
+
+        state.Publish(new(new("steam", "progress"), ContentRules.Normalize(download.InBubble())!, 0));
+        Assert.Equal((IslandMode.Closed, "clock"), (state.Current.Mode, state.Current.Main!.Key.ModuleId));
+        Assert.Equal(new IslandBadge(new("steam", "progress"), new("X"), 0.42), Assert.Single(state.Current.Badges));
+        Assert.Equal(1, ContentRules.Normalize(download with { BadgeProgress = 7 })!.BadgeProgress);
+        Assert.Null(ContentRules.Normalize(download with { BadgeProgress = double.NaN })!.BadgeProgress);
+    }
+
+    [Fact]
     public void Plugin_hears_about_its_own_settings_but_not_about_overlay_places()
     {
         var options = new PluginOptions();

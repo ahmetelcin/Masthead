@@ -197,7 +197,7 @@ public class SteelSeriesPluginTests
         var settings = doc.RootElement.GetProperty("settings").EnumerateArray().ToArray();
         string[] ids = [.. settings.Select(s => s.GetProperty("id").GetString()!)];
         var manifest = PluginManifest.Parse(json, "sonar");
-        Assert.Equal("1.1", manifest.Version);
+        Assert.Equal("1.2", manifest.Version);
         // Ada en çok belli sayıda ayar okur; fazlası sessizce düşer.
         Assert.Equal(ids, manifest.Settings.Select(s => s.Id));
         string[] groups = [.. doc.RootElement.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("id").GetString()!)];

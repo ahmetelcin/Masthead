@@ -482,6 +482,34 @@ public sealed class ClaudeCodePluginTests : IDisposable
     public async Task Broken_data_is_ignored(string body) => Assert.Null(await Sessions().HandleAsync(new(Encoding.UTF8.GetBytes(body)), default));
 
     [Fact]
+    public async Task Bubble_does_not_come_back_for_what_was_seen_or_answered_elsewhere()
+    {
+        var sessions = Sessions();
+        object idle = new { notification_type = "idle_prompt", message = "x" };
+        IslandIcon? Badge() => sessions.View(Connection.Connected).Main.Badge;
+        _ = sessions.HandleAsync(Hook("Stop", extra: new { last_assistant_message = "Done" }), default);
+        _ = sessions.HandleAsync(Hook("Notification", extra: idle), default);
+        Assert.NotNull(Badge());
+        sessions.PanelOpen(true);
+        sessions.PanelOpen(false);
+        _ = sessions.HandleAsync(Hook("Notification", extra: idle), default);
+        Assert.Null(Badge());
+
+        // Claude Code'da izin verildi: çağrı kesilir, araç hâlâ çalışıyordur.
+        using var cancel = new CancellationTokenSource();
+        var asked = sessions.HandleAsync(Permission("build"), cancel.Token);
+        Assert.NotNull(Badge());
+        await cancel.CancelAsync();
+        Assert.Null(await asked);
+        Assert.Null(Badge());
+
+        // Yalnızca süre dolduysa Claude hâlâ bekliyordur.
+        var quick = Sessions(Waits with { Request = TimeSpan.FromMilliseconds(30) });
+        Assert.Null(await quick.HandleAsync(Permission("echo"), default));
+        Assert.NotNull(quick.View(Connection.Connected).Main.Badge);
+    }
+
+    [Fact]
     public void Mascot_is_a_small_valid_png()
     {
         byte[] png = Mascot.Png(asking: false);
