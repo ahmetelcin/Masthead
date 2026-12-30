@@ -29,6 +29,8 @@ public sealed record PerformanceReadings
     /// <summary>Kare hızı izleniyor; masaüstünde değeri yoktur.</summary>
     public bool HasFps { get; init; }
     public float? Fps { get; init; }
+    /// <summary>Oyun çiziyor ama önde değil; hızı oyunun ortalamasına katılmaz.</summary>
+    public bool IsAway { get; init; }
     public float? AverageFps { get; init; }
     public float? Low1 { get; init; }
     public float? Low01 { get; init; }
@@ -62,6 +64,7 @@ public sealed record PerformanceReadings
             Ram = Ram ?? other.Ram,
             HasFps = HasFps || other.HasFps,
             Fps = frames.Fps,
+            IsAway = frames.IsAway,
             AverageFps = frames.AverageFps,
             Low1 = frames.Low1,
             Low01 = frames.Low01,
@@ -69,9 +72,10 @@ public sealed record PerformanceReadings
         };
     }
 
-    public PerformanceReadings WithFrames(FrameRates? rates) => this with
+    public PerformanceReadings WithFrames(FrameRates? rates, bool away = false) => this with
     {
         Fps = rates?.Fps, AverageFps = rates?.Average, Low1 = rates?.Low1, Low01 = rates?.Low01, FrameTime = rates?.FrameTime,
+        IsAway = away && rates is not null,
     };
 
     /// <param name="previousGpu">Bir önceki okumada seçilen kart.</param>

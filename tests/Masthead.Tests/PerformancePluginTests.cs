@@ -255,6 +255,32 @@ public class PerformancePluginTests
     }
 
     [Fact]
+    public void Frames_drawn_in_the_background_change_only_the_current_rate()
+    {
+        var stats = new FrameStats(Clock);
+        long at = Clock;
+        void Draw(int count, double time, bool counts)
+        {
+            for (int i = 0; i < count; i++)
+                stats.Add(at += (long)(time * Clock / 1000), counts);
+        }
+        Draw(6000, 5, true);
+        var before = stats.Read()!;
+        Draw(300, 32, false);
+        var away = stats.Read()!;
+        Assert.Equal(31.25f, away.Fps, 0.1f);
+        Assert.Equal((before.Average, before.Low1, before.Low01), (away.Average, away.Low1, away.Low01));
+        Draw(1000, 5, true);
+        Assert.Equal(200, stats.Read()!.Low1!.Value, 3f);
+
+        // Oyun hiç öne gelmediyse ortalama şimdiki hızdır.
+        var never = new FrameStats(Clock);
+        for (int i = 1; i <= 100; i++)
+            never.Add(i * Clock / 50, counts: false);
+        Assert.Equal((50f, 50f, null), (never.Read()!.Fps, never.Read()!.Average, never.Read()!.Low1));
+    }
+
+    [Fact]
     public void Lows_are_the_slowest_frames_and_need_enough_of_them()
     {
         // Yüz karede bir 20 ms.
@@ -401,6 +427,19 @@ public class PerformancePluginTests
         var report = tracker.Step(Frame(100), null, TimeSpan.FromHours(8), Evening);
         Assert.Equal(TimeSpan.FromSeconds(400), report!.Duration);
         Assert.True(tracker.Playing);
+    }
+
+    [Fact]
+    public void Time_away_from_the_game_does_not_lower_its_average()
+    {
+        var tracker = new SessionTracker();
+        int at = 0;
+        for (; at < 300; at++)
+            tracker.Step(Frame(200, low: 150), null, TimeSpan.FromSeconds(at), Evening);
+        for (; at < 400; at++)
+            tracker.Step(Frame(30, low: 30) with { IsAway = true }, null, TimeSpan.FromSeconds(at), Evening);
+        var report = tracker.Step(null, null, TimeSpan.FromSeconds(at), Evening)!;
+        Assert.Equal((200f, 150f, TimeSpan.FromSeconds(399)), (report.AverageFps, report.LowFps, report.Duration));
     }
 
     [Fact]

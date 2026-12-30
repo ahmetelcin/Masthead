@@ -14,7 +14,9 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     private const uint Stop = 1, Enable = 1;
     /// <summary>Kayıtlar bu aralıkla gelir (ms); çizgi akıcı görünsün diye kısa.</summary>
     private const uint Flush = 200;
-    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30), RetryFailed = TimeSpan.FromSeconds(5);
+    /// <summary>Öne dönen oyunun arkadayken çizdiği kareler bu kadar geç gelebilir (saatin adımı).</summary>
+    private static readonly long Settling = Stopwatch.Frequency / 2;
 
     private static readonly Guid Dxgi = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9"), Direct3D9 = new("783ACA0A-790E-4D7F-8451-AA850511C6B9"),
         Kernel = new("802EC45A-1E99-4B83-9920-87C98277BA9D");
@@ -81,7 +83,7 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     [LibraryImport("advapi32.dll")]
     private static partial int EnableTraceEx2(ulong session, in Guid provider, uint command, byte level, ulong any, ulong all, uint timeout, Parameters* parameters);
 
-    [LibraryImport("advapi32.dll")]
+    [LibraryImport("advapi32.dll", SetLastError = true)]
     private static partial ulong OpenTraceW(Log* log);
 
     [LibraryImport("advapi32.dll")]
@@ -89,6 +91,12 @@ internal sealed unsafe partial class FrameTrace : IDisposable
 
     [LibraryImport("advapi32.dll")]
     private static partial int CloseTrace(ulong trace);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint process);
 
     private ulong _session, _trace;
     private Thread? _reader;
@@ -99,11 +107,16 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     private volatile FrameStats _stats = new(Stopwatch.Frequency);
     /// <summary>Oyunun çizim sisteminden gelen son kare; yalnızca okuyan thread kullanır.</summary>
     private long _runtime;
+    /// <summary>Oyunun önde olmadığı görülen son an.</summary>
+    private long _away;
 
     /// <summary>Windows izin vermedi. İzin ancak yeni oturumda geçerli olacağı için yeniden denenmez.</summary>
     public bool IsDenied { get; private set; }
 
     public bool IsRunning => _reader is not null && !_ended;
+
+    /// <summary>Kayıt son denemede neden açılamadı; açıldıysa <c>null</c>.</summary>
+    public string? Fault { get; private set; }
 
     /// <summary>İzin var mı diye oturumu bir an açıp kapatır.</summary>
     public void Probe()
@@ -116,7 +129,7 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     public void Watch(uint process)
     {
         // Oturumu başkası (ikinci bir ada) kapattıysa hemen geri alınmaz, yoksa ikisi birbirini kapatıp dururdu.
-        if (!IsRunning && (IsDenied || _tried is { } tried && Stopwatch.GetElapsedTime(tried) < Retry))
+        if (!IsRunning && (IsDenied || _tried is { } tried && Stopwatch.GetElapsedTime(tried) < (Fault is null ? Retry : RetryFailed)))
             return;
         if (!IsRunning)
             Close();
@@ -143,6 +156,7 @@ internal sealed unsafe partial class FrameTrace : IDisposable
         }
         if (_trace == ulong.MaxValue)
         {
+            Fault = $"open error {Marshal.GetLastPInvokeError()}";
             _trace = 0;
             Close();
             return;
@@ -180,6 +194,7 @@ internal sealed unsafe partial class FrameTrace : IDisposable
         if (result != 0)
             _session = 0;
         IsDenied = result == Denied;
+        Fault = result is 0 or Denied ? null : $"start error {result}";
         return result == 0;
     }
 
@@ -229,10 +244,30 @@ internal sealed unsafe partial class FrameTrace : IDisposable
             _runtime = record->Time;
         else
             return;
-        _stats.Add(record->Time);
+        _stats.Add(record->Time, IsInFront(record->Time));
     }
 
-    public void Close()
+    /// <summary>Dinlenen oyun arkada; çoğu oyun bu sırada kendini yavaşlatır.</summary>
+    public bool IsAway
+    {
+        get
+        {
+            _ = GetWindowThreadProcessId(GetForegroundWindow(), out uint front);
+            return front != _process;
+        }
+    }
+
+    private bool IsInFront(long at)
+    {
+        if (IsAway)
+        {
+            _away = Stopwatch.GetTimestamp();
+            return false;
+        }
+        return at - _away > Settling;
+    }
+
+    private void Close()
     {
         if (_session != 0)
         {
@@ -252,8 +287,15 @@ internal sealed unsafe partial class FrameTrace : IDisposable
         _self = default;
         _reader = null;
         _process = 0;
-        _runtime = 0;
+        _runtime = _away = 0;
         _stats = new(Stopwatch.Frequency);
+    }
+
+    /// <summary>Oyun bitti. Hata olmadığı için sonraki oyun bekletilmez.</summary>
+    public void Release()
+    {
+        Close();
+        _tried = null;
     }
 
     public void Dispose() => Close();

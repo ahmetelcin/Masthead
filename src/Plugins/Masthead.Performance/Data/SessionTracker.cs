@@ -75,6 +75,8 @@ public sealed class SessionTracker
         {
             Seen = now;
             Confirmed |= now - _started >= StartAfter;
+            if (r.IsAway)
+                return;
             double weight = step.TotalSeconds;
             fps = Math.Min(fps, MaxFps);
             _fps.Add(fps, weight);

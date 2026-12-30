@@ -29,6 +29,7 @@ public sealed class PerformanceModule : IIslandModule
     private string? _game;
     private volatile HeatStep _step;
     private uint? _heatFault;
+    private string? _frameFault;
     private bool _hasDriver;
     private IIslandContext? _context;
     /// <summary>Afterburner bulunamadı; bu ana kadar yeniden aranmaz.</summary>
@@ -75,7 +76,7 @@ public sealed class PerformanceModule : IIslandModule
             if (full)
             {
                 readings = (await _own.ReadAsync(ct).ConfigureAwait(false) with { HasFps = _frames.IsRunning })
-                    .WithFrames(_frames.Read()).FilledFrom(Read(context, clock.Elapsed));
+                    .WithFrames(_frames.Read(), _frames.IsRunning && _frames.IsAway).FilledFrom(Read(context, clock.Elapsed));
             }
             else
             {
@@ -85,6 +86,9 @@ public sealed class PerformanceModule : IIslandModule
                 if (warns || _showsHeat)
                     readings = readings with { CpuTemperature = _own.ReadHeat().CpuTemperature ?? Read(context, clock.Elapsed)?.CpuTemperature };
             }
+            if (_frames.Fault is { } failed && failed != _frameFault)
+                context.Log($"The frame recording couldn't be opened: {failed}");
+            _frameFault = _frames.Fault;
             var access = readings.HasFps || !_frames.IsDenied ? FrameAccess.Fine : _permission.IsWaiting ? FrameAccess.SignOut : FrameAccess.Ask;
             if (_own.Heat.Fault is { } fault && fault != _heatFault)
                 context.Log($"The temperature service couldn't read the processor: error {fault}");
@@ -138,13 +142,13 @@ public sealed class PerformanceModule : IIslandModule
     /// <returns>Bir oyun dinleniyor.</returns>
     private bool FollowGame(bool wanted)
     {
-        if (wanted && GameWindow.Find() is var (process, name))
+        if (wanted && GameWindow.Find(anywhere: !_frames.IsRunning) is var (process, name))
         {
             _frames.Watch(process);
             _game = name;
         }
         else if (!wanted && _frames.IsRunning && _frames.Read() is null)
-            _frames.Close();
+            _frames.Release();
         return _frames.IsRunning;
     }
 

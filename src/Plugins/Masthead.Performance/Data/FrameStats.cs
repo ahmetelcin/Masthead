@@ -1,6 +1,7 @@
 namespace Masthead.Performance;
 
 /// <summary>Bir oyunun kare hızı. Zamanlar <c>Stopwatch</c> saatiyledir (QPC).</summary>
+/// <param name="Average">Oyun öndeyken çizilen karelerin ortalaması.</param>
 /// <param name="Low1">Karelerin en yavaş %1'inin sınırı, FPS olarak.</param>
 public sealed record FrameRates(float Fps, float FrameTime, float Average, float? Low1, float? Low01);
 
@@ -25,7 +26,8 @@ public sealed class FrameStats(long frequency)
     private long _count, _counted;
     private double _total;
 
-    public void Add(long at)
+    /// <param name="counts">Oyun önde. Arkadayken çoğu oyun kendini yavaşlatır; o kareler yalnızca şimdiki hızda görünür.</param>
+    public void Add(long at, bool counts = true)
     {
         lock (_lock)
         {
@@ -37,7 +39,7 @@ public sealed class FrameStats(long frequency)
                     return;
                 if (time > Gap)
                     _count = 0;
-                else
+                else if (counts)
                 {
                     _slots[Math.Min((int)(time / Slot), Slots - 1)]++;
                     _counted++;
@@ -69,7 +71,7 @@ public sealed class FrameStats(long frequency)
             if (frames < 2)
                 return null;
             double time = Milliseconds(Last(0) - Last(frames)) / frames;
-            return new((float)(1000 / time), (float)time, (float)(_counted * 1000 / _total), Low(100, Low1Frames), Low(1000, Low01Frames));
+            return new((float)(1000 / time), (float)time, (float)(_counted > 0 ? _counted * 1000 / _total : 1000 / time), Low(100, Low1Frames), Low(1000, Low01Frames));
         }
     }
 
