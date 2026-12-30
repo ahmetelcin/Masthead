@@ -6,6 +6,12 @@ using System.Text.Json;
 
 namespace Masthead.SteelSeries;
 
+/// <param name="Media">Medya kanalının ayarları.</param>
+internal sealed record SonarPresetLists(SonarPreset[] Media, IReadOnlyDictionary<string, SonarPreset[]> Other)
+{
+    public static SonarPresetLists None { get; } = new([], new Dictionary<string, SonarPreset[]>());
+}
+
 /// <summary>Sonar'ın bu bilgisayardaki arayüzüne bağlanır. Adresi SteelSeries GG'den öğrenir.</summary>
 internal sealed class SonarClient : IDisposable
 {
@@ -87,14 +93,17 @@ internal sealed class SonarClient : IDisposable
 
     public async Task<SonarMode> ReadModeAsync(CancellationToken ct) => SonarJson.Mode(await GetAsync("mode", ct));
 
-    public async Task<SonarState> ReadAsync(IReadOnlyList<SonarPreset> presets, CancellationToken ct)
+    /// <param name="presets">Daha önce okunan ayar listeleri; her okumada yeniden istenmez.</param>
+    public async Task<SonarState> ReadAsync(SonarPresetLists presets, bool streamer, CancellationToken ct)
     {
         var mode = await ReadModeAsync(ct);
+        if (mode == SonarMode.Streamer && streamer)
+            return new SonarState(mode, [], null, [], null) { Mixes = await ReadMixesAsync(ct) };
         if (mode != SonarMode.Classic)
             return new SonarState(mode, [], null, [], null);
         string devices = await GetAsync("audioDevices", ct);
         var channels = SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), SonarJson.HasAux(devices));
-        var selected = SonarJson.Selected(await ReadConfigsAsync("configs/selected", ct));
+        var chosen = await ReadConfigsAsync("configs/selected", ct);
         double? chatMix = null;
         try
         {
@@ -113,15 +122,47 @@ internal sealed class SonarClient : IDisposable
         {
             // Bu sürümde yok; çıkış seçimi Windows'ta kalır.
         }
-        return new SonarState(mode, channels, chatMix, presets, selected) { Devices = SonarJson.Outputs(devices), Routes = routes };
+        return new SonarState(mode, channels, chatMix, presets.Media, SonarJson.Selected(chosen))
+        {
+            Devices = SonarJson.Outputs(devices),
+            Routes = routes,
+            OtherPresets = presets.Other,
+            OtherSelected = SonarJson.OtherSelected(chosen),
+        };
+    }
+
+    private async Task<StreamMixes> ReadMixesAsync(CancellationToken ct)
+    {
+        bool hasAux = SonarJson.HasAux(await GetAsync("audioDevices", ct));
+        string volumes = await GetAsync("volumeSettings/streamer", ct);
+        // Bu ikisi eski sürümlerde yoksa yalnızca düğmeleri gösterilmez.
+        string? redirections = await TryGetAsync("streamRedirections", ct);
+        string? monitoring = await TryGetAsync("streamRedirections/isStreamMonitoringEnabled", ct);
+        return new StreamMixes(StreamJson.Volumes(volumes, StreamMix.Personal, hasAux), StreamJson.Volumes(volumes, StreamMix.Stream, hasAux),
+            monitoring is null ? null : StreamJson.Flag(monitoring), redirections is null ? null : StreamJson.Shared(redirections));
+    }
+
+    private async Task<string?> TryGetAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            return await GetAsync(path, ct);
+        }
+        catch (HttpRequestException e) when (e.StatusCode is not null)
+        {
+            return null;
+        }
     }
 
     /// <summary>Tek istek: ses değişirken art arda okunabilecek kadar ucuz.</summary>
     public async Task<SonarChannel[]> ReadVolumesAsync(bool hasAux, CancellationToken ct) =>
         SonarJson.Visible(await GetAsync("volumeSettings/classic", ct), hasAux);
 
-    public async Task<SonarPreset[]> ReadPresetsAsync(CancellationToken ct) =>
-        SonarJson.Favorites(await ReadConfigsAsync("configs", ct));
+    public async Task<SonarPresetLists> ReadPresetsAsync(CancellationToken ct)
+    {
+        var configs = await ReadConfigsAsync("configs", ct);
+        return new SonarPresetLists(SonarJson.Favorites(configs), SonarJson.OtherPresets(configs));
+    }
 
     public async Task PutAsync(string path, CancellationToken ct)
     {
@@ -141,7 +182,7 @@ internal sealed class SonarClient : IDisposable
         var kept = new List<SonarConfig?>();
         await foreach (var config in JsonSerializer.DeserializeAsyncEnumerable<SonarConfig>(stream, JsonSerializerOptions.Web, ct))
         {
-            if (config?.VirtualAudioDevice == SonarJson.PresetChannel)
+            if (config?.VirtualAudioDevice is { } channel && (channel == SonarJson.PresetChannel || SonarJson.OtherPresetChannels.Contains(channel)))
                 kept.Add(config);
         }
         return kept;

@@ -1,7 +1,8 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.Modules;
-using Masthead.Progress;
 
 namespace Masthead.Taskbar;
 
@@ -9,46 +10,94 @@ namespace Masthead.Taskbar;
 public sealed class TaskbarModule : IIslandModule
 {
     private static readonly TimeSpan Busy = TimeSpan.FromSeconds(1), Idle = TimeSpan.FromSeconds(10), Recheck = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan NoticeTime = TimeSpan.FromSeconds(6), PauseTime = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly ConcurrentDictionary<string, (string AutomationId, string Name, IslandIcon? Icon)> _programs = new();
+    private IIslandContext? _context;
 
     public string Id => "taskbar";
 
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
+        _context = context;
         using var taskbar = new TaskbarReader(Wake);
-        IReadOnlyList<ProgressItem> items = [], shown = [];
+        var tracker = new JobTracker();
+        var clock = Stopwatch.StartNew();
+        IReadOnlyList<TaskbarLine> shown = [];
+        bool shownFocus = false, busy = false, woken = true;
         long checkedAt = 0;
-        bool woken = true;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
             // Olay gelmese de (ör. Explorer yeniden başladı) arada bir bakılır.
-            if (woken || items.Count > 0 || Stopwatch.GetElapsedTime(checkedAt) >= Recheck)
+            if (woken || busy || Stopwatch.GetElapsedTime(checkedAt) >= Recheck)
             {
-                items = taskbar.Read();
                 checkedAt = Stopwatch.GetTimestamp();
-            }
-            if (!items.SequenceEqual(shown))
-            {
-                shown = items;
-                if (ProgressItem.Build(items, n => Texts.Count("count", n)) is { } content)
-                    context.Publish(content);
+                var words = Words();
+                var options = new ContentOptions(context.IsOn("state"), context.IsOn("eta"), context.IsOn("elapsed"), context.IsOn("focus"));
+                IReadOnlyList<TaskbarLine> lines = [];
+                if (taskbar.Read(context.IsOn("other-screens")) is { } buttons)
+                {
+                    foreach (var button in buttons)
+                        Remember(button);
+                    var result = tracker.Update([.. buttons.Select(b => b.Bar)], clock.Elapsed, context.IsOn("indeterminate"), context.IsOn("hide-stuck"));
+                    foreach (var e in result.Events)
+                        Notify(context, e, words, options);
+                    lines = TaskbarContent.Lines(result.Visible, job => (_programs[job.Key].Name, _programs[job.Key].Icon), words, options);
+                }
                 else
-                    context.Remove(ProgressItem.ContentId);
+                {
+                    tracker.Clear();
+                }
+                if (!lines.SequenceEqual(shown) || options.Focus != shownFocus)
+                {
+                    (shown, shownFocus) = (lines, options.Focus);
+                    if (TaskbarContent.Build(lines, words, options.Focus) is { } content)
+                        context.Publish(content);
+                    else
+                        context.Remove(TaskbarContent.Id);
+                }
+                busy = lines.Count > 0 || tracker.Pending;
             }
-            if (items.Count > 0)
-            {
-                // Çubuk saniyede onlarca kez değişebilir; ada saniyede bir yenilenir.
-                await Task.Delay(Busy, ct).ConfigureAwait(false);
-                woken = true;
-            }
-            else
-            {
-                woken = await _wake.WaitAsync(Idle, ct).ConfigureAwait(false);
-            }
+            // Çubuk saniyede onlarca kez değişebilir; ada en çok saniyede bir yenilenir.
+            await Task.Delay(Busy, ct).ConfigureAwait(false);
+            woken = !busy && await _wake.WaitAsync(Idle, ct).ConfigureAwait(false);
         }
     }
+
+    private void Notify(IIslandContext context, JobEvent e, TaskbarWords words, ContentOptions options)
+    {
+        if (!TaskbarContent.Wanted(e, context.IsOn("done-notice"), context.IsOn("error-notice"), context.IsOn("pause-notice"), context.IsOn("short-jobs")))
+            return;
+        var program = _programs[e.Job.Key];
+        // Kullanıcı programa bakıyorsa haber vermeye gerek yok.
+        if (context.IsOn("skip-front") && ProgramWindows.IsInFront(program.AutomationId))
+            return;
+        bool pause = e.Kind == JobEventKind.Paused;
+        context.Notify(TaskbarContent.Notice(e, program.Name, program.Icon, words, options), pause ? PauseTime : NoticeTime, transient: pause);
+    }
+
+    private void Remember(ButtonBar button)
+    {
+        if (_programs.ContainsKey(button.Bar.Key))
+            return;
+        var (name, icon) = AppIcons.OfProgram(button.AutomationId);
+        _programs[button.Bar.Key] = (button.AutomationId, name ?? TaskbarText.Name(button.Label), icon);
+    }
+
+    private static TaskbarWords Words() => new(
+        n => Texts.Count("count", n),
+        Texts.Get("show"),
+        Texts.Get("state.paused"),
+        Texts.Get("state.error"),
+        Texts.Get("state.busy"),
+        Texts.Get("done"),
+        Texts.Get("failed"),
+        left => left < TimeSpan.FromMinutes(1) ? Texts.Get("left.soon")
+            : Texts.Format("left", ("time", Phrases.HoursAndMinutes((int)Math.Ceiling(left.TotalMinutes)))),
+        running => Texts.Format("running", ("time", Phrases.HoursAndMinutes((int)running.TotalMinutes))),
+        took => Texts.Format("took", ("time", Phrases.HoursAndMinutes((int)took.TotalMinutes))));
 
     private void Wake()
     {
@@ -62,7 +111,18 @@ public sealed class TaskbarModule : IIslandModule
         }
     }
 
-    public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;
+    public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
+    {
+        if (_context is { } context && context.IsOn("focus") && TaskbarContent.KeyOfAction(actionId) is { } key
+            && _programs.TryGetValue(key, out var program))
+        {
+            if (!ProgramWindows.BringForward(program.AutomationId))
+                context.Log("No window could be brought forward for the clicked job.");
+            if (contentId != TaskbarContent.Id)
+                context.Remove(contentId);
+        }
+        return Task.CompletedTask;
+    }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

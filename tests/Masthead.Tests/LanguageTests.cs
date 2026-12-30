@@ -37,7 +37,7 @@ public sealed partial class LanguageTests : IDisposable
     private static string[] Names(string text) => [.. Placeholder().Matches(text).Select(m => m.Groups[1].Value).Distinct().Order(StringComparer.Ordinal)];
 
     /// <summary>Adanın ve eklentilerin metinleri; her biri yalnızca kendi kodunda kullanılır.</summary>
-    public static TheoryData<string> Sets => ["texts", "Masthead.GHelper", "Masthead.SteelSeries", "Masthead.Steam", "Masthead.Taskbar"];
+    public static TheoryData<string> Sets => ["texts", "Masthead.GHelper", "Masthead.SteelSeries", "Masthead.Steam", "Masthead.Taskbar", "Masthead.ClaudeCode", "Masthead.Cs2", "Masthead.Performance", "Masthead.Lol", "Masthead.Epic", "Masthead.Games"];
 
     private static TextSet Set(string name) => name == "texts" ? Texts.Set : new TextSet(typeof(LanguageTests).Assembly, name);
 

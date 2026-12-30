@@ -40,9 +40,9 @@ public sealed record SteamManifest(string Name, long ToDownload, long Downloaded
         return new(id, Name, ToStage > 0 && Staged > 0 ? Math.Clamp((double)Staged / ToStage, 0, 1) : null, Texts.Get("steam.preparing"));
     }
 
-    private static string Size(long total) => Size(total, total).Split(" / ")[1];
+    internal static string Size(long total) => Size(total, total).Split(" / ")[1];
 
-    private static string Size(long done, long total)
+    internal static string Size(long done, long total)
     {
         var (unit, name) = total >= 1L << 30 ? (1L << 30, "GB") : (1L << 20, "MB");
         string format = unit == 1L << 30 ? "0.0" : "0";

@@ -7,6 +7,7 @@
     <IsPackable>false</IsPackable>
     <!-- Testler kaynak dosyalarını derlemedeki yollarından bulur. -->
     <PathMap></PathMap>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,6 +38,24 @@
     <Compile Include="..\..\src\Plugins\Masthead.SteelSeries\Texts.cs;..\..\src\Plugins\Masthead.SteelSeries\Sonar*.cs;..\..\src\Plugins\Masthead.SteelSeries\EarbudContent.cs;..\..\src\Plugins\Masthead.SteelSeries\OutputChoice.cs;..\..\src\Plugins\Masthead.SteelSeries\GameBudsProtocol.cs" Exclude="..\..\src\Plugins\Masthead.SteelSeries\SonarModule.cs;..\..\src\Plugins\Masthead.SteelSeries\SonarClient.cs" LinkBase="SteelSeries" />
   </ItemGroup>
 
+  <!-- Eklentilerin Data klasörü Windows'a bağlı değildir. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Plugins\Masthead.ClaudeCode\Texts.cs" LinkBase="ClaudeCode" />
+    <Compile Include="..\..\src\Plugins\Masthead.Cs2\Texts.cs" LinkBase="Cs2" />
+    <Compile Include="..\..\src\Plugins\Masthead.Epic\Texts.cs;..\..\src\Plugins\Masthead.Epic\Data\*.cs" LinkBase="Epic" />
+    <Compile Include="..\..\src\Plugins\Masthead.Games\*.cs" LinkBase="Games" />
+    <Compile Include="..\..\src\Plugins\Masthead.Lol\Texts.cs" LinkBase="Lol" />
+    <Compile Include="..\..\src\Plugins\Masthead.Lol\Data\*.cs" LinkBase="Lol\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.Performance\Texts.cs" LinkBase="Performance" />
+    <Compile Include="..\..\src\Plugins\Masthead.ClaudeCode\Data\*.cs" LinkBase="ClaudeCode\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.Cs2\Data\*.cs" LinkBase="Cs2\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.Performance\Data\*.cs" LinkBase="Performance\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.GHelper\Data\*.cs" LinkBase="GHelper\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.Steam\Data\*.cs" LinkBase="Steam\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.SteelSeries\Data\*.cs" LinkBase="SteelSeries\Data" />
+    <Compile Include="..\..\src\Plugins\Masthead.Taskbar\Data\*.cs" LinkBase="Taskbar\Data" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="..\..\src\Masthead.App\Updates\UpdateSignature.cs" LinkBase="Updates" />
     <Compile Include="..\..\tools\MastheadSign\PluginPacker.cs" LinkBase="Store" />
@@ -52,6 +71,12 @@
     <EmbeddedResource Include="..\..\src\Plugins\Masthead.Taskbar\Languages\*.json" LogicalName="Masthead.Taskbar/%(Filename)%(Extension)" LinkBase="Taskbar\Languages" />
     <EmbeddedResource Include="..\..\src\Plugins\Masthead.GHelper\Languages\*.json" LogicalName="Masthead.GHelper/%(Filename)%(Extension)" LinkBase="GHelper\Languages" />
     <EmbeddedResource Include="..\..\src\Plugins\Masthead.SteelSeries\Languages\*.json" LogicalName="Masthead.SteelSeries/%(Filename)%(Extension)" LinkBase="SteelSeries\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.ClaudeCode\Languages\*.json" LogicalName="Masthead.ClaudeCode/%(Filename)%(Extension)" LinkBase="ClaudeCode\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Cs2\Languages\*.json" LogicalName="Masthead.Cs2/%(Filename)%(Extension)" LinkBase="Cs2\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Epic\Languages\*.json" LogicalName="Masthead.Epic/%(Filename)%(Extension)" LinkBase="Epic\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Games\Languages\*.json" LogicalName="Masthead.Games/%(Filename)%(Extension)" LinkBase="Games\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Lol\Languages\*.json" LogicalName="Masthead.Lol/%(Filename)%(Extension)" LinkBase="Lol\Languages" />
+    <EmbeddedResource Include="..\..\src\Plugins\Masthead.Performance\Languages\*.json" LogicalName="Masthead.Performance/%(Filename)%(Extension)" LinkBase="Performance\Languages" />
   </ItemGroup>
 
   <!-- Örnek eklenti, gerçekte olacağı gibi kendi klasöründe durur. -->

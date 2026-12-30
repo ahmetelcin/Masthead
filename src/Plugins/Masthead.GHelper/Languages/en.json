@@ -11,5 +11,19 @@
   "mode.balanced": "Balanced",
   "mode.turbo": "Turbo",
   "mode.silent": "Silent",
-  "mode.custom": "Custom {number}"
+  "mode.custom": "Custom {number}",
+  "fan.mid": "Middle fan",
+  "gpu.load": "GPU load",
+  "gpu.memory": "GPU memory",
+  "gpu.mode": "GPU mode",
+  "gpu.eco": "Eco",
+  "gpu.standard": "Standard",
+  "gpu.ultimate": "Ultimate",
+  "gpu.optimized": "Optimized · {mode}",
+  "charge": "Charge limit",
+  "charge.full": "Full charge once",
+  "percent": "{value}%",
+  "watts": "{value} W",
+  "memory": "{used} / {total} GB",
+  "heat": "The CPU is very hot"
 }

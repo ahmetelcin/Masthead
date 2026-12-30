@@ -1,12 +1,32 @@
 {
   "id": "taskbar",
   "name": "Taskbar progress",
-  "names": { "tr": "Görev çubuğu ilerlemesi" },
-  "version": "1.0",
+  "names": {"tr": "Görev çubuğu ilerlemesi"},
+  "version": "1.1",
   "api": 1,
+  "app": "1.0.4",
   "file": "Masthead.Taskbar.dll",
   "author": "Ahmet Elçin",
-  "description": "Shows the progress of apps that display one on the taskbar, such as downloads and exports.",
-  "descriptions": { "tr": "İlerlemesini görev çubuğunda gösteren programların yüzdesi, ör. indirme ve dışa aktarma." },
-  "pages": [{ "id": "progress", "name": "Taskbar progress", "names": { "tr": "Görev çubuğu ilerlemesi" }, "glyph": "\uE9F5" }]
+  "description": "Progress, time left and finish notices for apps that show a bar on the taskbar.",
+  "descriptions": {"tr": "Görev çubuğunda ilerleme gösteren programların yüzdesi, kalan süresi ve bitiş bildirimi."},
+  "pages": [{"id": "progress", "name": "Taskbar progress", "names": {"tr": "Görev çubuğu ilerlemesi"}, "glyph": "\uE9F5"}],
+  "groups": [
+    {"id": "notices", "name": "Notices", "names": {"tr": "Bildirimler"}, "glyph": "\uEA8F"},
+    {"id": "details", "name": "Details", "names": {"tr": "Ayrıntılar"}, "glyph": "\uE9D9"},
+    {"id": "behavior", "name": "Behaviour", "names": {"tr": "Davranış"}, "glyph": "\uE713"}
+  ],
+  "settings": [
+    {"id": "done-notice", "group": "notices", "name": "Tell when a task finishes", "names": {"tr": "Bitince haber ver"}, "note": "A notice when a bar disappears at 90% or more.", "notes": {"tr": "Çubuk %90 veya üstünde kaybolunca bildirim çıkar."}},
+    {"id": "error-notice", "group": "notices", "name": "Tell when a task fails", "names": {"tr": "Hata olunca haber ver"}, "note": "A notice when the bar turns red.", "notes": {"tr": "Çubuk kırmızıya dönünce bildirim çıkar."}},
+    {"id": "pause-notice", "group": "notices", "name": "Tell when a task pauses", "names": {"tr": "Duraklayınca haber ver"}, "note": "A notice when the bar turns yellow.", "notes": {"tr": "Çubuk sarıya dönünce bildirim çıkar."}, "default": false},
+    {"id": "short-jobs", "group": "notices", "name": "Include short tasks", "names": {"tr": "Kısa işleri de bildir"}, "note": "Also tell about tasks that finished in under 30 seconds.", "notes": {"tr": "30 saniyeden kısa süren işlerin bitişi de bildirilir."}, "default": false},
+    {"id": "skip-front", "group": "notices", "name": "Quiet for the app in front", "names": {"tr": "Öndeki programda sus"}, "note": "No notice when you're already looking at the app.", "notes": {"tr": "Zaten o programa bakıyorsan bildirim çıkmaz."}},
+    {"id": "eta", "group": "details", "name": "Time left", "names": {"tr": "Kalan süre"}, "note": "Estimated from how fast the bar has moved.", "notes": {"tr": "Çubuğun ilerleme hızından tahmin edilir."}},
+    {"id": "elapsed", "group": "details", "name": "Time spent", "names": {"tr": "Geçen süre"}, "note": "Counted from when the bar was first seen.", "notes": {"tr": "Çubuğun ilk görüldüğü andan sayılır."}, "default": false},
+    {"id": "state", "group": "details", "name": "Paused and error labels", "names": {"tr": "Duraklatma ve hata yazısı"}, "note": "Writes why a bar has stopped.", "notes": {"tr": "Çubuğun neden durduğunu yazar."}},
+    {"id": "indeterminate", "group": "details", "name": "Tasks without a percentage", "names": {"tr": "Yüzdesiz işler"}, "note": "Also lists apps whose bar only shows that they're busy.", "notes": {"tr": "Yalnızca çalıştığını gösteren çubuklar da listelenir."}, "default": false},
+    {"id": "focus", "group": "behavior", "name": "Click to open the app", "names": {"tr": "Tıklayınca programı öne getir"}, "note": "A row or button in the island brings the app to the front.", "notes": {"tr": "Adadaki satır veya düğme programı öne getirir."}},
+    {"id": "hide-stuck", "group": "behavior", "name": "Hide stuck bars", "names": {"tr": "Takılan çubukları gizle"}, "note": "Hides a bar that hasn't moved for 5 minutes.", "notes": {"tr": "5 dakikadır ilerlemeyen çubuk gizlenir."}},
+    {"id": "other-screens", "group": "behavior", "name": "Other screens' taskbars", "names": {"tr": "Öteki ekranların görev çubukları"}, "note": "Also reads the taskbars on your other screens.", "notes": {"tr": "Diğer ekranlardaki görev çubuklarına da bakılır."}}
+  ]
 }

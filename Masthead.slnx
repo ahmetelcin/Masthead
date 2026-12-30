@@ -4,7 +4,12 @@
     <Project Path="src/Masthead.Core/Masthead.Core.csproj" />
   </Folder>
   <Folder Name="/src/Plugins/">
+    <Project Path="src/Plugins/Masthead.ClaudeCode/Masthead.ClaudeCode.csproj" />
+    <Project Path="src/Plugins/Masthead.Cs2/Masthead.Cs2.csproj" />
+    <Project Path="src/Plugins/Masthead.Epic/Masthead.Epic.csproj" />
     <Project Path="src/Plugins/Masthead.GHelper/Masthead.GHelper.csproj" />
+    <Project Path="src/Plugins/Masthead.Lol/Masthead.Lol.csproj" />
+    <Project Path="src/Plugins/Masthead.Performance/Masthead.Performance.csproj" />
     <Project Path="src/Plugins/Masthead.SteelSeries/Masthead.SteelSeries.csproj" />
     <Project Path="src/Plugins/Masthead.Steam/Masthead.Steam.csproj" />
     <Project Path="src/Plugins/Masthead.Taskbar/Masthead.Taskbar.csproj" />

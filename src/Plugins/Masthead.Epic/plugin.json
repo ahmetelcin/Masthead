@@ -1,0 +1,45 @@
+{
+  "id": "epic",
+  "name": "Epic Games",
+  "version": "1.0",
+  "api": 1,
+  "app": "1.0.4",
+  "file": "Masthead.Epic.dll",
+  "author": "Ahmet Elçin",
+  "description": "Your Epic games to pin and start, finished downloads and the week's free game.",
+  "descriptions": { "tr": "Epic oyunlarını pinle ve aç; biten indirmeler ve haftanın ücretsiz oyunu." },
+  "pages": [
+    { "id": "library", "name": "Epic Games", "glyph": "\uE7FC" },
+    { "id": "progress", "name": "Epic download", "names": { "tr": "Epic indirmesi" }, "glyph": "\uE896" },
+    { "id": "free", "name": "Free Epic games", "names": { "tr": "Epic ücretsiz oyunlar" }, "glyph": "\uF133" }
+  ],
+  "groups": [
+    { "id": "library", "name": "Library", "names": { "tr": "Kitaplık" }, "glyph": "\uE8F1" },
+    { "id": "free", "name": "Free games", "names": { "tr": "Ücretsiz oyunlar" }, "glyph": "\uF133" },
+    { "id": "downloads", "name": "Downloads", "names": { "tr": "İndirmeler" }, "glyph": "\uE896" },
+    { "id": "notices", "name": "Notifications", "names": { "tr": "Bildirimler" }, "glyph": "\uEA8F" }
+  ],
+  "settings": [
+    { "id": "library", "group": "library", "name": "Games page", "names": { "tr": "Oyunlar sayfası" },
+      "note": "Click a game to start it, point at it to pin it.", "notes": { "tr": "Tıklayınca oyun açılır, üstünde durunca pinlenebilir." } },
+    { "id": "recent", "group": "library", "name": "Recently played", "names": { "tr": "Son oynananlar" },
+      "note": "Under the pinned games.", "notes": { "tr": "Pinlenen oyunların altında." } },
+    { "id": "recent-count", "group": "library", "name": "How many recent games", "names": { "tr": "Kaç son oyun" }, "type": "choice", "default": "5",
+      "options": [{ "id": "3", "name": "3" }, { "id": "5", "name": "5" }, { "id": "10", "name": "10" }] },
+    { "id": "week", "group": "library", "name": "Time played this week", "names": { "tr": "Bu haftaki oynama süresi" },
+      "note": "Counted while the island is open and kept only on this PC.", "notes": { "tr": "Ada açıkken sayılır, yalnızca bu bilgisayarda durur." } },
+    { "id": "icon", "group": "library", "name": "Game icon", "names": { "tr": "Oyun simgesi" } },
+    { "id": "free", "group": "free", "name": "Free games page", "names": { "tr": "Ücretsiz oyunlar sayfası" },
+      "note": "Asks Epic's public list every few hours; your account isn't used.", "notes": { "tr": "Birkaç saatte bir Epic'in herkese açık listesine bakar; hesabın kullanılmaz." } },
+    { "id": "free-notice", "group": "free", "name": "Notify about a new free game", "names": { "tr": "Yeni ücretsiz oyunu bildir" },
+      "note": "Not for games already in your library.", "notes": { "tr": "Kitaplığında olanlar bildirilmez." } },
+    { "id": "download", "group": "downloads", "name": "Show downloads", "names": { "tr": "İndirmeleri göster" },
+      "note": "Epic doesn't write its progress to its files, so there is no percentage.", "notes": { "tr": "Epic ne kadar indiğini dosyalarına yazmaz, bu yüzden yüzde yoktur." } },
+    { "id": "after-download", "group": "downloads", "name": "Sleep or shut down when done", "names": { "tr": "Bitince uyut veya kapat" },
+      "note": "A button on the download page, off for every new download. A 60 second countdown comes first.", "notes": { "tr": "İndirme sayfasında bir düğme; her indirmede kapalı başlar. Önce 60 saniyelik geri sayım çıkar." } },
+    { "id": "installed-notice", "group": "notices", "name": "Game installed", "names": { "tr": "Oyun kuruldu bildirimi" } },
+    { "id": "updated-notice", "group": "notices", "name": "Game updated", "names": { "tr": "Oyun güncellendi bildirimi" }, "default": false },
+    { "id": "week-notice", "group": "notices", "name": "Weekly summary", "names": { "tr": "Haftalık özet" },
+      "note": "On Sunday evening.", "notes": { "tr": "Pazar akşamı." } }
+  ]
+}

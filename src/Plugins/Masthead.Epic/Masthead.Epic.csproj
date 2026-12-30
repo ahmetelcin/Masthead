@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Simge çizimi için; adada zaten yüklü. -->
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ProgressIcon.cs" LinkBase="Shared" />
+    <Compile Include="..\Masthead.Games\*.cs" LinkBase="Games" />
+    <EmbeddedResource Include="..\Masthead.Games\Languages\*.json" LogicalName="Masthead.Games/%(Filename)%(Extension)" LinkBase="Games\Languages" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+</Project>

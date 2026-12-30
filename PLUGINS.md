@@ -7,15 +7,26 @@ The rule: anything that needs a specific brand or app is a plugin. Anything usef
 | Plugin | What it shows |
 |---|---|
 | **G-Helper** (`ghelper`) | Power mode, temperatures, fans, next mode; mode and CPU temperature in the closed island |
-| **Steam** (`steam`) | The game being downloaded and its size. Steam often doesn't write its progress to its files, so there may be no percentage |
+| **Steam** (`steam`) | Your games to pin and start, recently played and waiting for an update; downloads with speed and time left; the game you're playing. Steam often doesn't write its progress to its files, so the percentage can be an estimate |
+| **Epic Games** (`epic`) | The same list for Epic, finished downloads and the week's free game. Epic doesn't write its progress to its files, so there is no percentage |
 | **Taskbar progress** (`taskbar`) | Apps that show a percentage on the taskbar, such as Unreal (not tested with it) |
 | **SteelSeries** (`sonar`) | Sonar channels, ChatMix, EQ, Arctis GameBuds battery; earbuds in the closed island |
+| **Performance** (`performance`) | FPS, temperatures, usage and power from MSI Afterburner, over the game too; a report when a game ends. Needs Afterburner to be running |
+| **Counter-Strike 2** (`cs2`) | Score, economy, bomb and your last matches, from the game's own Game State Integration. Off until you press Connect, which writes one file to the game's `cfg` folder |
+| **League of Legends** (`lol`) | Score, KDA, gold and your last matches, from the Live Client Data the game opens on this PC. Not tested in a real match |
+| **Claude Code** (`claude-code`) | Claude's answer when it arrives, a reply from the island, permission questions. Off until you press Connect, which adds hooks to `~/.claude/settings.json` |
 
 SteelSeries replaces the volume page only while GG is running, Sonar is in classic mode and the default output is Sonar's
 device. Otherwise, or if the plugin stops or is turned off, the island goes back to Windows volume.
 
 When GG closes and Windows' output is left on a virtual device of Sonar, or of FxSound when it isn't running, the plugin
 switches to the real device Sonar was using, or to another connected device.
+
+Steam and Epic can put the PC to sleep or shut it down when a download finishes. It has to be chosen for that download, a 60 second
+countdown that can be cancelled comes first, and nothing happens if the download stopped or a game is open. Playing times are counted
+while the island is open and stay on the PC. The free game list is Epic's public one: only the language and country are sent.
+
+Code shared by a few plugins is in `src/Plugins/Shared` and `src/Plugins/Masthead.Games`; it's compiled into each of them.
 
 ## Security
 
@@ -102,7 +113,3 @@ the last one it saw. A package must match its hash in the list. An update of a r
 They're on a Supabase project. `supabase/store.sql` creates everything it needs: the tables aren't reachable from outside, and the
 app can only call the functions in that file. The server can't check that someone really installed a plugin; the app only asks for
 a rating after installing.
-
-## Ideas
-
-Not decided: a "download finished" notification, download speed and time left.

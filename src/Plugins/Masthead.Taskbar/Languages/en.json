@@ -1,3 +1,13 @@
 {
-  "count": "{count} tasks"
+  "count": "{count} tasks",
+  "show": "Show",
+  "state.paused": "Paused",
+  "state.error": "Error",
+  "state.busy": "Working",
+  "done": "Finished",
+  "failed": "Failed",
+  "left": "~{time} left",
+  "left.soon": "under 1 min left",
+  "running": "running {time}",
+  "took": "took {time}"
 }

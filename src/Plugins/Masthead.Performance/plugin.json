@@ -1,0 +1,305 @@
+{
+  "id": "performance",
+  "name": "Performance",
+  "names": {
+    "tr": "Performans"
+  },
+  "version": "1.0",
+  "api": 1,
+  "app": "1.0.4",
+  "file": "Masthead.Performance.dll",
+  "author": "Ahmet Elçin",
+  "description": "FPS, temperatures, usage and power of your PC. Needs MSI Afterburner.",
+  "descriptions": {
+    "tr": "FPS, sıcaklık, kullanım ve güç tüketimi. MSI Afterburner gerekir."
+  },
+  "pages": [
+    {
+      "id": "main",
+      "name": "Performance",
+      "names": {
+        "tr": "Performans"
+      },
+      "glyph": "\uE9D9"
+    },
+    {
+      "id": "report",
+      "name": "Last game",
+      "names": {
+        "tr": "Son oyun"
+      },
+      "glyph": "\uE9F9"
+    }
+  ],
+  "groups": [
+    {
+      "id": "overlay",
+      "name": "In-game readout",
+      "names": {
+        "tr": "Oyun üstü gösterge"
+      },
+      "glyph": "\uE7FC"
+    },
+    {
+      "id": "fps",
+      "name": "Frame rate",
+      "names": {
+        "tr": "Kare hızı"
+      },
+      "glyph": "\uE9D9"
+    },
+    {
+      "id": "gpu",
+      "name": "Graphics card",
+      "names": {
+        "tr": "Ekran kartı"
+      },
+      "glyph": "\uE7F4"
+    },
+    {
+      "id": "cpu",
+      "name": "Processor and memory",
+      "names": {
+        "tr": "İşlemci ve bellek"
+      },
+      "glyph": "\uE950"
+    },
+    {
+      "id": "alerts",
+      "name": "Warnings",
+      "names": {
+        "tr": "Uyarılar"
+      },
+      "glyph": "\uE7BA"
+    },
+    {
+      "id": "report",
+      "name": "Game report",
+      "names": {
+        "tr": "Oyun raporu"
+      },
+      "glyph": "\uE9F9"
+    }
+  ],
+  "overlays": [
+    {
+      "id": "readout",
+      "group": "overlay",
+      "name": "In-game readout",
+      "names": {
+        "tr": "Oyun üstü gösterge"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "overlay",
+      "group": "overlay",
+      "name": "Show over games",
+      "names": {
+        "tr": "Oyunların üstünde göster"
+      },
+      "note": "A small readout like MSI Afterburner's.",
+      "notes": {
+        "tr": "MSI Afterburner'daki gibi küçük bir gösterge."
+      }
+    },
+    {
+      "id": "fps",
+      "group": "fps",
+      "name": "FPS",
+      "names": {
+        "tr": "FPS"
+      },
+      "note": "Also needs RivaTuner Statistics Server.",
+      "notes": {
+        "tr": "RivaTuner Statistics Server da gerekir."
+      }
+    },
+    {
+      "id": "lows",
+      "group": "fps",
+      "name": "1% and 0.1% lows",
+      "names": {
+        "tr": "%1 ve %0,1 düşük"
+      },
+      "note": "Turn these on in Afterburner's monitoring list too.",
+      "notes": {
+        "tr": "Afterburner'ın izleme listesinde de açık olmalı."
+      }
+    },
+    {
+      "id": "frametime",
+      "group": "fps",
+      "name": "Frame time",
+      "names": {
+        "tr": "Kare süresi"
+      }
+    },
+    {
+      "id": "frametime-graph",
+      "group": "fps",
+      "name": "Frame time graph",
+      "names": {
+        "tr": "Kare süresi grafiği"
+      },
+      "note": "Over games only. Flat is smooth, a spike is a stutter.",
+      "notes": {
+        "tr": "Yalnızca oyun üstünde. Düz çizgi akıcı, sıçrama takılmadır."
+      }
+    },
+    {
+      "id": "gpu-temp",
+      "group": "gpu",
+      "name": "Temperature",
+      "names": {
+        "tr": "Sıcaklık"
+      }
+    },
+    {
+      "id": "gpu-usage",
+      "group": "gpu",
+      "name": "Usage",
+      "names": {
+        "tr": "Kullanım"
+      }
+    },
+    {
+      "id": "gpu-power",
+      "group": "gpu",
+      "name": "Power draw",
+      "names": {
+        "tr": "Güç tüketimi"
+      }
+    },
+    {
+      "id": "cpu-temp",
+      "group": "cpu",
+      "name": "Processor temperature",
+      "names": {
+        "tr": "İşlemci sıcaklığı"
+      }
+    },
+    {
+      "id": "cpu-usage",
+      "group": "cpu",
+      "name": "Processor usage",
+      "names": {
+        "tr": "İşlemci kullanımı"
+      }
+    },
+    {
+      "id": "cpu-power",
+      "group": "cpu",
+      "name": "Processor power draw",
+      "names": {
+        "tr": "İşlemci güç tüketimi"
+      }
+    },
+    {
+      "id": "ram",
+      "group": "cpu",
+      "name": "Memory in use",
+      "names": {
+        "tr": "Kullanılan bellek"
+      }
+    },
+    {
+      "id": "heat-warning",
+      "group": "alerts",
+      "name": "Overheating warning",
+      "names": {
+        "tr": "Isınma uyarısı"
+      },
+      "note": "When the processor stays at 95 °C or the graphics card at 87 °C.",
+      "notes": {
+        "tr": "İşlemci 95 °C'de veya ekran kartı 87 °C'de kalırsa."
+      }
+    },
+    {
+      "id": "overlay-in-game",
+      "group": "overlay",
+      "name": "Only while a game is full screen",
+      "names": {
+        "tr": "Yalnızca oyun tam ekranken"
+      }
+    },
+    {
+      "id": "vram",
+      "group": "gpu",
+      "name": "Video memory",
+      "names": {
+        "tr": "Ekran belleği"
+      }
+    },
+    {
+      "id": "gpu-clock",
+      "group": "gpu",
+      "name": "Clock speeds",
+      "names": {
+        "tr": "Saat hızları"
+      }
+    },
+    {
+      "id": "gpu-fan",
+      "group": "gpu",
+      "name": "Fan",
+      "names": {
+        "tr": "Fan"
+      }
+    },
+    {
+      "id": "cpu-clock",
+      "group": "cpu",
+      "name": "Processor clock speed",
+      "names": {
+        "tr": "İşlemci saat hızı"
+      }
+    },
+    {
+      "id": "fps-average",
+      "group": "fps",
+      "name": "Average FPS",
+      "names": {
+        "tr": "Ortalama FPS"
+      },
+      "note": "Turn it on in Afterburner's monitoring list too.",
+      "notes": {
+        "tr": "Afterburner'ın izleme listesinde de açık olmalı."
+      },
+      "default": false
+    },
+    {
+      "id": "report",
+      "group": "report",
+      "name": "Report after each game",
+      "names": {
+        "tr": "Her oyundan sonra rapor"
+      },
+      "note": "Needs a frame rate from RivaTuner. Games under 5 minutes are left out.",
+      "notes": {
+        "tr": "RivaTuner'dan kare hızı gerekir. 5 dakikadan kısa oyunlar sayılmaz."
+      }
+    },
+    {
+      "id": "report-notice",
+      "group": "report",
+      "name": "Notice when a game ends",
+      "names": {
+        "tr": "Oyun bitince bildir"
+      }
+    },
+    {
+      "id": "report-compare",
+      "group": "report",
+      "name": "Compare with the last time",
+      "names": {
+        "tr": "Önceki oyunla karşılaştır"
+      },
+      "note": "Average FPS against the previous report of the same game.",
+      "notes": {
+        "tr": "Ortalama FPS, aynı oyunun önceki raporuyla karşılaştırılır."
+      }
+    }
+  ]
+}

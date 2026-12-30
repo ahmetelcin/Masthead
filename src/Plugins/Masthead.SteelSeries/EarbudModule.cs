@@ -18,13 +18,16 @@ internal sealed class EarbudModule
         EarbudBattery? shown = null;
         while (true)
         {
-            var now = GameBuds.FindReceiver() is { } receiver ? await GameBuds.ReadAsync(receiver, ct) : null;
-            if (now?.Lowest is { } lowest && _low.Check(lowest) && context.IsOn("low-battery"))
+            bool show = context.IsOn("earbuds"), warn = context.IsOn("low-battery");
+            // İkisi de kapalıysa kulaklığa hiçbir şey sorulmaz.
+            var now = (show || warn) && GameBuds.FindReceiver() is { } receiver ? await GameBuds.ReadAsync(receiver, ct) : null;
+            if (now?.Lowest is { } lowest && _low.Check(lowest) && warn)
                 context.Notify(EarbudContent.Low(now), TimeSpan.FromSeconds(6));
-            if (now != shown)
+            var page = show ? now : null;
+            if (page != shown)
             {
-                shown = now;
-                if (EarbudContent.Build(now) is { } content)
+                shown = page;
+                if (EarbudContent.Build(page) is { } content)
                     context.Publish(content);
                 else
                     context.Remove(EarbudContent.ContentId);

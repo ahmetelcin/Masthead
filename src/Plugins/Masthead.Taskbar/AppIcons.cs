@@ -14,10 +14,7 @@ internal static class AppIcons
     {
         try
         {
-            if (TaskbarText.Program(automationId) is not { } program)
-                return default;
-            string path = program.Folder is { } id ? Path.Combine(KnownFolder(id), program.Path) : program.Path;
-            if (!File.Exists(path))
+            if (PathOf(automationId) is not { } path || !File.Exists(path))
                 return default;
             string? name = FileVersionInfo.GetVersionInfo(path).FileDescription;
             using var icon = Icon.ExtractAssociatedIcon(path);
@@ -27,6 +24,21 @@ internal static class AppIcons
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
         {
             return default;
+        }
+    }
+
+    /// <returns>Programın dosyası; yolu belli olmayan uygulamada <c>null</c>.</returns>
+    public static string? PathOf(string automationId)
+    {
+        if (TaskbarText.Program(automationId) is not { } program)
+            return null;
+        try
+        {
+            return program.Folder is { } id ? Path.Combine(KnownFolder(id), program.Path) : program.Path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
+        {
+            return null;
         }
     }
 

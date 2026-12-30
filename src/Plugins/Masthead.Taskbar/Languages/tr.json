@@ -1,3 +1,13 @@
 {
-  "count": "{count} işlem"
+  "count": "{count} işlem",
+  "show": "Göster",
+  "state.paused": "Duraklatıldı",
+  "state.error": "Hata",
+  "state.busy": "Çalışıyor",
+  "done": "Bitti",
+  "failed": "Hata verdi",
+  "left": "~{time} kaldı",
+  "left.soon": "1 dakikadan az kaldı",
+  "running": "{time} oldu",
+  "took": "{time} sürdü"
 }

@@ -1,0 +1,39 @@
+{
+  "id": "claude-code",
+  "name": "Claude Code",
+  "version": "1.0",
+  "api": 1,
+  "app": "1.0.4",
+  "file": "Masthead.ClaudeCode.dll",
+  "author": "Ahmet Elçin",
+  "description": "Read Claude Code's answers and reply from the island. Needs Claude Code.",
+  "descriptions": { "tr": "Claude Code'un yanıtlarını adada oku ve oradan cevap yaz. Claude Code gerekir." },
+  "pages": [{ "id": "main", "name": "Claude Code", "glyph": "\uE8BD" }],
+  "groups": [
+    { "id": "answers", "name": "Answers", "names": { "tr": "Yanıtlar" }, "glyph": "\uE8BD" },
+    { "id": "requests", "name": "Permissions and questions", "names": { "tr": "İzinler ve sorular" }, "glyph": "\uE897" },
+    { "id": "look", "name": "Appearance", "names": { "tr": "Görünüm" }, "glyph": "\uE790" }
+  ],
+  "settings": [
+    { "id": "answer", "group": "answers", "name": "Show the latest answer", "names": { "tr": "Son yanıtı göster" },
+      "note": "The whole text of Claude's last answer, on the Claude Code page.", "notes": { "tr": "Claude'un son yanıtının tamamı, Claude Code sayfasında." } },
+    { "id": "reply", "group": "answers", "name": "Reply from the island", "names": { "tr": "Adadan cevap yaz" },
+      "note": "A text box under the latest answer, for an hour after it. Claude isn't held up.", "notes": { "tr": "Son yanıtın altında, bir saat boyunca yazı kutusu. Claude'u bekletmez." } },
+    { "id": "answer-notice", "group": "answers", "name": "Notify when Claude finishes", "names": { "tr": "Claude bitince bildir" }, "default": false,
+      "note": "A short notice for every finished answer.", "notes": { "tr": "Biten her yanıt için kısa bildirim." } },
+    { "id": "permissions", "group": "requests", "name": "Allow or deny from the island", "names": { "tr": "İzni adadan ver veya reddet" },
+      "note": "Allow appears only when the whole command fits. Nothing is ever allowed by itself. Claude Code asks at the same time.", "notes": { "tr": "İzin ver yalnızca komutun tamamı sığıyorsa çıkar. Hiçbir şeye kendiliğinden izin verilmez. Claude Code da aynı anda sorar." } },
+    { "id": "questions", "group": "requests", "name": "Answer Claude's questions", "names": { "tr": "Claude'un sorularını cevapla" },
+      "note": "Choose an option or type your own answer.", "notes": { "tr": "Bir seçenek seçin veya kendi cevabınızı yazın." } },
+    { "id": "request-notice", "group": "requests", "name": "Notify when Claude needs you", "names": { "tr": "Claude sizi beklerken bildir" },
+      "note": "For permissions and questions.", "notes": { "tr": "İzin ve sorular için." } },
+    { "id": "idle-notice", "group": "requests", "name": "Notify when Claude has been idle", "names": { "tr": "Claude bekleyip kalınca bildir" }, "default": false,
+      "note": "Claude Code reports that it has been waiting for your next message.", "notes": { "tr": "Claude Code sonraki mesajınızı beklediğini bildirince." } },
+    { "id": "mascot", "group": "look", "name": "Mascot while Claude waits", "names": { "tr": "Claude beklerken maskot" },
+      "note": "A small pixel character left of the closed island until you look.", "notes": { "tr": "Siz bakana kadar kapalı adanın solunda küçük bir piksel karakter." } },
+    { "id": "sessions", "group": "look", "name": "List all sessions", "names": { "tr": "Bütün oturumları listele" },
+      "note": "Off: only the one that needs you or was used last.", "notes": { "tr": "Kapalıyken yalnızca sizi bekleyen veya son kullanılan." } },
+    { "id": "folder", "group": "look", "name": "Show folder names", "names": { "tr": "Klasör adlarını göster" },
+      "note": "Off: sessions are numbered.", "notes": { "tr": "Kapalıyken oturumlar numaralanır." } }
+  ]
+}

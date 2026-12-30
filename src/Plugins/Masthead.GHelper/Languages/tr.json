@@ -11,5 +11,19 @@
   "mode.balanced": "Dengeli",
   "mode.turbo": "Turbo",
   "mode.silent": "Sessiz",
-  "mode.custom": "Özel {number}"
+  "mode.custom": "Özel {number}",
+  "fan.mid": "Orta fan",
+  "gpu.load": "Kart kullanımı",
+  "gpu.memory": "Kart belleği",
+  "gpu.mode": "Ekran kartı modu",
+  "gpu.eco": "Eco",
+  "gpu.standard": "Standart",
+  "gpu.ultimate": "Ultimate",
+  "gpu.optimized": "Optimize · {mode}",
+  "charge": "Şarj sınırı",
+  "charge.full": "Bir kez tam dolum",
+  "percent": "%{value}",
+  "watts": "{value} W",
+  "memory": "{used} / {total} GB",
+  "heat": "İşlemci çok ısındı"
 }

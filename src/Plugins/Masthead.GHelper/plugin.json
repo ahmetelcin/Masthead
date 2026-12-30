@@ -1,15 +1,38 @@
 {
   "id": "ghelper",
   "name": "G-Helper",
-  "version": "1.0",
+  "version": "1.1",
   "api": 1,
+  "app": "1.0.4",
   "file": "Masthead.GHelper.dll",
   "author": "Ahmet Elçin",
   "description": "Power mode, temperatures and fans of ASUS laptops. Needs G-Helper.",
-  "descriptions": { "tr": "ASUS laptoplarda güç modu, sıcaklıklar ve fanlar. G-Helper gerekir." },
-  "pages": [{ "id": "power", "name": "G-Helper", "glyph": "\uE945" }],
+  "descriptions": {"tr": "ASUS laptoplarda güç modu, sıcaklıklar ve fanlar. G-Helper gerekir."},
+  "pages": [
+    {"id": "power", "name": "G-Helper", "glyph": "\uE945"}
+  ],
   "settings": [
-    { "id": "mode-notice", "name": "Show mode changes", "names": { "tr": "Mod değişince göster" },
-      "note": "A short notice when the power mode changes.", "notes": { "tr": "Güç modu değişince kısa bir bildirim çıkar." } }
+    {"id": "show-mode", "group": "mode", "name": "Show the power mode", "names": {"tr": "Güç modunu göster"}},
+    {"id": "mode-notice", "group": "mode", "name": "Show mode changes", "names": {"tr": "Mod değişince göster"}, "note": "A short notice when the power mode changes.", "notes": {"tr": "Güç modu değişince kısa bir bildirim çıkar."}},
+    {"id": "mode-buttons", "group": "mode", "name": "Mode buttons", "names": {"tr": "Mod düğmeleri"}, "note": "Silent, Balanced and Turbo. Needs G-Helper's hotkeys (Ctrl+Shift+Alt+F16-F18) to be on.", "notes": {"tr": "Sessiz, Dengeli ve Turbo. G-Helper'ın kısayolları (Ctrl+Shift+Alt+F16-F18) açık olmalı."}},
+    {"id": "next-mode", "group": "mode", "name": "Next mode button", "names": {"tr": "Sonraki mod düğmesi"}},
+    {"id": "cpu-temp", "group": "sensors", "name": "CPU temperature", "names": {"tr": "İşlemci sıcaklığı"}},
+    {"id": "gpu-temp", "group": "sensors", "name": "GPU temperature", "names": {"tr": "Ekran kartı sıcaklığı"}},
+    {"id": "fans", "group": "sensors", "name": "Fan speeds", "names": {"tr": "Fan devirleri"}},
+    {"id": "heat-warning", "group": "sensors", "name": "Heat warning", "names": {"tr": "Isınma uyarısı"}, "note": "When the CPU stays at 95 °C or more; at most once in 10 minutes.", "notes": {"tr": "İşlemci bir süre 95 °C ve üstünde kalırsa; en çok 10 dakikada bir."}, "default": false},
+    {"id": "gpu-load", "group": "gpu", "name": "GPU load", "names": {"tr": "Ekran kartı kullanımı"}, "note": "NVIDIA cards only. A sleeping card isn't woken.", "notes": {"tr": "Yalnızca NVIDIA kartlar. Uyuyan kart uyandırılmaz."}},
+    {"id": "gpu-power", "group": "gpu", "name": "GPU power draw", "names": {"tr": "Ekran kartı watt değeri"}},
+    {"id": "gpu-clock", "group": "gpu", "name": "GPU clock", "names": {"tr": "Ekran kartı saat hızı"}},
+    {"id": "gpu-memory", "group": "gpu", "name": "GPU memory", "names": {"tr": "Ekran kartı belleği"}},
+    {"id": "gpu-mode", "group": "system", "name": "GPU mode", "names": {"tr": "Ekran kartı modu"}, "note": "Eco, Standard, Ultimate or Optimized, as set in G-Helper.", "notes": {"tr": "G-Helper'daki ayar: Eco, Standart, Ultimate veya Optimize."}},
+    {"id": "gpu-notice", "group": "system", "name": "Show GPU mode changes", "names": {"tr": "Ekran kartı modu değişince göster"}},
+    {"id": "charge-limit", "group": "system", "name": "Battery charge limit", "names": {"tr": "Pil şarj sınırı"}},
+    {"id": "hide-closed", "group": "system", "name": "Hide when G-Helper is closed", "names": {"tr": "G-Helper kapalıyken gizle"}, "default": false}
+  ],
+  "groups": [
+    {"id": "mode", "name": "Power mode", "names": {"tr": "Güç modu"}, "glyph": "\uE945"},
+    {"id": "sensors", "name": "Temperatures and fans", "names": {"tr": "Sıcaklık ve fanlar"}, "glyph": "\uE9CA"},
+    {"id": "gpu", "name": "Graphics card", "names": {"tr": "Ekran kartı"}, "glyph": "\uE7F4"},
+    {"id": "system", "name": "G-Helper settings", "names": {"tr": "G-Helper ayarları"}, "glyph": "\uE713"}
   ]
 }

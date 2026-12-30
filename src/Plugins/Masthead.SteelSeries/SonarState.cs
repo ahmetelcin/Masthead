@@ -25,6 +25,20 @@ public sealed record SonarState(
 {
     public IReadOnlyList<SonarDevice> Devices { get; init; } = [];
 
+    /// <summary>Medya dışındaki kanalların EQ ayarları; medyanınki <see cref="Presets"/>.</summary>
+    public IReadOnlyDictionary<string, SonarPreset[]> OtherPresets { get; init; } = new Dictionary<string, SonarPreset[]>();
+
+    public IReadOnlyDictionary<string, SonarPreset> OtherSelected { get; init; } = new Dictionary<string, SonarPreset>();
+
+    /// <summary>Yayıncı modunun karışımları; klasik kipte veya okunmadıysa <c>null</c>.</summary>
+    public StreamMixes? Mixes { get; init; }
+
+    public IReadOnlyList<SonarPreset> PresetsOf(string channel) =>
+        channel == SonarJson.PresetChannel ? Presets : OtherPresets.GetValueOrDefault(channel) ?? [];
+
+    public SonarPreset? SelectedOf(string channel) =>
+        channel == SonarJson.PresetChannel ? SelectedPreset : OtherSelected.GetValueOrDefault(channel);
+
     /// <summary>Kanalın sesi hangi aygıta gidiyor; bu sürüm bildirmiyorsa boş.</summary>
     public IReadOnlyDictionary<string, string> Routes { get; init; } = new Dictionary<string, string>();
 }
@@ -32,8 +46,14 @@ public sealed record SonarState(
 /// <summary>Sonar'ın yerel arayüzünün yanıtlarını okur. Resmî değildir; beklenmeyen alanlar atlanır.</summary>
 public static class SonarJson
 {
-    /// <summary>EQ ayarları bu kanaldan gösterilir.</summary>
+    /// <summary>EQ sayfasının ilk kanalı.</summary>
     public const string PresetChannel = "media";
+
+    /// <summary>Medya dışında EQ ayarı gösterilen kanallar.</summary>
+    public static readonly string[] OtherPresetChannels = ["game", "chatRender", "chatCapture"];
+
+    /// <summary>Favorisi olmayan kanalda bundan fazla ayar varsa hiçbiri dizilmez; oyun kanalında yüzlercesi var.</summary>
+    private const int MaxUnstarred = 16;
 
     /// <summary>Bütün kanalların önündeki ana ses.</summary>
     public const string MasterId = "master";
@@ -135,16 +155,49 @@ public static class SonarJson
     }
 
     /// <summary>Medya kanalının favorileri, kullanıcının Sonar'daki sırasıyla.</summary>
-    public static SonarPreset[] Favorites(IEnumerable<SonarConfig?> configs) => ForMedia(configs)
-        .Where(c => c.IsFavorite == true)
-        .OrderBy(c => c.FavoritePosition ?? double.MaxValue)
-        .Select(c => new SonarPreset(c.Id!, c.Name ?? c.Id!)).ToArray();
+    public static SonarPreset[] Favorites(IEnumerable<SonarConfig?> configs) => Starred(For(configs, PresetChannel));
 
     public static SonarPreset? Selected(IEnumerable<SonarConfig?> configs) =>
-        ForMedia(configs).Select(c => new SonarPreset(c.Id!, c.Name ?? c.Id!)).FirstOrDefault();
+        For(configs, PresetChannel).Select(Preset).FirstOrDefault();
 
-    private static IEnumerable<SonarConfig> ForMedia(IEnumerable<SonarConfig?> configs) =>
-        configs.OfType<SonarConfig>().Where(c => c.VirtualAudioDevice == PresetChannel && !string.IsNullOrEmpty(c.Id));
+    /// <summary>Öbür kanalların favorileri; favori yoksa ve az sayıdaysa hepsi, ada göre.</summary>
+    public static Dictionary<string, SonarPreset[]> OtherPresets(IEnumerable<SonarConfig?> configs)
+    {
+        var all = configs.ToArray();
+        var presets = new Dictionary<string, SonarPreset[]>();
+        foreach (string channel in OtherPresetChannels)
+        {
+            var own = For(all, channel).ToArray();
+            var shown = Starred(own);
+            if (shown.Length == 0 && own.Length <= MaxUnstarred)
+                shown = [.. own.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(Preset)];
+            if (shown.Length > 0)
+                presets[channel] = shown;
+        }
+        return presets;
+    }
+
+    public static Dictionary<string, SonarPreset> OtherSelected(IEnumerable<SonarConfig?> configs)
+    {
+        var all = configs.ToArray();
+        var selected = new Dictionary<string, SonarPreset>();
+        foreach (string channel in OtherPresetChannels)
+        {
+            if (For(all, channel).FirstOrDefault() is { } config)
+                selected[channel] = Preset(config);
+        }
+        return selected;
+    }
+
+    private static SonarPreset[] Starred(IEnumerable<SonarConfig> configs) => [.. configs
+        .Where(c => c.IsFavorite == true)
+        .OrderBy(c => c.FavoritePosition ?? double.MaxValue)
+        .Select(Preset)];
+
+    private static SonarPreset Preset(SonarConfig c) => new(c.Id!, c.Name ?? c.Id!);
+
+    private static IEnumerable<SonarConfig> For(IEnumerable<SonarConfig?> configs, string channel) =>
+        configs.OfType<SonarConfig>().Where(c => c.VirtualAudioDevice == channel && !string.IsNullOrEmpty(c.Id));
 
     private static JsonElement? Get(JsonElement? parent, string name) =>
         parent is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value) ? value : null;
