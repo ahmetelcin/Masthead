@@ -58,38 +58,50 @@ public sealed class PluginFolder(string root, string waiting)
         }
         foreach (string id in Names(Path.Combine(waiting, New), Directory.EnumerateDirectories))
         {
-            string next = Path.Combine(waiting, New, id), place = Path.Combine(root, id), old = Path.Combine(waiting, id + ".old");
+            if (Update(id, installed.GetValueOrDefault(id), log))
+                updated.Add(id);
+        }
+        return updated;
+    }
+
+    /// <summary>Yalnızca bu eklentinin bekleyen güncellemesini uygular; öbürlerininki beklemeye devam eder.</summary>
+    /// <param name="hash"><see cref="Install"/>'un verdiği özet.</param>
+    /// <returns>Güncellendi; <c>false</c> ise dosyaları kilitlidir, ada yeniden açılınca güncellenir.</returns>
+    public bool Update(string id, string? hash, Action<string> log)
+    {
+        Check(id);
+        string next = Path.Combine(waiting, New, id), place = Path.Combine(root, id), old = Path.Combine(waiting, id + ".old");
+        bool updated = false;
+        try
+        {
+            string found;
+            using (var files = new PluginFiles(next))
+                found = files.Hash;
+            if (found != hash)
+            {
+                log($"{id} changed while waiting, so its update was dropped");
+                PluginPackage.Delete(next);
+                return false;
+            }
+            PluginPackage.Delete(old);
+            Directory.CreateDirectory(root);
+            if (Directory.Exists(place))
+                Directory.Move(place, old);
             try
             {
-                string hash;
-                using (var files = new PluginFiles(next))
-                    hash = files.Hash;
-                if (installed.GetValueOrDefault(id) != hash)
-                {
-                    log($"{id} changed while waiting, so its update was dropped");
-                    PluginPackage.Delete(next);
-                    continue;
-                }
-                PluginPackage.Delete(old);
-                Directory.CreateDirectory(root);
-                if (Directory.Exists(place))
-                    Directory.Move(place, old);
-                try
-                {
-                    Directory.Move(next, place);
-                }
-                catch when (Directory.Exists(old))
-                {
-                    Directory.Move(old, place); // Eskisi çalışmaya devam etsin.
-                    throw;
-                }
-                updated.Add(id);
-                PluginPackage.Delete(old);
+                Directory.Move(next, place);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch when (Directory.Exists(old))
             {
-                log($"{id} couldn't be updated yet: {e.GetType().Name}");
+                Directory.Move(old, place); // Eskisi çalışmaya devam etsin.
+                throw;
             }
+            updated = true;
+            PluginPackage.Delete(old);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log($"{id} couldn't be updated yet: {e.GetType().Name}");
         }
         return updated;
     }

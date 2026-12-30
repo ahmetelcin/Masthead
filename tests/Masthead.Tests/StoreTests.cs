@@ -129,6 +129,35 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Updating_one_running_plugin_leaves_the_others_waiting()
+    {
+        string[] ids = ["bir", "iki", "uc"];
+        var hashes = new Dictionary<string, string>();
+        string File(string id) => Path.Combine(_root, "plugins", id, "a.dll");
+        void Install(string id, string version)
+        {
+            using var package = Zip(("plugin.json", Manifest(id, version)), ("a.dll", version));
+            hashes[id] = _folder.Install(package, Entry(package, id, version)).Hash;
+        }
+        foreach (string id in ids)
+            Install(id, "1.0");
+        var running = ids.Select(id => System.IO.File.Open(File(id), FileMode.Open, FileAccess.Read, FileShare.Read)).ToList();
+        foreach (string id in ids)
+        {
+            Install(id, "1.1");
+            Assert.False(_folder.Update(id, hashes[id], _ => { }));
+        }
+        Assert.All(ids, id => Assert.True(_folder.IsWaiting(id), id));
+        // Biri kapalıysa hemen güncellenir, öbürleri yine bekler.
+        running[1].Dispose();
+        Assert.True(_folder.Update("iki", hashes["iki"], _ => { }));
+        Assert.Equal([true, false, true], ids.Select(_folder.IsWaiting));
+        running.ForEach(f => f.Dispose());
+        Assert.Equal(["bir", "uc"], _folder.Apply(hashes, _ => { }).Order());
+        Assert.All(ids, id => Assert.Equal("1.1", System.IO.File.ReadAllText(File(id))));
+    }
+
+    [Fact]
     public void Removing_a_running_plugin_waits_for_a_restart()
     {
         using var package = Good();

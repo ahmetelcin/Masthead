@@ -157,7 +157,7 @@ internal sealed class PluginStore
                 using var stream = new MemoryStream(package);
                 var done = _folder.Install(stream, entry);
                 // Kapalı duran eklentinin dosyaları kilitli değildir, hemen yenilenir.
-                return done.Ready ? done : (done.Hash, _folder.Apply(new Dictionary<string, string> { [entry.Id] = done.Hash }, _ => { }).Contains(entry.Id));
+                return done.Ready ? done : (done.Hash, _folder.Update(entry.Id, done.Hash, _ => { }));
             }, CancellationToken.None);
             Save(State.Wait(entry.Id, ready ? null : hash).Own(entry.Id, installed: true));
             if (ready)
