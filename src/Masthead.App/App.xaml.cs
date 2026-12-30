@@ -17,6 +17,7 @@ using Masthead.App.Store;
 using Masthead.App.Tray;
 using Masthead.App.Updates;
 using Masthead.Core.Audio;
+using Masthead.Core.Apps;
 using Masthead.Core.Bluetooth;
 using Masthead.Core.Content;
 using Masthead.Core.Clipboard;
@@ -44,7 +45,7 @@ namespace Masthead.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, string? todoFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, string? todoFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips, PinOptions pins) =>
     [
         new(ClockModule.ModuleId, Texts.Get("page.clock"), () => new ClockModule()),
         new(MediaModule.ModuleId, Texts.Get("page.music"), () => new MediaModule(wantsLyrics)),
@@ -59,6 +60,7 @@ public partial class App : System.Windows.Application
         new(IndicatorContent.ModuleId, Texts.Get("page.indicators"), () => new IndicatorModule()),
         new(ControlsContent.ModuleId, Texts.Get("page.controls"), () => new ControlsModule(microphones, closePanel)),
         new(ShelfContent.ModuleId, Texts.Get("page.shelf"), () => new ShelfModule(drops)),
+        new(AppContent.ModuleId, Texts.Get("page.apps"), () => new AppsModule(pins, closePanel)),
         new(CalendarContent.ModuleId, Texts.Get("page.calendar"), calendar),
         new(WeatherContent.ModuleId, Texts.Get("page.weather"), weather, StartsOff: true),
         new(ClipContent.ModuleId, Texts.Get("page.clipboard"), () => new ClipboardModule(clips), StartsOff: true),
@@ -68,7 +70,7 @@ public partial class App : System.Windows.Application
     private static (PluginList Plugins, HashSet<string> Taken) Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default)).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default), new PinOptions([])).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
@@ -106,21 +108,23 @@ public partial class App : System.Windows.Application
         // Deneme kipi: tray simgesi olmadan, sahte içeriklerle ayrı bir ada açar.
         // Ör. --test song,countdown,mixer,open; "second" ikinci monitörü, "spotify" ve "sonar" gerçek modülleri çalıştırır.
         string[]? test = e.Args is ["--test", ..] ? (e.Args.ElementAtOrDefault(1) ?? "").Split(',') : null;
-        _singleInstance = new Mutex(initiallyOwned: true, test is null ? @"Local\Masthead" : @"Local\Masthead.Test", out bool first);
+        string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        // "copy=ad": eklentileri yan yana ölçmek için aynı anda birden çok deneme açılabilir.
+        string signal = test is null ? @"Local\Masthead" : @"Local\Masthead.Test" + Option("copy=");
+        _singleInstance = new Mutex(initiallyOwned: true, signal, out bool first);
         if (!first)
         {
             Shutdown();
             return;
         }
 
-        _quitSignal = new QuitSignal(test is null ? @"Local\Masthead.Quit" : @"Local\Masthead.Test.Quit", () => Dispatcher.BeginInvoke(Quit));
+        _quitSignal = new QuitSignal(signal + ".Quit", () => Dispatcher.BeginInvoke(Quit));
 
         // Saydam pencerede WPF her kareyi ekran kartından geri okur. Bu kadar küçük bir pencerede
         // yazılımsal çizim daha ucuz: ölçümde animasyon CPU'su ~%40, özel bellek ~%70 azaldı.
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         // Deneme kipi kullanıcının ayarlarına dokunmaz; "settings=dosya" verilirse onu kullanır.
-        string? Option(string name) => test?.FirstOrDefault(t => t.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
         var crash = new CrashFile(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "crash.txt") : Option("crashfile="));
         AppDomain.CurrentDomain.UnhandledException += (_, a) =>
         {
@@ -177,7 +181,7 @@ public partial class App : System.Windows.Application
         var updatedPlugins = store.Start();
         var (plugins, taken) = Plugins(pluginFolder);
         var state = _state = new IslandStateMachine(new ContentOrder(settings.Order.Concat(PageList.Known.Select(p => p.Key))), idle: PageList.Clock, page: settings.Page,
-            layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages);
+            layouts: settings.Closed, lyrics: settings.Lyrics, choices: settings.Pages, homes: settings.Homes);
         var pluginOptions = new PluginOptions(settings.PluginOptionsOff, settings.PluginOptionsOn, settings.PluginChoices, settings.OverlayPlaces);
         foreach (var plugin in plugins.Usable)
             pluginOptions.Learn(plugin);
@@ -199,7 +203,7 @@ public partial class App : System.Windows.Application
                 else
                     _modules.InvokeAction(key, action);
             }, state.BeginDrag, state.MoveDrag, state.EndDrag, state.CancelDrag,
-            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings());
+            state.ScrollPage, state.MovePage, _modules.SubmitReply, state.SetTyping, state.OpenMenu, () => OpenSettings()) { ScrollHome = state.ScrollHome };
         // "halves": denemede ana ekranın iki yarısı iki ayrı ekran sayılır. Denemede fare yerine verilen konuma bakılır.
         (int X, int Y) testMouse = default;
         // "live": deneme adasını kullanıcı kendi faresiyle dener.
@@ -244,6 +248,7 @@ public partial class App : System.Windows.Application
         state.GameOptionsChanged += () => notices.ShowsInGames = state.GameOptions.Messages;
         state.Changed += _ => notices.IslandHidden = state.Hidden.HasFlag(HideReasons.User);
         var clips = new ClipOptions(settings.Clips);
+        var pins = new PinOptions(settings.Apps);
         // "noticeapp=kimlik": denemede kullanıcının gerçek bildirimleri görünmez ve silinemez.
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
@@ -251,7 +256,7 @@ public partial class App : System.Windows.Application
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
             () => Dispatcher.BeginInvoke(state.Close), drops,
             () => new CalendarModule(calendar, google, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
-            () => new WeatherModule(city, Option("weatherhost=")), clips);
+            () => new WeatherModule(city, Option("weatherhost=")), clips, pins);
 
         // Denemede tarayıcı açılmaz.
         void OpenPage(Uri page)
@@ -347,7 +352,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
@@ -358,6 +363,7 @@ public partial class App : System.Windows.Application
             hotKey.Changed += _save;
             screens.Changed += _save;
             clips.Changed += _save;
+            pins.Changed += _save;
             updater.ModeChanged += _save;
             setup.Changed += _save;
             trust.Changed += () => Dispatcher.BeginInvoke(_save);
@@ -371,8 +377,9 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, OpenPage, setup, ReopenSettings,
-            new StoreLinks(store, account, plugins, switches, pluginOptions, screens, state, OpenPage, language.Restart)) { ShowActivated = test is null };
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
+            new StoreLinks(store, account, plugins, switches, pluginOptions, screens, state, OpenPage, language.Restart))
+            { ShowActivated = test is null, OnMainScreen = test is not null };
         switches.StartEnabled();
         WarmSettings();
         _ = updater.RunAsync();

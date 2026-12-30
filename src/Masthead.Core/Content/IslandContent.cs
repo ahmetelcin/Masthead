@@ -87,6 +87,8 @@ public enum IslandLayout
     Calendar,
     /// <summary>Şimdiki hava, sonraki saatler ve günler.</summary>
     Weather,
+    /// <summary>Satırlar, altında adı yazan büyük simgelerdir; ne kadar yer varsa o kadarı görünür.</summary>
+    Apps,
 }
 
 /// <summary>Tıklanınca modüle yalnızca <paramref name="Id"/> gider; delegate taşınmaz.</summary>

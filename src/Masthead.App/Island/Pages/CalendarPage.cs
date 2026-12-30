@@ -10,11 +10,12 @@ using Masthead.Core.Languages;
 
 namespace Masthead.App.Island.Pages;
 
-/// <summary>Küçük adada seçili günün haftası, büyük menüde bütün ay; yanında (altında) o günün etkinlikleri.</summary>
+/// <summary>Küçük adada seçili günün haftası, büyük menüde ve yüksek kartta bütün ay; yanında (altında) o günün etkinlikleri.</summary>
 public sealed class CalendarPage : Page
 {
     private const int Week = 7;
-    private const double MonthWidth = 214;
+    private const double MonthWidth = 214, MonthHeight = 200, TallHeight = 300;
+    private readonly bool _wholeMonth;
     private static string[] DayNames => Texts.Get("date.days").Split(' ');
 
     private readonly List<(Button Button, TextBlock Label, Ellipse Dot)> _days = [];
@@ -29,6 +30,7 @@ public sealed class CalendarPage : Page
     public CalendarPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
         bool wide = view.Theme.Wide;
+        _wholeMonth = wide || view.Theme.PageHeight >= MonthHeight;
         var names = new UniformGrid { Columns = Week };
         var days = new UniformGrid { Columns = Week };
         foreach (string name in DayNames)
@@ -37,7 +39,7 @@ public sealed class CalendarPage : Page
             label.HorizontalAlignment = HorizontalAlignment.Center;
             names.Children.Add(label);
         }
-        for (int i = 0; i < (wide ? CalendarContent.GridDays : Week); i++)
+        for (int i = 0; i < (_wholeMonth ? CalendarContent.GridDays : Week); i++)
             days.Children.Add(CreateDay());
         var grid = new StackPanel { Children = { names, days } };
 
@@ -46,13 +48,15 @@ public sealed class CalendarPage : Page
         _empty.TextWrapping = TextWrapping.Wrap;
         _empty.Margin = new Thickness(0, 2, 0, 0);
         var list = new StackPanel { Children = { _dayTitle, _empty } };
-        for (int i = 0; i < (wide ? ContentRules.MaxRows : 2); i++)
+        for (int i = 0; i < (wide ? ContentRules.MaxRows : !_wholeMonth ? 2 : 5); i++)
             list.Children.Add(CreateEvent(wide));
 
         if (!wide)
         {
             Top(grid, 2);
-            Body.Children.Add(list);
+            // İki satırlık karta yalnızca ay sığar; etkinlik olan günler noktayla görünür.
+            if (!_wholeMonth || view.Theme.PageHeight > TallHeight)
+                Body.Children.Add(list);
             return;
         }
         _month = view.Text(13, Brushes.White, FontWeights.SemiBold);
@@ -133,7 +137,7 @@ public sealed class CalendarPage : Page
     protected override void Write(ContentEntry entry)
     {
         var c = entry.Content.Calendar!;
-        int first = View.Theme.Wide ? 0 : Math.Max(0, c.Days.ToList().FindIndex(d => d.Selected)) / Week * Week;
+        int first = _wholeMonth ? 0 : Math.Max(0, c.Days.ToList().FindIndex(d => d.Selected)) / Week * Week;
         for (int i = 0; i < _days.Count; i++)
         {
             var day = c.Days[first + i];

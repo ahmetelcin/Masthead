@@ -2,6 +2,17 @@ namespace Masthead.Core.Display;
 
 public enum ScreenMode { Primary, Mouse, Chosen, All }
 
+/// <summary>Adanın öteki ekrana geçişi.</summary>
+public enum FollowSpeed
+{
+    /// <summary>Fare yeni ekranda biraz kalınca, kayarak.</summary>
+    Calm,
+    /// <summary>Kısa bekler, hızlı kayar.</summary>
+    Fast,
+    /// <summary>Beklemez, kaymaz.</summary>
+    Instant,
+}
+
 /// <summary>Adanın duracağı ekran.</summary>
 /// <param name="Id">Yalnızca <see cref="ScreenMode.Chosen"/> için: seçilen ekranın kimliği.</param>
 public sealed record ScreenChoice(ScreenMode Mode, string? Id = null)
@@ -10,6 +21,8 @@ public sealed record ScreenChoice(ScreenMode Mode, string? Id = null)
 
     /// <summary>Tam ekran bir program adayı gizleyecekse ada öteki ekrana geçer. <see cref="ScreenMode.All"/> için anlamsızdır.</summary>
     public bool Fallback { get; init; }
+
+    public FollowSpeed Speed { get; init; } = FollowSpeed.Fast;
 
     /// <summary>Seçilen ekran bağlı değilse ada ana ekranda durur, bağlanınca döner.</summary>
     /// <param name="screens">Bağlı ekranlar.</param>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Masthead.Core.Apps;
 using Masthead.Core.Clipboard;
 using Masthead.Core.Content;
 using Masthead.Core.Display;
@@ -46,6 +47,11 @@ public sealed record IslandSettings(
     /// <summary>Eklentilerin katmanlarının yerleri.</summary>
     public IReadOnlyDictionary<string, OverlayPlace> OverlayPlaces { get; init; } = new Dictionary<string, OverlayPlace>();
 
+    public HomeScreens Homes { get; init; } = HomeScreens.Default;
+
+    /// <summary>Kullanıcının seçtiği uygulamalar, sırasıyla.</summary>
+    public IReadOnlyList<AppPin> Apps { get; init; } = [];
+
     public MotionMode Motion { get; init; }
 
     public PassKey PassKey { get; init; }
@@ -81,7 +87,14 @@ public sealed record IslandSettings(
         string?[]? PluginOptionsOff = null, string? PassKey = null, bool HideUpdateAlerts = false,
         string? Theme = null, bool KeepThemeColor = false, string? Opacity = null, string? Corners = null, bool VolumeInGames = false, bool NoticesInGames = false,
         bool BrightnessInGames = false, bool NoticesOnlyInGame = false, bool BusyInGames = false, int MaxFps = 0, bool NoBlur = false, bool NoShadow = false,
-        string?[]? PluginOptionsOn = null, Dictionary<string, string?>? PluginChoices = null, Dictionary<string, Place?>? OverlayPlaces = null);
+        string?[]? PluginOptionsOn = null, Dictionary<string, string?>? PluginChoices = null, Dictionary<string, Place?>? OverlayPlaces = null,
+        string? FollowSpeed = null, HomeSaved?[]? Homes = null, Key?[]? SharedCards = null, PinSaved?[]? Apps = null);
+
+    private sealed record HomeSaved(string? Id, string? Name, string? Glyph, TileSaved?[]? Tiles);
+
+    private sealed record TileSaved(string? Module, string? Content, int Width, int Height);
+
+    private sealed record PinSaved(string? Name, string? Target);
 
     private sealed record Place(string? Screen, string? Position, string? ScreenId);
 
@@ -129,7 +142,16 @@ public sealed record IslandSettings(
         BrightnessInGames: Game.Brightness, NoticesOnlyInGame: Game.OnlyThere, BusyInGames: !Game.Quiet,
         MaxFps: Quality.Fps, NoBlur: !Quality.Blur, NoShadow: !Quality.Shadow,
         PluginOptionsOn: [.. PluginOptionsOn], PluginChoices: PluginChoices.ToDictionary(c => c.Key, c => (string?)c.Value),
-        OverlayPlaces: OverlayPlaces.ToDictionary(p => p.Key, p => (Place?)new Place(p.Value.Screen.ToString(), p.Value.Position.ToString(), p.Value.Id))), Format);
+        OverlayPlaces: OverlayPlaces.ToDictionary(p => p.Key, p => (Place?)new Place(p.Value.Screen.ToString(), p.Value.Position.ToString(), p.Value.Id)),
+        FollowSpeed: Screen.Speed.ToString(),
+        Homes: Homes.Layouts.Count == 0 ? null : [.. Homes.Layouts.Select(l => new HomeSaved(l.Id, l.Name, l.Glyph, [.. l.Tiles.Select(t => new TileSaved(t.Page.ModuleId, t.Page.ContentId, t.Width, t.Height))]))],
+        SharedCards: Homes.Shared.Count == 0 ? null : Keys(Homes.Shared),
+        Apps: Apps.Count == 0 ? null : [.. Apps.Select(a => new PinSaved(a.Name, a.Target))]), Format);
+
+    private static HomeScreens ReadHomes(HomeSaved?[]? homes, Key?[]? shared) => new(
+        [.. (homes ?? []).Where(h => !string.IsNullOrEmpty(h?.Id)).DistinctBy(h => h!.Id).Select(h => new HomeLayout(h!.Id!, h.Name, h.Glyph is { Length: 1 } ? h.Glyph : HomeLayout.DefaultGlyph,
+            [.. (h.Tiles ?? []).Where(t => !string.IsNullOrEmpty(t?.Module) && !string.IsNullOrEmpty(t.Content))
+                .Select(t => HomeLayout.Clamp(new(new(t!.Module!, t.Content!), t.Width, t.Height))).DistinctBy(t => t.Page)]))], Read(shared));
 
     private static Key?[]? Keys(IReadOnlyList<ContentKey>? keys) => keys is null ? null : [.. keys.Select(k => new Key(k.ModuleId, k.ContentId))];
 
@@ -162,6 +184,7 @@ public sealed record IslandSettings(
                         Screen = new ScreenChoice(ReadName(saved.ScreenMode, Display.ScreenMode.Primary), saved.ScreenId)
                         {
                             Fallback = saved.ScreenFallback,
+                            Speed = ReadName(saved.FollowSpeed, Display.FollowSpeed.Fast),
                         },
                         Clips = new ClipSettings(!saved.KeepClipSecrets, ReadName(saved.ClipKeep, ClipSettings.Default.Keep))
                         {
@@ -177,6 +200,8 @@ public sealed record IslandSettings(
                             Quiet = !saved.BusyInGames,
                         },
                         Quality = new QualityOptions(QualityOptions.Rates.Contains(saved.MaxFps) ? saved.MaxFps : 0, !saved.NoBlur, !saved.NoShadow),
+                        Homes = ReadHomes(saved.Homes, saved.SharedCards),
+                        Apps = [.. (saved.Apps ?? []).Where(a => AppPin.IsValid(a?.Target) && !string.IsNullOrWhiteSpace(a!.Name)).Select(a => new AppPin(a!.Name!, a.Target!)).DistinctBy(a => a.Target, StringComparer.OrdinalIgnoreCase).Take(AppContent.Max)],
                         PluginOptionsOff = Ids(saved.PluginOptionsOff),
                         PluginOptionsOn = Ids(saved.PluginOptionsOn),
                         PluginChoices = (saved.PluginChoices ?? []).Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value!),

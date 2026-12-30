@@ -46,7 +46,7 @@ internal static unsafe partial class GameList
     }
 
     /// <summary>Yönetici olarak çalışan ve hile korumalı oyunlarda da çalışan en dar yetkiyle okunur.</summary>
-    private static string? ProgramPath(nint hwnd)
+    internal static string? ProgramPath(nint hwnd)
     {
         NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
         nint process = pid == 0 ? 0 : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);

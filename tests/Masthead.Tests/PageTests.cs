@@ -106,9 +106,9 @@ public class PageTests
     {
         static ContentEntry Entry(string id, IslandLayout layout = IslandLayout.Auto, ContentKey? replaces = null) => new(new(id, id), new(id, id, Layout: layout, Replaces: replaces), 0);
         ContentEntry song = Entry("song", IslandLayout.Media), clock = Entry("now", IslandLayout.Summary), mixer = Entry("mixer", replaces: new("volume", "volume")), battery = Entry("battery");
-        Assert.Equal([new(song, Wide: true), new(mixer), new(battery)], IslandMenu.Home([battery, clock, song, mixer]));
-        Assert.Equal([new(clock), new(Entry("volume"))], IslandMenu.Home([clock, Entry("mixer"), Entry("volume")]), CardKeys);
-        Assert.Empty(IslandMenu.Home([]));
+        Assert.Equal([new(song, new(0, 0, 4, 1)), new(mixer, new(0, 1, 2, 1)), new(battery, new(2, 1, 2, 1))], IslandMenu.Default([battery, clock, song, mixer]));
+        Assert.Equal([new(clock, new(0, 0, 2, 1)), new(Entry("volume"), new(2, 0, 2, 1))], IslandMenu.Default([clock, Entry("mixer"), Entry("volume")]), CardKeys);
+        Assert.Empty(IslandMenu.Default([]));
         // Yerine geçilen sayfa sorulunca onun yerini alan gelir; o an olmayan uydurulmaz.
         Assert.Equal((clock, null), (IslandMenu.Find([song, clock], clock.Key), IslandMenu.Find([song], clock.Key)));
         var stand = Entry("yerine") with { Content = Entry("yerine").Content with { Replaces = clock.Key } };
@@ -116,7 +116,7 @@ public class PageTests
     }
 
     private static readonly EqualityComparer<HomeCard> CardKeys = EqualityComparer<HomeCard>.Create(
-        (a, b) => (a!.Entry.Key, a.Lyrics, a.Wide) == (b!.Entry.Key, b.Lyrics, b.Wide), c => c.Entry.Key.GetHashCode());
+        (a, b) => (a!.Entry.Key, a.Lyrics, a.Slot) == (b!.Entry.Key, b.Lyrics, b.Slot), c => c.Entry.Key.GetHashCode());
 
     [Fact]
     public void Panel_only_content_never_enters_the_pills()

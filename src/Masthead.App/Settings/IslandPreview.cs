@@ -52,7 +52,7 @@ internal sealed class IslandPreview : Border
         if (menu == PageMenu.Big)
         {
             Child = _big.Root;
-            _big.Update(now with { Menu = IslandMenu.Create(state.Available, state.Choices, shown?.Key) with { Extra = shown?.Content is { Lyrics: not null, Timeline: not null } ? shown : null } });
+            _big.Update(now with { Menu = IslandMenu.Create(state.Available, state.Choices, shown?.Key, state.Homes) with { Extra = shown?.Content is { Lyrics: not null, Timeline: not null } ? shown : null } });
             return;
         }
         _big.Stop();

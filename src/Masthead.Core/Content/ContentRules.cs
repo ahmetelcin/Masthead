@@ -44,7 +44,7 @@ public static class ContentRules
             Actions = Normalize(content.Actions),
             Timeline = Normalize(content.Timeline),
             Sliders = Normalize(content.Sliders),
-            Rows = Normalize(content.Rows, content.Layout == IslandLayout.Inbox),
+            Rows = Normalize(content.Rows, content.Layout == IslandLayout.Inbox, content.Layout == IslandLayout.Apps ? Apps.AppContent.Max : null),
             Facts = Normalize(content.Facts),
             Sources = Normalize(content.Sources),
             Layout = Enum.IsDefined(content.Layout) ? content.Layout : IslandLayout.Auto,
@@ -109,12 +109,12 @@ public static class ContentRules
         return valid is { Length: > 0 } ? valid : null;
     }
 
-    private static IslandRow[]? Normalize(IReadOnlyList<IslandRow>? rows, bool inbox)
+    private static IslandRow[]? Normalize(IReadOnlyList<IslandRow>? rows, bool inbox, int? max = null)
     {
         var valid = rows?
             .Where(r => r is not null && IsValidId(r.Id))
             .DistinctBy(r => r.Id)
-            .Take(inbox ? MaxInboxRows : MaxRows)
+            .Take(max ?? (inbox ? MaxInboxRows : MaxRows))
             .Select(r => r with
             {
                 // Notu olmayan liste satırında ad bütün satırı kullanır.

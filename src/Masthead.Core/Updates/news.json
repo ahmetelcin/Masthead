@@ -2,8 +2,11 @@
   "version": "1.0.4",
   "texts": {
     "en": {
-      "title": "Plugins can show more, even over your games",
+      "title": "Your own home screens and apps on the island",
       "items": [
+        { "glyph": "\uE80F", "title": "Home screens of your own", "text": "Lay out the big island on a grid, resize the cards and scroll down as far as you like. You can have several home screens." },
+        { "glyph": "\uECAA", "title": "Your apps on the island", "text": "Pick your favorite apps and open them from the island." },
+        { "glyph": "\uE7F4", "title": "Quicker between screens", "text": "The island follows the mouse sooner. You choose how fast: calm, fast or instant." },
         { "glyph": "\uE7FC", "title": "Tables over games", "text": "A plugin can show a small table over a game. You choose its screen and corner, and clicks go through it." },
         { "glyph": "\uE9E9", "title": "Tidier plugin settings", "text": "Settings of a plugin can be split into tabs and offer choices, not only switches." },
         { "glyph": "\uE8BD", "title": "Icons and long texts", "text": "A plugin can put its icon in the closed island and show long texts that scroll." },
@@ -12,8 +15,11 @@
       ]
     },
     "tr": {
-      "title": "Eklentiler artık daha çok şey gösteriyor, oyunun üstünde bile",
+      "title": "Kendi ana ekranların ve uygulamaların adada",
       "items": [
+        { "glyph": "\uE80F", "title": "Kendi ana ekranların", "text": "Büyük adayı ızgarada dilediğin gibi diz, kartları büyüt, aşağıya doğru istediğin kadar ekle. Birden fazla ana ekranın olabilir." },
+        { "glyph": "\uECAA", "title": "Uygulamaların adada", "text": "Sevdiğin uygulamaları seç, adadan tek tıkla aç." },
+        { "glyph": "\uE7F4", "title": "Ekranlar arasında daha hızlı", "text": "Ada fareyi daha çabuk takip eder. Hızını sen seçersin: sakin, hızlı veya anında." },
         { "glyph": "\uE7FC", "title": "Oyunun üstünde tablolar", "text": "Eklentiler oyunun üstünde küçük bir tablo gösterebilir. Ekranını ve köşesini sen seçersin, tıklamalar içinden geçer." },
         { "glyph": "\uE9E9", "title": "Derli toplu eklenti ayarları", "text": "Eklentilerin ayarları sekmelere ayrılabilir; aç/kapa dışında seçenekler de olabilir." },
         { "glyph": "\uE8BD", "title": "Simgeler ve uzun yazılar", "text": "Eklentiler kapalı adaya simgelerini koyabilir, uzun yazıları kaydırarak okutabilir." },

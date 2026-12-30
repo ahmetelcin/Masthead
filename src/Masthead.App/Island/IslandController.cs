@@ -61,7 +61,8 @@ internal sealed class IslandController : IDisposable
     {
         slide &= screen.Id != Screen.Id || Window.IsLeaving;
         Screen = screen;
-        if (slide)
+        Window.Quick = _screens.Choice.Speed == FollowSpeed.Fast;
+        if (slide && _screens.Choice.Speed != FollowSpeed.Instant)
             Window.Leave(screen);
         else
             Window.Place(screen);

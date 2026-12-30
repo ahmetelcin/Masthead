@@ -1,3 +1,4 @@
+using Masthead.Core.Apps;
 using Masthead.Core.Audio;
 using Masthead.Core.Bluetooth;
 using Masthead.Core.Calendar;
@@ -41,6 +42,7 @@ public static class PageList
         new(WeatherContent.Page, Texts.Get("page.weather"), "\uE753"),
         new(ControlsContent.Page, Texts.Get("page.controls"), "\uE9E9"),
         new(ShelfContent.Page, Texts.Get("page.shelf"), "\uE7B8", Texts.Get("page.shelfNote")),
+        new(AppContent.Page, Texts.Get("page.apps"), "\uECAA", Texts.Get("page.appsNote")),
         new(ClipContent.Page, Texts.Get("page.clipboard"), "\uE77F"),
     ];
 

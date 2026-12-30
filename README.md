@@ -51,7 +51,8 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 ## Using the island
 
 - Scroll over the open island to change pages, or select the dots on the right. Drag a dot to reorder its page.
-- The home icon opens the large menu, with every program at the top and wider pages below.
+- The home icon opens the large menu, with every program at the top and wider pages below. Lay out your own home screens on a grid in the settings, as many as you like.
+- Pin your favorite apps and open them from the island.
 - While a song is playing, the island takes on the color of its cover. Under **Plugins › Themes** you can turn that off, choose a
   color theme, and set the transparency and corners.
 - Settings let you choose the screen: the main one, the one with the mouse, a specific one or all of them. If a full-screen program hides the island, it can move to another screen.

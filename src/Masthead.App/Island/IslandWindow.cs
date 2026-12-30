@@ -97,7 +97,7 @@ public sealed class IslandWindow : Window
         if (snapshot.Mode == IslandMode.Hidden || _next is not null)
         {
             // Gölge de ekranın dışına çıksın. Ekran değiştirirken hedef daha yukarıdadır: ada yavaşlamadan çıkar.
-            double away = 3 * _theme.TopMargin + (_next is null ? 0 : LeaveBoost);
+            double away = 3 * _theme.TopMargin + (_next is null ? 0 : Quick ? QuickBoost : LeaveBoost);
             _main.Top.Target = -_main.PillHeight.Target - away;
             _mini.Top.Target = -_theme.ClosedHeight - away;
             _side.Top.Target = -_side.PillHeight.Target - away;
@@ -140,7 +140,10 @@ public sealed class IslandWindow : Window
         _animator.Start();
     }
 
-    private const double SeenThrough = 0.15, LeaveBoost = 160;
+    private const double SeenThrough = 0.15, LeaveBoost = 160, QuickBoost = 520, QuickStart = 0.07;
+
+    /// <summary>Ekran değiştirirken hızlı çıkar ve inişe hızla başlar.</summary>
+    public bool Quick { get; set; }
 
     /// <summary>Tıklamalar alttaki pencereye geçer, ada soluklaşır.</summary>
     public void SetClickThrough(bool on)
@@ -370,8 +373,11 @@ public sealed class IslandWindow : Window
             if (over is LongText text && text.Wheel(e.Delta))
                 return;
         }
+        bool home = _snapshot?.Menu is { Page: null };
+        if (home && _menu.Wheel(e.Delta))
+            return;
         if (_wheel.Add(e.Delta) is not 0 and var steps)
-            _input.ScrollPage(steps);
+            (home ? _input.ScrollHome : _input.ScrollPage)(steps);
     }
 
     private void ApplyFrame()
@@ -422,8 +428,14 @@ public sealed class IslandWindow : Window
             Place(next);
             foreach (var pill in new[] { _main, _mini, _side, _lyric })
                 pill.Top.SnapTo(-pill.PillHeight.Value - 2 * _theme.TopMargin);
-            if (_snapshot is { } snapshot)
-                Apply(snapshot);
+            if (_snapshot is not { } snapshot)
+                return;
+            Apply(snapshot);
+            if (Quick && !Motion.Reduced)
+            {
+                foreach (var pill in new[] { _main, _mini, _side, _lyric })
+                    pill.Top.Advance(QuickStart);
+            }
         });
     }
 

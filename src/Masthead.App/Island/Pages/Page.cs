@@ -54,6 +54,7 @@ public abstract class Page
             IslandLayout.Media => new MediaPage(entry, view, input),
             IslandLayout.Summary => new SummaryPage(entry, view, input),
             IslandLayout.Inbox when c.Rows is not null => new InboxPage(entry, view, input),
+            IslandLayout.Apps when c.Rows is not null => new AppsPage(entry, view, input),
             IslandLayout.Detail => new DetailPage(entry, view, input),
             IslandLayout.Choices when c.Actions is not null => new ChoicesPage(entry, view, input),
             IslandLayout.Calendar when c.Calendar is not null => new CalendarPage(entry, view, input),

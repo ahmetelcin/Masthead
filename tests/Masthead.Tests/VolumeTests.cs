@@ -73,7 +73,7 @@ public class VolumeTests
         m.ScrollPage(m.Current.Contents.ToList().FindIndex(c => c.Key == Mixer) - m.Current.PageIndex);
         Assert.Equal((Mixer, apps), (m.Current.Page!.Key, m.Current.Companion!.Key));
         m.TogglePinned();
-        Assert.Contains(IslandMenu.Home(m.Available), c => c.Entry.Key == Mixer);
+        Assert.Contains(IslandMenu.Default(m.Available), c => c.Entry.Key == Mixer);
 
         m.Publish(Mixer, SonarContent.Build(Sonar(0.8, SonarMode.Streamer))); // Yayıncı modu.
         Assert.Equal(("%30", true), (Level(), Notifies(windows)));

@@ -8,11 +8,13 @@ using Masthead.Core.Content;
 
 namespace Masthead.App.Island.Pages;
 
-/// <summary>Tıklanabilen üç (büyük menüde sekiz) satır; ötekiler "+N" ile sırayla gelir. Üstünde durulan satırın metni ayrıca açılır.</summary>
+/// <summary>Tıklanabilen üç (büyük menüde sekiz, yüksek kartta sığdığı kadar) satır; ötekiler "+N" ile sırayla gelir. Üstünde durulan satırın metni ayrıca açılır.</summary>
 public sealed class InboxPage : Page
 {
     /// <summary>İkinci menüye inerken geçilen satırlar onu değiştirmesin.</summary>
     private static readonly TimeSpan PeekDelay = TimeSpan.FromMilliseconds(180);
+
+    private const double HeadHeight = 26, RowHeight = 24;
 
     private readonly Head _head;
     private readonly ActionButton _more;
@@ -31,7 +33,7 @@ public sealed class InboxPage : Page
 
     public InboxPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
-        _lines = view.Theme.Wide ? ContentRules.MaxRows : 3;
+        _lines = double.IsNaN(view.Theme.PageHeight) ? ContentRules.MaxRows : Math.Max(3, (int)((view.Theme.PageHeight - HeadHeight) / RowHeight));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         buttons.Children.Add(_more = new ActionButton(view, "IslandButton", showLabel: true, _ => Next()));
         foreach (var _ in entry.Content.Actions ?? [])

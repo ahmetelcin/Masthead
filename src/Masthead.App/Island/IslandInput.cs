@@ -17,6 +17,9 @@ public sealed record IslandInput(
     Action<ContentKey?> OpenMenu,
     Action OpenSettings)
 {
+    /// <summary>Büyük menüde yandaki ana ekrana geçer.</summary>
+    public Action<int> ScrollHome { get; init; } = _ => { };
+
     /// <summary>Yalnızca bakılan görünümler için; hiçbir hareket bir şey yapmaz.</summary>
     public static IslandInput None { get; } = new((_, _) => { }, _ => false, _ => { }, _ => { }, () => { }, _ => { }, _ => 0,
         (_, _, _) => { }, _ => { }, _ => { }, () => { });

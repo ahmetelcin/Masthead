@@ -100,7 +100,7 @@ public sealed record IslandBadge(ContentKey Key, IslandIcon Icon);
 /// <param name="idle">Yalnızca başka içerik yokken ana hapta duran içerik; küçük hapa hiç geçmez.</param>
 public sealed class IslandStateMachine(
     ContentOrder order, TimeProvider? time = null, ContentKey? idle = null, ContentKey? page = null,
-    ClosedLayouts? layouts = null, LyricsSettings? lyrics = null, PageChoices? choices = null)
+    ClosedLayouts? layouts = null, LyricsSettings? lyrics = null, PageChoices? choices = null, HomeScreens? homes = null)
 {
     /// <summary>Uzun süren tam ekrandan sonra bildirim yağmuru olmasın diye en eskiler düşer.</summary>
     public const int MaxPendingNotifications = 5;
@@ -116,6 +116,8 @@ public sealed class IslandStateMachine(
     private int _turn;
     /// <summary>Büyük menüde seçili program; ana sayfada <c>null</c>.</summary>
     private ContentKey? _menuPage;
+    /// <summary>Son açık kalan ana ekran.</summary>
+    private string? _home;
     /// <summary>Kullanıcının son geçtiği sayfa; içeriği geçici olarak kalksa da hatırlanır.</summary>
     private ContentKey? _page = page;
     /// <summary>Üstüne gelinen hapın veya çalan şarkının açtığı sayfa; kullanıcı gezinince veya panel kapanınca unutulur, hatırlanan sayfayı bozmaz.</summary>
@@ -197,6 +199,18 @@ public sealed class IslandStateMachine(
     public ClosedFace Preview(ClosedLayout layout) => ClosedSlots.Build(layout, [.. _contents.Values.Where(e => !IsReplaced(e.Key))], Current.Song?.Content);
 
     public PageChoices Choices { get; private set; } = choices ?? PageChoices.Default;
+
+    /// <summary>Kullanıcının dizdiği ana ekranlar.</summary>
+    public HomeScreens Homes { get; private set; } = homes ?? HomeScreens.Default;
+
+    public void SetHomes(HomeScreens value)
+    {
+        if (value == Homes)
+            return;
+        Homes = value;
+        PagesChanged?.Invoke();
+        Update();
+    }
 
     /// <summary>Görünen sayfalar veya sıraları ayarlardan değişti.</summary>
     public event Action? PagesChanged;
@@ -381,14 +395,24 @@ public sealed class IslandStateMachine(
     }
 
     /// <summary>Açık adayı büyük menüye çevirir veya menüde sayfa değiştirir. Ada kapanınca menü de kapanır.</summary>
-    /// <param name="page">Gösterilecek program; <c>null</c> ana sayfa.</param>
+    /// <param name="page">Gösterilecek program veya ana ekran; <c>null</c> son açık kalan ana ekran.</param>
     public void OpenMenu(ContentKey? page = null)
     {
         if (Current.Mode != IslandMode.Expanded || _typing || _drag is not null)
             return;
         _menuOpen = true;
-        _menuPage = page;
+        bool home = page?.ModuleId == HomeLayout.ModuleId;
+        if (home)
+            _home = page!.Value.ContentId;
+        _menuPage = home ? null : page;
         Update();
+    }
+
+    /// <summary>Büyük menünün ana sayfasında yandaki ana ekrana geçer; uçta durur.</summary>
+    public void ScrollHome(int steps)
+    {
+        if (Current.Menu is { Page: null, Homes.Count: > 1 } menu && Math.Clamp(menu.Home + steps, 0, menu.Homes.Count - 1) is var next && next != menu.Home)
+            OpenMenu(menu.Homes[next].Key);
     }
 
     /// <summary>Açık panelde sayfa değiştirir. Hızlı çevirince uçta durur; uçtayken bir adım daha öteki uca geçirir.</summary>
@@ -619,7 +643,7 @@ public sealed class IslandStateMachine(
         bool showsNotification = _notification is not null && !_notificationSkipped && _dropTo is null;
         if (mode != IslandMode.Expanded)
             (_menuOpen, _menuPage) = (false, null);
-        var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage) with { Update = _offer } : null;
+        var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage, Homes, _home) with { Update = _offer } : null;
         // Büyük menünün ana sayfasında sözler ve sesler zaten kartlardadır.
         var shown = mode != IslandMode.Expanded ? null
             : menu is not null ? menu.Page

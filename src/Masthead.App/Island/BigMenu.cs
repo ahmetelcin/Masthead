@@ -16,7 +16,7 @@ namespace Masthead.App.Island;
 public sealed class BigMenu
 {
     private static readonly TimeSpan Out = TimeSpan.FromMilliseconds(90), In = TimeSpan.FromMilliseconds(200);
-    private const double Rise = 8;
+    private const double Rise = 8, BodyTop = 8;
 
     private readonly ContentView _view;
     private readonly IslandInput _input;
@@ -27,7 +27,12 @@ public sealed class BigMenu
     private readonly Border _body, _leaving = new() { IsHitTestVisible = false };
     private bool _hiddenOpen;
     private IslandMenu? _menu;
-    private readonly HomePage _home;
+    private readonly StackPanel _top;
+    private readonly double _width;
+    /// <summary>Ana ekran değişince yenisi kurulur ki sayfa gibi geçiş yapsın.</summary>
+    private HomePage _home;
+    private ContentKey? _homeKey;
+    private readonly ContentView _cards;
     private WidePage? _page;
     private readonly UpdateBar _update;
 
@@ -38,10 +43,11 @@ public sealed class BigMenu
         _input = input;
         _body = new Border { RenderTransform = _rise };
         _leaving.Width = width;
+        (_width, _cards) = (width, view);
         _home = new HomePage(view, input, width);
         _update = new UpdateBar(view, input);
         _view = view.Resized(theme with { Wide = true, PageWidth = width - 8, PageHeight = double.NaN, MaxTextWidth = 380 });
-        _bar = new Tabs(_view, input, named: false);
+        _bar = new Tabs(_view, input, named: false) { MaxWidth = width - 72 };
         _hidden = new Tabs(_view, input, named: true) { Margin = new Thickness(0, 6, 0, -5) };
         _arrow = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
         {
@@ -53,8 +59,11 @@ public sealed class BigMenu
         gear.Set(new IslandAction("settings", Texts.Get("menu.settings"), new IslandIcon("\uE713")));
         DockPanel.SetDock(gear, Dock.Right);
         DockPanel.SetDock(_bar, Dock.Left);
-        var top = new DockPanel { Height = 30, LastChildFill = false, Children = { gear, _bar, _arrow } };
-        Root = ContentView.Root(new StackPanel { Children = { top, _hidden, new Grid { Margin = new Thickness(0, 8, 0, 0), Children = { new Canvas { Children = { _leaving } }, _body } }, _update.Root } }, new Thickness(theme.MenuPadding));
+        gear.VerticalAlignment = _arrow.VerticalAlignment = VerticalAlignment.Top;
+        // Çok sayıda ana ekran ve eklenti olunca simgeler ikinci satıra geçer.
+        var bar = new DockPanel { MinHeight = 30, Margin = new Thickness(0, 0, 0, -3), LastChildFill = false, Children = { gear, _bar, _arrow } };
+        _top = new StackPanel { Children = { bar, _hidden } };
+        Root = ContentView.Root(new StackPanel { Children = { _top, new Grid { Margin = new Thickness(0, BodyTop, 0, 0), Children = { new Canvas { Children = { _leaving } }, _body } }, _update.Root } }, new Thickness(theme.MenuPadding));
         Root.Width = theme.MenuWidth;
         Root.Background = Brushes.Transparent;
     }
@@ -74,7 +83,13 @@ public sealed class BigMenu
         if (menu.Page is not { } page)
         {
             LeavePage();
-            _home.Update(menu.Cards);
+            ContentKey? home = menu.Homes.Count > 0 ? menu.Homes[menu.Home].Key : null;
+            if (home != _homeKey)
+            {
+                _home.Stop();
+                (_home, _homeKey) = (new HomePage(_cards, _input, _width), home);
+            }
+            _home.Update(menu.Cards, Room());
             Show(_home.Root);
             Root.UpdateLayout();
             return;
@@ -89,6 +104,19 @@ public sealed class BigMenu
         Show(_page.Root);
         // Derindeki değişiklik üst öğelere ancak yerleşimle ulaşır; yoksa menü eski boyuyla ölçülür.
         Root.UpdateLayout();
+    }
+
+    /// <summary>Tekerlek ana sayfayı kaydırır; uçtaysa yandaki ana ekrana geçilebilir.</summary>
+    public bool Wheel(int delta) => _home.Wheel(delta);
+
+    /// <summary>Simgeler ve güncelleme satırından ana sayfaya kalan boy; menü pencereden taşmasın.</summary>
+    private double Room()
+    {
+        var free = new Size(_width, double.PositiveInfinity);
+        _top.Measure(free);
+        _update.Root.Measure(free);
+        var theme = _cards.Theme;
+        return theme.WindowHeight - 2 * theme.TopMargin - 2 * theme.MenuPadding - BodyTop - _top.DesiredSize.Height - _update.Root.DesiredSize.Height;
     }
 
     /// <summary>Menü kapandı: söz saati boşuna çalışmasın, gizliler yeniden toplansın.</summary>
@@ -136,8 +164,10 @@ public sealed class BigMenu
 
     private void ShowTabs(IslandMenu menu)
     {
-        _bar.Set([null, .. menu.Pages], menu.Page?.Key);
-        _hidden.Set(menu.Hidden, menu.Page?.Key);
+        PageInfo?[] homes = menu.Homes.Count == 0 ? [null] : [.. menu.Homes.Select((h, i) => new PageInfo(h.Key, NameOf(h, i), h.Glyph))];
+        var selected = menu.Page?.Key ?? (menu.Homes.Count > 0 ? menu.Homes[menu.Home].Key : null);
+        _bar.Set([.. homes, .. menu.Pages.Select(PageList.Describe)], selected);
+        _hidden.Set([.. menu.Hidden.Select(PageList.Describe)], selected);
         _arrow.Visibility = menu.Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Açık sayfa gizlilerdense seçili simgesi görünsün.
         bool open = menu.Hidden.Count > 0 && (_hiddenOpen || menu.Hidden.Any(e => e.Key == menu.Page?.Key));
@@ -145,12 +175,15 @@ public sealed class BigMenu
         _arrow.Set(new IslandAction("hidden", open ? Texts.Get("menu.hideOff") : Texts.Get("menu.showOff"), new IslandIcon(open ? "\uE70E" : "\uE70D")));
     }
 
+    /// <param name="index">Adı yoksa sırasıyla adlandırılır.</param>
+    internal static string NameOf(HomeLayout home, int index) => home.Name ?? Texts.Format("homes.one", ("number", index + 1));
+
     /// <summary>Program düğmeleri; boş olan ana sayfadır.</summary>
     private sealed class Tabs(ContentView view, IslandInput input, bool named) : WrapPanel
     {
         private readonly List<(ContentKey? Key, ActionButton Button)> _tabs = [];
 
-        public void Set(IReadOnlyList<ContentEntry?> pages, ContentKey? selected)
+        public void Set(IReadOnlyList<PageInfo?> pages, ContentKey? selected)
         {
             if (!pages.Select(p => p?.Key).SequenceEqual(_tabs.Select(t => t.Key)))
             {
@@ -159,14 +192,14 @@ public sealed class BigMenu
                 foreach (var key in pages.Select(p => p?.Key))
                 {
                     var button = new ActionButton(view, named ? "IslandButton" : "IslandRoundButton", named, _ => input.OpenMenu(key), named ? 12 : 15)
-                        { Margin = new Thickness(0, 0, 5, named ? 5 : 0) };
+                        { Margin = new Thickness(0, 0, 5, 5) };
                     _tabs.Add((key, button));
                     Children.Add(button);
                 }
             }
             for (int i = 0; i < _tabs.Count; i++)
             {
-                var (name, glyph) = pages[i] is { } page && PageList.Describe(page) is var info ? (info.Name, info.Glyph) : (Texts.Get("menu.home"), "\uE80F");
+                var (name, glyph) = pages[i] is { } page ? (page.Name, page.Glyph) : (Texts.Get("menu.home"), "\uE80F");
                 _tabs[i].Button.Set(new IslandAction("page", name, new IslandIcon(glyph), _tabs[i].Key == selected));
             }
         }

@@ -76,7 +76,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly Action _reopen;
     private IslandTint? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, PinOptions pins, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
     {
         (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen, _store) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage, setup, reopen, store);
         Title = Texts.Get("settings.title");
@@ -97,11 +97,11 @@ internal sealed partial class SettingsWindow : Window
             (Texts.Get("general.links"), Links), (Texts.Get("feedback.title"), () => new FeedbackPage(store.Account)), (Texts.Get("general.updates"), Updates));
         Section[] sections =
         [
-            new(Texts.Get("settings.menus"), "\uE80A", ("", () => new MenusPage(state, switches, _view, _tint.Brush))),
+            new(Texts.Get("settings.menus"), "\uE80A", (Texts.Get("settings.menus"), () => new MenusPage(state, switches, _view, _tint.Brush)), (Texts.Get("homes.title"), () => new HomeEditor(state, switches))),
             new(Texts.Get("settings.closed"), "\uE7C4", ("", () => new ClosedPage(state, _view, _tint.Brush))),
             new(Texts.Get("settings.music"), "\uE8D6", ("", Music)),
             new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("settings.notifications"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
-            new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.clipboard"), ClipPage)),
+            new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.apps"), () => new PinsPage(pins, switches, _view)), (Texts.Get("page.clipboard"), ClipPage)),
             new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false)), (Texts.Get("themes.title"), Themes)),
             new(Texts.Get("general.screen"), "\uE7F4", (Texts.Get("general.screen"), ScreenSection), (Texts.Get("quality.title"), QualityPage)),
             new(Texts.Get("settings.game"), "\uE7FC", ("", GamePage)),
@@ -163,7 +163,7 @@ internal sealed partial class SettingsWindow : Window
         // Açıkken başka yerden değişmiş olabilir: ör. yeni uygulama bildirim gönderdi.
         Activated += (_, _) =>
         {
-            if (_page.Content is not (MenusPage or ClosedPage or StorePage or FeedbackPage))
+            if (_page.Content is not (MenusPage or HomeEditor or PinsPage or ClosedPage or StorePage or FeedbackPage))
                 Rebuild();
         };
         state.Changed += SetColor;
@@ -195,7 +195,7 @@ internal sealed partial class SettingsWindow : Window
         if (setup.Pending)
             StartSetup();
         else
-            Rebuild();
+            Show(_section, 0);
     }
 
     private void SetColor(IslandSnapshot snapshot)
@@ -233,7 +233,23 @@ internal sealed partial class SettingsWindow : Window
 
     private bool IsShown(Func<UIElement> build) => _section.Parts[_section.Part].Build == build;
 
-    internal void TestDrag(int step, Point at) => (_page.Content as MenusPage)?.TestDrag(step, at);
+    /// <summary>Deneme penceresi kullanıcının çalıştığı ekranda değil, ana ekranda açılır.</summary>
+    public bool OnMainScreen
+    {
+        init
+        {
+            if (!value)
+                return;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            (Left, Top) = ((SystemParameters.PrimaryScreenWidth - PageWidth - 32) / 2, (SystemParameters.PrimaryScreenHeight - Height) / 2);
+        }
+    }
+
+    internal void TestDrag(int step, Point at)
+    {
+        (_page.Content as MenusPage)?.TestDrag(step, at);
+        (_page.Content as HomeEditor)?.TestDrag(step, at);
+    }
 
     /// <summary>Kendiliğinden kapanan programın kutusu açık görünmesin.</summary>
     private void OnFaulted()
@@ -645,6 +661,14 @@ internal sealed partial class SettingsWindow : Window
                     Rebuild();
                 }) { Note = Texts.Get("screen.fallbackNote") },
             ]));
+        // Ada yalnızca bu iki durumda ekran değiştirir.
+        if (choice.Mode == ScreenMode.Mouse || choice is { Fallback: true, Mode: not ScreenMode.All })
+        {
+            section.Children.Add(Heading(Texts.Get("screen.speed")));
+            section.Children.Add(Chips(Texts.Get("screen.speed"), [(FollowSpeed.Calm, Texts.Get("screen.calm")), (FollowSpeed.Fast, Texts.Get("screen.fast")), (FollowSpeed.Instant, Texts.Get("screen.instant"))],
+                choice.Speed, speed => _screens.Set(_screens.Choice with { Speed = speed })));
+            section.Children.Add(Note(Texts.Get("screen.speedNote")));
+        }
         return section;
     }
 

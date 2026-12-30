@@ -9,8 +9,16 @@ namespace Masthead.App.Island;
 /// <summary>Adanın durduğu ekranlar. İlk pencere hep durur ve ekran değiştirir; ötekiler yalnızca "bütün ekranlar"da açılır.</summary>
 internal sealed class IslandScreens
 {
-    /// <summary>Fare bu arayla iki kez aynı yeni ekranda görülürse ada oraya geçer; yoldan geçerken oynamaz.</summary>
-    private static readonly TimeSpan FollowCheck = TimeSpan.FromMilliseconds(80), GameFollowCheck = TimeSpan.FromMilliseconds(250);
+    /// <summary>
+    /// Fare bu arayla iki kez aynı yeni ekranda görülürse ada oraya geçer; yoldan geçerken oynamaz.
+    /// "Anında" seçiliyken bir kez yeter. Oyun açıkken daha seyrek bakılır.
+    /// </summary>
+    private TimeSpan FollowCheck => TimeSpan.FromMilliseconds((Choice.Speed, AnyBlocked) switch
+    {
+        (FollowSpeed.Calm, false) => 80, (FollowSpeed.Calm, true) => 250,
+        (FollowSpeed.Fast, false) => 40, (FollowSpeed.Fast, true) => 90,
+        (_, false) => 30, _ => 60,
+    });
 
     private readonly IslandStateMachine _state;
     private readonly Func<IslandWindow> _create;
@@ -18,7 +26,7 @@ internal sealed class IslandScreens
     private readonly Func<(int X, int Y)> _mouse;
     private readonly bool _testing, _watch;
     private readonly List<IslandController> _islands = [];
-    private readonly DispatcherTimer _follow = new(DispatcherPriority.Background) { Interval = FollowCheck };
+    private readonly DispatcherTimer _follow = new(DispatcherPriority.Background);
     /// <summary>Tam ekran, ada o ekranda olmasa da izlenir: ada oraya ne zaman dönebileceğini bilsin.</summary>
     private readonly Dictionary<string, Watch> _watches = [];
     private readonly HashSet<string> _blocked = [], _covered = [];
@@ -39,6 +47,7 @@ internal sealed class IslandScreens
         Func<(int X, int Y)> mouse, bool testing, bool watch)
     {
         (_state, Choice, _create, _read, _mouse, _testing, _watch) = (state, choice, create, read, mouse, testing, watch);
+        _follow.Interval = FollowCheck;
         _follow.Tick += (_, _) => Follow();
         _ = new IslandTimers(state);
         Available = read();
@@ -79,6 +88,7 @@ internal sealed class IslandScreens
         if (choice == Choice)
             return;
         Choice = choice;
+        _follow.Interval = FollowCheck;
         Arrange();
         Changed?.Invoke();
     }
@@ -158,7 +168,7 @@ internal sealed class IslandScreens
     {
         _state.SetCovered(_islands.Take(_picked).All(i => IsCovered(i.Screen)));
         BlockedChanged?.Invoke(AnyBlocked);
-        var check = AnyBlocked ? GameFollowCheck : FollowCheck;
+        var check = FollowCheck;
         if (_follow.Interval != check)
             _follow.Interval = check;
         _state.SetHidden(HideReasons.Fullscreen, _islands.Take(_picked).All(i => IsBlocked(i.Screen)));
@@ -249,9 +259,15 @@ internal sealed class IslandScreens
 
     private void Follow()
     {
+        // Çoğu zaman fare zaten adanın ekranındadır; gerisine bakmaya gerek yok.
+        if (Choice.Mode == ScreenMode.Mouse && !IsBlocked(Main.Screen) && _mouse() is var (x, y) && Main.Screen.Bounds.Contains(x, y))
+        {
+            _next = null;
+            return;
+        }
         // Açık ada kullanılırken yer değiştirmesin.
         string? next = _state.Current.Mode == IslandMode.Expanded || Pick() is not [var screen] || screen.Id == Main.Screen.Id ? null : screen.Id;
-        if (next is not null && next == _next)
+        if (next is not null && (next == _next || Choice.Speed == FollowSpeed.Instant))
             Arrange();
         else if (next is null && Choice.Mode != ScreenMode.Mouse && Pick() is [var home] && home.Id == Main.Screen.Id)
             _follow.Stop();

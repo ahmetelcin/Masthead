@@ -1,0 +1,75 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using Masthead.Core.Content;
+using Masthead.Core.Languages;
+
+namespace Masthead.App.Island.Pages;
+
+/// <summary>Uygulama simgeleri; yer varsa altlarında adları yazar. Sığmayanlar büyük menüdeki sayfadadır.</summary>
+public sealed class AppsPage : Page
+{
+    private const double Cell = 58, CellHeight = 49, Bare = 44, Side = 30;
+
+    private readonly List<(Button Root, IconBox Icon, TextBlock Label)> _apps = [];
+
+    public AppsPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
+    {
+        double width = view.Theme.PageWidth, height = view.Theme.PageHeight;
+        bool named = width >= 2 * Cell;
+        int columns = Math.Max(1, (int)(width / (named ? Cell : Bare))), count = entry.Content.Rows!.Count;
+        int room = double.IsNaN(height) ? count : columns * Math.Max(1, (int)(height / CellHeight));
+        bool more = count > room;
+        var grid = new UniformGrid { Columns = columns, VerticalAlignment = double.IsNaN(height) ? VerticalAlignment.Top : VerticalAlignment.Center };
+        for (int i = 0; i < (more ? room - 1 : count); i++)
+        {
+            int index = i;
+            var (root, icon, label) = Create(named, () => input.Action(Key, (string)_apps[index].Root.Tag));
+            _apps.Add((root, icon, label));
+            grid.Children.Add(root);
+        }
+        if (more)
+        {
+            var (root, icon, label) = Create(named, () => input.OpenMenu(Key));
+            icon.Set(new("\uE712"), Brushes.White);
+            label.Text = Texts.Get("apps.all");
+            AutomationProperties.SetName(root, Texts.Get("apps.all"));
+            grid.Children.Add(root);
+        }
+        Body.Children.Add(grid);
+    }
+
+    private (Button, IconBox, TextBlock) Create(bool named, Action click)
+    {
+        var icon = new IconBox(View, Side, 8, 18) { HorizontalAlignment = HorizontalAlignment.Center };
+        var label = View.Text(10, ContentView.Secondary, FontWeights.Normal);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.MaxWidth = Cell - 6;
+        label.Margin = new Thickness(0, 2, 0, 0);
+        label.Visibility = named ? Visibility.Visible : Visibility.Collapsed;
+        var root = new Button
+        {
+            Style = (Style)Application.Current.FindResource("IslandAppButton"),
+            Height = CellHeight,
+            Content = new StackPanel { Children = { icon, label } },
+        };
+        root.Click += (_, _) => click();
+        return (root, icon, label);
+    }
+
+    protected override void Write(ContentEntry entry)
+    {
+        for (int i = 0; i < _apps.Count; i++)
+        {
+            var row = entry.Content.Rows![i];
+            var (root, icon, label) = _apps[i];
+            root.Tag = row.Action;
+            root.ToolTip = null;
+            icon.Set(row.Icon, Brushes.White);
+            ContentView.SetText(label, row.Label);
+            AutomationProperties.SetName(root, row.Label);
+        }
+    }
+}
