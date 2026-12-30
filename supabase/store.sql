@@ -130,6 +130,32 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 select cron.schedule('store-clean-up', '5 * * * *', 'select store.clean_up()');
 
+-- New plugins come from the public list on the website, so publishing one needs no work here. Plugins are only added, never removed.
+create extension if not exists http with schema extensions;
+
+create or replace function store.add_new_plugins() returns integer
+language plpgsql volatile set search_path = '' as $$
+declare
+  answer extensions.http_response;
+  added integer;
+begin
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '10000');
+  answer := extensions.http_get('https://ahmetelcin.github.io/Masthead/plugins/catalog.json');
+  if answer.status <> 200 or length(answer.content) > 1000000 then
+    raise exception 'The plugin list could not be read: %', answer.status;
+  end if;
+  insert into store.plugins (id)
+    select distinct x.plugin ->> 'id' from jsonb_array_elements(answer.content::jsonb -> 'plugins') x (plugin)
+    where x.plugin ->> 'id' ~ '^[a-z0-9-]{1,40}$'
+    limit 500
+    on conflict do nothing;
+  get diagnostics added = row_count;
+  return added;
+end;
+$$;
+revoke execute on function store.add_new_plugins() from public, anon, authenticated;
+select cron.schedule('store-new-plugins', '20 * * * *', 'select store.add_new_plugins()');
+
 -- For everyone ---------------------------------------------------------------
 
 create or replace function public.store_plugins()
