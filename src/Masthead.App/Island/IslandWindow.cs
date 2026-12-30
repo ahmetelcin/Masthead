@@ -21,7 +21,7 @@ public sealed class IslandWindow : Window
     private readonly IslandTheme _theme;
     private readonly ContentView _view;
     private readonly IslandAnimator _animator;
-    private readonly PillView _main, _mini, _side, _lyric;
+    private readonly PillView _main, _mini, _side, _lyric, _bubble;
     private readonly LyricClock _clock;
     private Pages.Page? _sidePage;
     private (double Left, double Right, double Bottom) _edges;
@@ -40,8 +40,10 @@ public sealed class IslandWindow : Window
     private nint _previousWindow;
     private NoticeView? _notice, _under;
     private ClosedView? _closed, _miniClosed;
-    /// <summary>Kapalı adada o an duran simgeler.</summary>
-    private BadgeStrip? _badges, _compactBadges;
+    /// <summary>Kapalı adanın solundaki balonun simgeleri.</summary>
+    private BadgeStrip? _badges;
+    /// <summary>Balonun, arasındaki boşlukla birlikte kapladığı yer; balon yoksa 0.</summary>
+    private double _bubbleSpace;
     private (ContentEntry? Entry, FrameworkElement? View) _compact, _miniFace;
 
     public IslandWindow(IslandTheme theme, IslandInput input)
@@ -67,6 +69,7 @@ public sealed class IslandWindow : Window
         _mini = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
         _side = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
         _lyric = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
+        _bubble = new PillView(_animator, theme, theme.WindowWidth / 2, -theme.ClosedHeight);
         _clock = new LyricClock(ShowLine);
         _panel = new PanelView(_view, input, _animator);
         _menu = new BigMenu(_view, input);
@@ -75,7 +78,7 @@ public sealed class IslandWindow : Window
         new WindowInteropHelper(this).Owner = _shadow.Handle;
         new WindowInteropHelper(_shadow).Owner = _glass.Handle;
         // Küçük hap ve ikinci menü altta: ana hapın içinden çıkıyor gibi görünürler.
-        Content = new Grid { Children = { _side, _mini, _main } };
+        Content = new Grid { Children = { _side, _mini, _bubble, _main } };
     }
 
     public void Apply(IslandSnapshot snapshot)
@@ -99,7 +102,7 @@ public sealed class IslandWindow : Window
             // Gölge de ekranın dışına çıksın. Ekran değiştirirken hedef daha yukarıdadır: ada yavaşlamadan çıkar.
             double away = 3 * _theme.TopMargin + (_next is null ? 0 : Quick ? QuickBoost : LeaveBoost);
             _main.Top.Target = -_main.PillHeight.Target - away;
-            _mini.Top.Target = -_theme.ClosedHeight - away;
+            _mini.Top.Target = _bubble.Top.Target = -_theme.ClosedHeight - away;
             _side.Top.Target = -_side.PillHeight.Target - away;
             _lyric.Top.Target = -_lyric.PillHeight.Target - away;
             _clock.Set(null);
@@ -122,7 +125,7 @@ public sealed class IslandWindow : Window
             double mainCenter = mini is null ? center : center - (_theme.PillGap + miniWidth) / 2;
 
             _main.SetDots(snapshot.Sensors, snapshot.Mode == IslandMode.Expanded);
-            _main.Top.Target = _mini.Top.Target = _theme.TopMargin;
+            _main.Top.Target = _mini.Top.Target = _bubble.Top.Target = _theme.TopMargin;
             _main.PillWidth.Target = size.Width;
             _main.PillHeight.Target = size.Height;
             _main.CenterX.Target = mainCenter;
@@ -135,6 +138,7 @@ public sealed class IslandWindow : Window
                 : mainCenter + size.Width / 2 + _theme.PillGap + miniWidth / 2;
             _edges = (mainCenter - size.Width / 2, mainCenter + size.Width / 2 + (mini is null ? 0 : _theme.PillGap + miniWidth),
                 _theme.TopMargin + size.Height);
+            ShowBubble(snapshot);
             ShowSide(snapshot);
         }
         _animator.Start();
@@ -173,7 +177,7 @@ public sealed class IslandWindow : Window
     /// <summary>Hapların ekranda kapladığı yer (fiziksel piksel).</summary>
     public PixelRect ScreenArea()
     {
-        var area = Rect.Union(Rect.Union(_main.Bounds, _mini.Bounds), _side.Bounds);
+        var area = Rect.Union(Rect.Union(Rect.Union(_main.Bounds, _mini.Bounds), _side.Bounds), _bubble.Bounds);
         Point from = PointToScreen(area.TopLeft), to = PointToScreen(area.BottomRight);
         return new((int)from.X, (int)from.Y, (int)to.X, (int)to.Y);
     }
@@ -182,11 +186,27 @@ public sealed class IslandWindow : Window
     public ContentKey? ContentAt(Point at) => _snapshot switch
     {
         { Mode: IslandMode.Split or IslandMode.Notification, Mini: { } mini } when _mini.Bounds.Contains(at) => mini.Key,
-        { Mode: IslandMode.Closed or IslandMode.Split } when _main.Bounds.Contains(at) && _badges?.KeyAt(at.X - _main.Bounds.Left) is { } badge => badge,
+        { Mode: IslandMode.Closed or IslandMode.Split } when _bubble.Bounds.Contains(at) && _badges?.KeyAt(at.X - _bubble.Bounds.Left) is { } badge => badge,
         { ClosedLyrics: { } song } when _lyric.Bounds.Contains(at) => song.Key,
         { Mode: IslandMode.Closed or IslandMode.Split } s => s.Main?.Key,
         _ => null,
     };
+
+    /// <summary>Kapalı adanın solundaki balon. Ada yerinde kalır; balon sol ucunun içinden çıkar ve oraya döner.</summary>
+    private void ShowBubble(IslandSnapshot snapshot)
+    {
+        double width = 0;
+        if (snapshot.Mode is IslandMode.Closed or IslandMode.Split && snapshot.Badges.Count > 0)
+        {
+            if (_badges?.TrySet(snapshot.Badges) != true)
+                _badges = new BadgeStrip(_view, snapshot.Badges, _theme.ClosedHeight);
+            width = _bubble.Content.Show(_badges, _badges).Width;
+        }
+        _bubbleSpace = width > 0 ? _theme.PillGap + width : 0;
+        _bubble.PillWidth.Target = width;
+        _bubble.PillHeight.Target = width > 0 ? _theme.ClosedHeight : 0;
+        _bubble.CenterX.Target = width > 0 ? _edges.Left - _theme.PillGap - width / 2 : _edges.Left + _theme.ClosedHeight / 2;
+    }
 
     /// <summary>İkinci menü (açıkken) ve söz hapı (kapalıyken). Sözün satırını saat yazar.</summary>
     private void ShowSide(IslandSnapshot snapshot)
@@ -279,7 +299,7 @@ public sealed class IslandWindow : Window
         pill.PillHeight.Target = size.Height;
         (pill.CenterX.Target, pill.Top.Target) = place switch
         {
-            LyricsPlace.Left => (_edges.Left - _theme.SideGap - size.Width / 2, SideTop(size)),
+            LyricsPlace.Left => (_edges.Left - _bubbleSpace - _theme.SideGap - size.Width / 2, SideTop(size)),
             LyricsPlace.Right => (_edges.Right + _theme.SideGap + size.Width / 2, SideTop(size)),
             _ => ((_edges.Left + _edges.Right) / 2, _edges.Bottom + _theme.SideGap),
         };
@@ -299,7 +319,7 @@ public sealed class IslandWindow : Window
     {
         var color = _view.ColorOf(snapshot.Song?.Content.Icon);
         _view.SetTheme(color);
-        foreach (var pill in new[] { _main, _mini, _side, _lyric })
+        foreach (var pill in new[] { _main, _mini, _side, _lyric, _bubble })
             pill.SetTint(color);
     }
 
@@ -322,32 +342,26 @@ public sealed class IslandWindow : Window
                 if (snapshot.Face is { } face)
                 {
                     // Şarkı değişince yeni ad eskisinin yerine zıplamasın, geçiş yapsın.
-                    var size = Show(_main, (snapshot.Main?.Key, snapshot.Main?.Content.Layout == IslandLayout.Media ? snapshot.Main.Content.Title : null), ref _closed, face, snapshot.Badges);
-                    _badges = _closed!.Badges;
-                    return size;
+                    return Show(_main, (snapshot.Main?.Key, snapshot.Main?.Content.Layout == IslandLayout.Media ? snapshot.Main.Content.Title : null), ref _closed, face);
                 }
-                var shown = Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
-                    () => (_compactBadges = new BadgeStrip(_view, snapshot.Badges)).Beside(_view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0)),
-                    // Sahipleri aynı kalan simgeler yerinde yenilenir.
-                    rebuild: _compactBadges?.TrySet(snapshot.Badges) != true);
-                _badges = _compactBadges;
-                return shown;
+                return Show(_main, snapshot.Main?.Key ?? default, ref _compact, snapshot.Main,
+                    () => _view.Compact(snapshot.Main?.Content, snapshot.Main?.ReceivedAt ?? 0));
         }
     }
 
     private Size ShowMini(IslandSnapshot snapshot, ContentEntry mini)
     {
         return snapshot.MiniFace is { } face
-            ? Show(_mini, mini.Key, ref _miniClosed, face, [])
+            ? Show(_mini, mini.Key, ref _miniClosed, face)
             : Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));
     }
 
-    private Size Show(PillView pill, object identity, ref ClosedView? closed, ClosedFace face, IReadOnlyList<IslandBadge> badges)
+    private Size Show(PillView pill, object identity, ref ClosedView? closed, ClosedFace face)
     {
         bool resized = false;
-        if (closed is null || !pill.Content.IsShown(identity) || !closed.TryUpdate(face, badges, out resized))
+        if (closed is null || !pill.Content.IsShown(identity) || !closed.TryUpdate(face, out resized))
         {
-            closed = new ClosedView(_view, face, new BadgeStrip(_view, badges));
+            closed = new ClosedView(_view, face);
             resized = true;
         }
         return pill.Content.Show(identity, closed.Root, resized);
@@ -355,9 +369,9 @@ public sealed class IslandWindow : Window
 
     /// <summary>Görünüm aynı kalacaksa eldekini kullanır; hap boşuna yeniden kurulmaz.</summary>
     private static Size Show(PillView pill, object identity, ref (ContentEntry? Entry, FrameworkElement? View) face,
-        ContentEntry? entry, Func<FrameworkElement> create, bool rebuild = false)
+        ContentEntry? entry, Func<FrameworkElement> create)
     {
-        bool changed = rebuild || face.View is null || !ContentView.LooksSame(face.Entry, entry);
+        bool changed = face.View is null || !ContentView.LooksSame(face.Entry, entry);
         if (changed)
             face = (entry, create());
         return pill.Content.Show(identity, face.View!, changed);
@@ -385,12 +399,13 @@ public sealed class IslandWindow : Window
         _panel.ApplyFrame();
         _main.ApplyFrame();
         _mini.ApplyFrame();
+        _bubble.ApplyFrame();
         _side.ApplyFrame();
         _lyric.ApplyFrame();
-        _shadow.Follow(_main, _mini, _side, _lyric);
-        _glass.Follow(IsVisible && Looks.Current.Alpha < 1, _main, _mini, _side, _lyric);
+        _shadow.Follow(_main, _mini, _side, _lyric, _bubble);
+        _glass.Follow(IsVisible && Looks.Current.Alpha < 1, _main, _mini, _side, _lyric, _bubble);
         // Yayın tamamen durması beklenmez: gözden çıkar çıkmaz geçilir.
-        if (_next is not null && IsOut(_main) && IsOut(_mini) && IsOut(_side) && IsOut(_lyric))
+        if (_next is not null && IsOut(_main) && IsOut(_mini) && IsOut(_side) && IsOut(_lyric) && IsOut(_bubble))
             Arrive();
     }
 
@@ -426,14 +441,14 @@ public sealed class IslandWindow : Window
             if (_next is not { } next)
                 return;
             Place(next);
-            foreach (var pill in new[] { _main, _mini, _side, _lyric })
+            foreach (var pill in new[] { _main, _mini, _side, _lyric, _bubble })
                 pill.Top.SnapTo(-pill.PillHeight.Value - 2 * _theme.TopMargin);
             if (_snapshot is not { } snapshot)
                 return;
             Apply(snapshot);
             if (Quick && !Motion.Reduced)
             {
-                foreach (var pill in new[] { _main, _mini, _side, _lyric })
+                foreach (var pill in new[] { _main, _mini, _side, _lyric, _bubble })
                     pill.Top.Advance(QuickStart);
             }
         });

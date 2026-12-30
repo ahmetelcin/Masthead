@@ -50,7 +50,8 @@ public sealed class ShadowWindow : Window
 
     private sealed class Layer : FrameworkElement
     {
-        public Shadow[] Shadows { get; } = [new(), new(), new(), new()];
+        // Her hap için bir tane.
+        public Shadow[] Shadows { get; } = [new(), new(), new(), new(), new()];
 
         protected override void OnRender(DrawingContext dc)
         {

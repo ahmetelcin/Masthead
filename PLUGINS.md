@@ -98,8 +98,8 @@ same so that it scrolls. Pages don't draw it.
 
 ## Badges and long texts
 
-`IslandContent.Badge` is an icon at the left of the closed island for as long as the content is published. Pointing at it opens the
-island on that page. `IslandContent.LongText` is up to 4000 characters that scroll inside a `Detail` page.
+`IslandContent.Badge` is an icon in a small bubble at the left of the closed island for as long as the content is published. The
+island itself stays as it is. Pointing at the bubble opens the island on that page. `IslandContent.LongText` is up to 4000 characters that scroll inside a `Detail` page.
 
 ## Packages
 

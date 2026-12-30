@@ -3,7 +3,7 @@ using System.IO.Compression;
 
 namespace Masthead.ClaudeCode;
 
-/// <summary>Eklentinin kendi küçük piksel karakteri: başında filiz olan turkuaz bir yaratık.</summary>
+/// <summary>Eklentinin kendi küçük piksel karakteri: Claude'un kiremit renginde, gözleri olan bir konuşma balonu. Soru sorarken gözlerinin yerinde soru işareti vardır.</summary>
 public static class Mascot
 {
     private const int Side = 16, Scale = 4;
@@ -11,25 +11,42 @@ public static class Mascot
     private static readonly string[] Body =
     [
         "................",
-        ".........ll.....",
-        "........lll.....",
-        ".......sl.......",
-        ".......s........",
-        "....bbbbbbbb....",
         "...bbbbbbbbbb...",
         "..bbbbbbbbbbbb..",
-        "..bbwwbbbbwwbb..",
-        "..bbwkbbbbkwbb..",
-        "..bbbbbbbbbbbb..",
-        "..bbpbbkkbbpbb..",
-        "..bbbbbbbbbbbb..",
-        "...bbbbbbbbbb...",
-        "....dd....dd....",
+        ".bbbbbbbbbbbbbb.",
+        ".bbbbbbbbbbbbbb.",
+        ".bbbkkbbbbkkbbb.",
+        ".bbbkkbbbbkkbbb.",
+        ".bbbkkbbbbkkbbb.",
+        ".bbbbbbbbbbbbbb.",
+        ".bbbbbbbbbbbbbb.",
+        "..dddddddddddd..",
+        "...dddddddddd...",
+        "...ddd..........",
+        "...dd...........",
+        "...d............",
         "................",
     ];
 
-    /// <summary>Soru sorarken sol üstte duran işaret.</summary>
-    private static readonly string[] Question = ["yyy", "..y", ".y.", "...", ".y."];
+    private static readonly string[] Question =
+    [
+        "................",
+        "...bbbbbbbbbb...",
+        "..bbbkkkkkkbbb..",
+        ".bbbbkkkkkkbbbb.",
+        ".bbbbbbbbkkbbbb.",
+        ".bbbbbbkkkkbbbb.",
+        ".bbbbbbkkbbbbbb.",
+        ".bbbbbbbbbbbbbb.",
+        ".bbbbbbkkbbbbbb.",
+        ".bbbbbbkkbbbbbb.",
+        "..dddddddddddd..",
+        "...dddddddddd...",
+        "...ddd..........",
+        "...dd...........",
+        "...d............",
+        "................",
+    ];
 
     private static readonly byte[] Idle = Draw(false), Asking = Draw(true);
 
@@ -37,14 +54,9 @@ public static class Mascot
 
     private static (byte R, byte G, byte B, byte A) Color(char c) => c switch
     {
-        'l' => (0x9B, 0xE3, 0x6D, 255),
-        's' => (0x4F, 0x9E, 0x4A, 255),
-        'b' => (0x35, 0xC2, 0xC9, 255),
-        'd' => (0x1F, 0x7F, 0x8C, 255),
-        'w' => (0xFF, 0xFF, 0xFF, 255),
-        'k' => (0x10, 0x2A, 0x33, 255),
-        'p' => (0xF2, 0x8C, 0xB1, 255),
-        'y' => (0xFF, 0xD4, 0x4D, 255),
+        'b' => (0xE0, 0x7A, 0x5A, 255),
+        'd' => (0xC2, 0x5F, 0x42, 255),
+        'k' => (0x2B, 0x16, 0x10, 255),
         _ => default,
     };
 
@@ -57,10 +69,7 @@ public static class Mascot
             for (int x = 0; x < size; x++)
             {
                 int px = x / Scale, py = y / Scale;
-                char c = Body[py][px];
-                if (asking && py < Question.Length && px is >= 2 and < 5 && Question[py][px - 2] != '.')
-                    c = Question[py][px - 2];
-                var (r, g, b, a) = Color(c);
+                var (r, g, b, a) = Color((asking ? Question : Body)[py][px]);
                 // Her satırın başındaki 0 baytı "süzgeç yok" demektir.
                 int at = y * (size * 4 + 1) + 1 + x * 4;
                 (raw[at], raw[at + 1], raw[at + 2], raw[at + 3]) = (r, g, b, a);

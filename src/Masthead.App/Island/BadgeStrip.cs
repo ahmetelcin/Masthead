@@ -6,26 +6,26 @@ using Masthead.Core.State;
 
 namespace Masthead.App.Island;
 
-/// <summary>Kapalı adanın solunda duran simgeler; ör. çalışan bir programın maskotu.</summary>
+/// <summary>Kapalı adanın solundaki balonda duran simgeler; ör. çalışan bir programın maskotu. Tek simgede balon yuvarlaktır.</summary>
 public sealed class BadgeStrip : StackPanel
 {
-    private const double IconSize = 18, Edge = 8, Gap = 4;
+    private const double IconSize = 22, Gap = 4;
 
     private readonly IReadOnlyList<ContentKey> _keys;
+    private readonly double _edge;
 
-    public BadgeStrip(ContentView view, IReadOnlyList<IslandBadge> badges)
+    /// <param name="height">Balonun yüksekliği.</param>
+    public BadgeStrip(ContentView view, IReadOnlyList<IslandBadge> badges, double height)
     {
         _keys = [.. badges.Select(b => b.Key)];
+        _edge = (height - IconSize) / 2;
         Orientation = Orientation.Horizontal;
-        Margin = new Thickness(badges.Count > 0 ? Edge : 0, 0, 0, 0);
+        Height = height;
+        Width = 2 * _edge + badges.Count * (IconSize + Gap) - Gap;
         foreach (var _ in badges)
-            Children.Add(new IconBox(view, IconSize) { Margin = new Thickness(0, 0, Gap, 0), VerticalAlignment = VerticalAlignment.Center });
+            Children.Add(new IconBox(view, IconSize) { Margin = new Thickness(Children.Count == 0 ? _edge : Gap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         TrySet(badges);
     }
-
-    /// <summary>Hapın içeriğinin soluna koyar.</summary>
-    public FrameworkElement Beside(FrameworkElement content) =>
-        _keys.Count == 0 ? content : ContentView.Root(new StackPanel { Orientation = Orientation.Horizontal, Children = { this, content } }, default);
 
     /// <returns>Simgelerin sahipleri değiştiyse <c>false</c>: yeniden kurulmalı.</returns>
     public bool TrySet(IReadOnlyList<IslandBadge> badges)
@@ -37,7 +37,6 @@ public sealed class BadgeStrip : StackPanel
         return true;
     }
 
-    /// <param name="x">Hapın sol ucundan uzaklık.</param>
-    public ContentKey? KeyAt(double x) => x < 0 || x >= Edge + _keys.Count * (IconSize + Gap) ? null
-        : _keys[Math.Clamp((int)((x - Edge) / (IconSize + Gap)), 0, _keys.Count - 1)];
+    /// <param name="x">Balonun sol ucundan uzaklık.</param>
+    public ContentKey? KeyAt(double x) => _keys.Count == 0 ? null : _keys[Math.Clamp((int)((x - _edge) / (IconSize + Gap)), 0, _keys.Count - 1)];
 }

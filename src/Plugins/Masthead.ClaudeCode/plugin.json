@@ -1,7 +1,7 @@
 {
   "id": "claude-code",
   "name": "Claude Code",
-  "version": "1.0",
+  "version": "1.1",
   "api": 1,
   "app": "1.0.4",
   "file": "Masthead.ClaudeCode.dll",

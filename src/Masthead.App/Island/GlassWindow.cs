@@ -19,8 +19,8 @@ internal sealed partial class GlassWindow : IDisposable
 {
     private static object? _queue;
 
-    private readonly CompositionRoundedRectangleGeometry[] _shapes = new CompositionRoundedRectangleGeometry[4];
-    private readonly SpriteVisual[] _panes = new SpriteVisual[4];
+    private readonly CompositionRoundedRectangleGeometry[] _shapes = new CompositionRoundedRectangleGeometry[5];
+    private readonly SpriteVisual[] _panes = new SpriteVisual[5];
     private DesktopWindowTarget? _target;
     private Compositor? _compositor;
     private ContainerVisual? _root;
