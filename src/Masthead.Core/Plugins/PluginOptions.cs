@@ -29,6 +29,9 @@ public sealed class PluginOptions(IEnumerable<string>? off = null, IEnumerable<s
 
     public event Action? Changed;
 
+    /// <summary>Kimliği verilen eklentinin kendisinin de bilmesi gereken bir seçimi değişti; katmanın yeri bunlardan değildir.</summary>
+    public event Action<string>? PluginChanged;
+
     /// <summary>Ayarların varsayılanları buradan bilinir; eklenti çalışmadan önce verilmelidir.</summary>
     public void Learn(PluginManifest plugin) =>
         _known = Without(_known, plugin.Id).SetItems(plugin.Settings.Select(s => KeyValuePair.Create($"{plugin.Id}/{s.Id}", s)));
@@ -48,6 +51,7 @@ public sealed class PluginOptions(IEnumerable<string>? off = null, IEnumerable<s
         (_off, _on) = (_off.Remove(key), _on.Remove(key));
         if (on != IsOn(plugin, setting))
             (_off, _on) = on ? (_off, _on.Add(key)) : (_off.Add(key), _on);
+        PluginChanged?.Invoke(plugin);
         Changed?.Invoke();
     }
 
@@ -66,6 +70,7 @@ public sealed class PluginOptions(IEnumerable<string>? off = null, IEnumerable<s
         if (option == Choice(plugin, setting) || _known.GetValueOrDefault(key)?.Options?.Any(o => o.Id == option) != true)
             return;
         _choices = option == _known[key].Default ? _choices.Remove(key) : _choices.SetItem(key, option);
+        PluginChanged?.Invoke(plugin);
         Changed?.Invoke();
     }
 

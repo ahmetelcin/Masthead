@@ -160,13 +160,16 @@ internal sealed partial class SettingsWindow : Window
             if (e.Key == Key.Escape)
                 Close();
         };
-        // Açıkken başka yerden değişmiş olabilir: ör. yeni uygulama bildirim gönderdi.
+        // Ayarlar açıkken başka yerden değişebilenler. Sayfa burada hemen yeniden kurulmaz: pencereye dönen tıklama boşa giderdi.
         Activated += (_, _) =>
         {
-            if (_page.Content is not (MenusPage or HomeEditor or PinsPage or ClosedPage or StorePage or FeedbackPage))
-                Rebuild();
+            _autoStart?.IsChecked = AutoStart.IsEnabled;
+            if (_choosingPrograms)
+                RebuildSoon(ClipPage); // Listeye eklemek için programı şimdi açmış olabilir.
         };
         state.Changed += SetColor;
+        state.Changed += ShowHidden;
+        notices.AppFound += OnNoticeApp;
         Looks.Changed += OnLook;
         switches.Faulted += OnFaulted;
         calendar.StatusChanged += OnCalendar;
@@ -180,6 +183,8 @@ internal sealed partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             state.Changed -= SetColor;
+            state.Changed -= ShowHidden;
+            notices.AppFound -= OnNoticeApp;
             Looks.Changed -= OnLook;
             switches.Faulted -= OnFaulted;
             calendar.StatusChanged -= OnCalendar;
@@ -252,41 +257,52 @@ internal sealed partial class SettingsWindow : Window
     }
 
     /// <summary>Kendiliğinden kapanan programın kutusu açık görünmesin.</summary>
-    private void OnFaulted()
-    {
-        if (IsShown(Programs) || IsShown(SetupPrograms) || IsShown(SetupAlerts))
-            Rebuild();
-    }
+    private void OnFaulted() => RebuildSoon(Programs, SetupPrograms, SetupAlerts);
 
     private void OnCalendar() => Dispatcher.BeginInvoke(() =>
     {
-        if ((IsShown(Links) || IsShown(SetupLinks)) && _calendar.Address is not null)
-            Rebuild();
+        if (_calendar.Address is not null)
+            RebuildSoon(Links, SetupLinks);
     });
 
-    private void OnGeneral() => Dispatcher.BeginInvoke(() =>
-    {
-        if (IsShown(ScreenSection) || IsShown(Links) || IsShown(SetupLook) || IsShown(SetupLinks))
-            Rebuild();
-    });
+    private void OnGeneral() => Dispatcher.BeginInvoke(() => RebuildSoon(ScreenSection, Links, SetupLook, SetupLinks));
 
-    private void OnUpdates() => Dispatcher.BeginInvoke(() =>
-    {
-        if (IsShown(Updates))
-            Rebuild();
-    });
+    private void OnUpdates() => Dispatcher.BeginInvoke(() => RebuildSoon(Updates));
 
-    private void OnAccount()
-    {
-        if (IsShown(SetupAccount))
-            Rebuild();
-    }
+    private void OnAccount() => RebuildSoon(SetupAccount);
+
+    private void OnNoticeApp() => Dispatcher.BeginInvoke(() => RebuildSoon(NoticeApps));
 
     private void OnCity() => Dispatcher.BeginInvoke(() =>
     {
-        if ((IsShown(Links) || IsShown(SetupLinks)) && _city.Query is not null)
-            Rebuild();
+        if (_city.Query is not null)
+            RebuildSoon(Links, SetupLinks);
     });
+
+    /// <summary>Ada kısayolla veya simgesinden gizlenip gösterilince kutusu da değişsin.</summary>
+    private void ShowHidden(IslandSnapshot snapshot) => _visible?.IsChecked = !_state.Hidden.HasFlag(HideReasons.User);
+
+    private int _rebuilds;
+
+    /// <summary>
+    /// Kullanıcının kendisinin yapmadığı bir değişiklikten sonra, bu sayfalardan biri açıksa yeniler. Basılı farenin
+    /// bırakılması beklenir: basış ile bırakış arasında yeniden kurulan düğme tıklamayı kaybeder.
+    /// </summary>
+    private async void RebuildSoon(params Func<UIElement>[] pages)
+    {
+        if (!Array.Exists(pages, IsShown))
+            return;
+        int turn = ++_rebuilds;
+        // Bekleyen tıklamalar bu öncelikten önce işlenir.
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        while (NativeMethods.IsMouseDown())
+        {
+            await Task.Delay(30);
+            await Dispatcher.Yield(DispatcherPriority.Background);
+        }
+        if (turn == _rebuilds && IsLoaded && Array.Exists(pages, IsShown))
+            Rebuild();
+    }
 
     private void Rebuild()
     {
@@ -404,11 +420,14 @@ internal sealed partial class SettingsWindow : Window
             open.Length == 0 ? new StackPanel() : Stack(Note(Texts.Get("clip.programsOpen")), Tiles(3, open.Select(p => Tile(p, false)))));
     }
 
+    /// <summary>Genel sayfasında, başka yerden de değişebilen iki kutu.</summary>
+    private SettingsTile? _visible, _autoStart;
+
     private StackPanel General() => Stack(
         Tiles(2,
         [
-            new SettingsTile(Texts.Get("general.show"), "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
-            new SettingsTile(Texts.Get("general.autostart"), "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
+            _visible = new SettingsTile(Texts.Get("general.show"), "\uE7B3", !_state.Hidden.HasFlag(HideReasons.User), on => _state.SetHidden(HideReasons.User, !on)),
+            _autoStart = new SettingsTile(Texts.Get("general.autostart"), "\uE7E8", AutoStart.IsEnabled, SetAutoStart),
         ]),
         Heading(Texts.Get("general.language")),
         LanguageSection(),
@@ -733,6 +752,9 @@ internal sealed partial class SettingsWindow : Window
 
     private static void SetAutoStart(bool enabled)
     {
+        // Kutu, kayıt başka yerden değiştiği için de değişebilir.
+        if (enabled == AutoStart.IsEnabled)
+            return;
         try
         {
             AutoStart.Set(enabled);

@@ -111,6 +111,12 @@ public sealed class TaskbarModule : IIslandModule
         }
     }
 
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Wake();
+        return Task.CompletedTask;
+    }
+
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
         if (_context is { } context && context.IsOn("focus") && TaskbarContent.KeyOfAction(actionId) is { } key

@@ -66,7 +66,7 @@ A plugin can declare switches in `plugin.json`. They appear when you select the 
   "note": "A short notice when the power mode changes." }]
 ```
 
-The plugin asks `context.IsOn("mode-notice")` whenever it matters; the answer can change at any time. The page also has switches for
+The plugin asks `context.IsOn("mode-notice")` whenever it matters; the answer can change at any time. When it does, `OnSettingsAsync` is called: refresh your pages there instead of waiting for your next turn. The page also has switches for
 showing the plugin's pages in the small island and the large menu.
 
 From version 1.0.4, which such a plugin must ask for with `"app": "1.0.4"`:

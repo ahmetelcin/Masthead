@@ -25,6 +25,12 @@ public sealed class SteelSeriesModule : IIslandModule
     public Task OnPanelAsync(bool open, CancellationToken ct) =>
         Task.WhenAll(_sonar.OnPanelAsync(open, ct), _earbuds.OnPanelAsync(open, ct));
 
+    public async Task OnSettingsAsync(CancellationToken ct)
+    {
+        _earbuds.Wake();
+        await _sonar.OnSettingsAsync(ct);
+    }
+
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => _sonar.OnActionAsync(contentId, actionId, ct);
 
     public Task OnSliderAsync(string contentId, string sliderId, double value, CancellationToken ct) =>

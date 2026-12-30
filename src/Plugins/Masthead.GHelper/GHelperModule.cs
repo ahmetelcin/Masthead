@@ -75,7 +75,6 @@ public sealed class GHelperModule : IIslandModule
             Publish(context, sensors, options);
             if (!_open)
                 hardware.Dispose();
-            // Ayar değişikliği haber verilmez; panel kapalıyken de ara sıra bakılır.
             await _wake.WaitAsync(_open ? ReadInterval : ClosedInterval, ct);
         }
     }
@@ -115,6 +114,12 @@ public sealed class GHelperModule : IIslandModule
             context.Publish(content);
         else
             context.Remove(AsusContent.ContentId);
+    }
+
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Wake();
+        return Task.CompletedTask;
     }
 
     public Task OnPanelAsync(bool open, CancellationToken ct)

@@ -520,4 +520,23 @@ public sealed class LolPluginTests : IDisposable
         var declared = settings.Select(s => s.GetProperty("id").GetString()!).Order(StringComparer.Ordinal);
         Assert.Equal(LolView.Settings.Order(StringComparer.Ordinal), declared);
     }
+
+    /// <summary>Maç yokken beş saniyede bir bakılır; değişen ayar bunu beklemez.</summary>
+    [Fact]
+    public async Task Changed_setting_is_shown_at_once()
+    {
+        int polls = 0;
+        await using var service = new LolService(_ => { Interlocked.Increment(ref polls); return Task.FromResult<string?>(null); }, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        using var stop = new CancellationTokenSource();
+        var run = service.StartAsync(new Island(), stop.Token);
+        while (Volatile.Read(ref polls) == 0)
+            await Task.Delay(5);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        service.ChangeSettings();
+        while (Volatile.Read(ref polls) < 2 && watch.Elapsed < TimeSpan.FromSeconds(4))
+            await Task.Delay(5);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    }
 }

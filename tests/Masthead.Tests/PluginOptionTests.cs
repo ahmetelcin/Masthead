@@ -127,4 +127,31 @@ public class PluginOptionTests
         state.Remove(new("m", "a"));
         Assert.Empty(state.Current.Badges);
     }
+
+    [Fact]
+    public void Plugin_hears_about_its_own_settings_but_not_about_overlay_places()
+    {
+        var options = new PluginOptions();
+        List<string> heard = [];
+        bool seen = true;
+        options.PluginChanged += id =>
+        {
+            heard.Add(id);
+            seen = options.IsOn(id, "x"); // Yeni değer haber verilmeden önce yerindedir.
+        };
+        options.Set("a", "x", false);
+        options.Set("a", "x", false);
+        options.Move("b", "table", new OverlayPlace(OverlayScreen.Other));
+        Assert.Equal(["a"], heard);
+        Assert.False(seen);
+    }
+
+    /// <summary>Aradaki sarmalayıcının iletmediği çağrı eklentiye hiç ulaşmaz ve kimse fark etmez.</summary>
+    [Fact]
+    public void Every_call_reaches_the_plugin_behind_the_wrapper()
+    {
+        var wrapper = typeof(PluginLoader).GetNestedType("PluginModule", System.Reflection.BindingFlags.NonPublic)!;
+        var map = wrapper.GetInterfaceMap(typeof(Masthead.Core.Modules.IIslandModule));
+        Assert.All(map.TargetMethods, m => Assert.Equal(wrapper, m.DeclaringType));
+    }
 }

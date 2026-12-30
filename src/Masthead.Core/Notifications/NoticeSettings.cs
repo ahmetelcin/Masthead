@@ -33,6 +33,9 @@ public sealed class NoticeOptions(NoticeSettings settings)
 
     public event Action? Changed;
 
+    /// <summary>İlk kez bir uygulama bildirim gönderdi. Bildirimleri okuyan thread'de gelir.</summary>
+    public event Action? AppFound;
+
     public void Set(NoticeSettings value)
     {
         _settings = value;
@@ -43,5 +46,11 @@ public sealed class NoticeOptions(NoticeSettings settings)
     public IReadOnlyList<NoticeApp> Apps =>
         [.. _seen.Concat(_settings.Hidden).DistinctBy(a => a.Id).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
 
-    public void Saw(IEnumerable<NoticeApp> apps) => _seen = [.. _seen.Concat(apps).DistinctBy(a => a.Id)];
+    public void Saw(IEnumerable<NoticeApp> apps)
+    {
+        int before = _seen.Count;
+        _seen = [.. _seen.Concat(apps).DistinctBy(a => a.Id)];
+        if (_seen.Count != before)
+            AppFound?.Invoke();
+    }
 }

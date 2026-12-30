@@ -185,6 +185,7 @@
   "page.weather": "Weather",
   "page.clipboard": "Clipboard history",
 
+  "menu.homeEmpty": "There's no card to show here right now. You can edit this home screen under Menus in the settings.",
   "menu.home": "Home",
   "menu.big": "Big menu",
   "menu.previous": "Previous pages",

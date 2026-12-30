@@ -22,6 +22,12 @@ public sealed class Cs2Module : IIslandModule
 
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => _service.OnActionAsync(contentId, actionId, ct);
 
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        _service.ChangeSettings();
+        return Task.CompletedTask;
+    }
+
     public Task CleanUpAsync(CancellationToken ct) => _service.CleanUpAsync();
 
     public ValueTask DisposeAsync() => _service.DisposeAsync();

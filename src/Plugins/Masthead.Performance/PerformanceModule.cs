@@ -168,6 +168,12 @@ public sealed class PerformanceModule : IIslandModule
         return _overlay = rows.Count > 0;
     }
 
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Wake();
+        return Task.CompletedTask;
+    }
+
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         _open = open;

@@ -181,4 +181,26 @@ public class ModuleHostTests
         PumpUntil(() => _ui.Count == 0);
         Assert.Equal(["a:", "c0:", "c1:", "c2:"], shown.Order());
     }
+
+    private sealed class SettingsModule(string id) : IIslandModule
+    {
+        public int Heard;
+        public string Id => id;
+        public Task StartAsync(IIslandContext context, CancellationToken ct) => Task.CompletedTask;
+        public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;
+        public Task OnSettingsAsync(CancellationToken ct) { Interlocked.Increment(ref Heard); return Task.CompletedTask; }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public void Changed_setting_reaches_only_its_own_module()
+    {
+        SettingsModule one = new("one"), other = new("other");
+        _host.Start(one);
+        _host.Start(other);
+        _host.ChangeSettings("one");
+        _host.ChangeSettings("missing");
+        PumpUntil(() => Volatile.Read(ref one.Heard) == 1);
+        Assert.Equal(0, other.Heard);
+    }
 }

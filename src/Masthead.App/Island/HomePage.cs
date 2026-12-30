@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Masthead.Core.Content;
+using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island;
@@ -24,6 +25,7 @@ public sealed class HomePage
     private readonly TranslateTransform _slide = new();
     private readonly Canvas _canvas = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private readonly Border _thumb = new() { Width = ThumbWidth, CornerRadius = new CornerRadius(ThumbWidth / 2), Background = ContentView.Secondary, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+    private readonly TextBlock _empty;
     private Border? _lyrics;
     private (object? Lyrics, int Index) _line;
     private double _content, _offset;
@@ -49,7 +51,12 @@ public sealed class HomePage
         // Kartların arasında da tekerlek buraya gelsin.
         // Çubuk kartların üstüne binmesin diye menünün kenar boşluğunda durur.
         _thumb.Margin = new Thickness(0, 0, ThumbRight, 0);
-        Root = new Grid { Width = width, Background = Brushes.Transparent, Children = { new Grid { ClipToBounds = true, Children = { _canvas } }, _thumb } };
+        _empty = new TextBlock
+        {
+            Text = Texts.Get("menu.homeEmpty"), Foreground = ContentView.Secondary, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+            MaxWidth = width * 0.8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        Root = new Grid { Width = width, Background = Brushes.Transparent, Children = { new Grid { ClipToBounds = true, Children = { _canvas } }, _empty, _thumb } };
     }
 
     public Grid Root { get; }
@@ -93,7 +100,9 @@ public sealed class HomePage
                 Write(card, shown);
         }
         _clock.Set(_cards.Find(c => c.Shown.Lyrics)?.Shown.Entry);
-        double height = Math.Min(_content, Math.Min(room, Down(VisibleRows)));
+        // Kart konmamış veya kartlarının o an göstereceği bir şey yok.
+        _empty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        double height = cards.Count == 0 ? _row : Math.Min(_content, Math.Min(room, Down(VisibleRows)));
         if (Root.Height != height)
             Root.Height = height;
         MoveTo(_offset, slide: false);

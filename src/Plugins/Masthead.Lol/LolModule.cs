@@ -17,6 +17,12 @@ public sealed class LolModule : IIslandModule
 
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => _service.OnActionAsync(contentId, actionId, ct);
 
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        _service.ChangeSettings();
+        return Task.CompletedTask;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _service.DisposeAsync().ConfigureAwait(false);

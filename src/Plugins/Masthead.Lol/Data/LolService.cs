@@ -17,6 +17,7 @@ public sealed class LolService(Func<CancellationToken, Task<string?>> fetch, str
     private readonly LolTracker _tracker = new(now ?? (() => DateTimeOffset.Now));
     private readonly LolHistory _history = new(folder);
     private readonly Dictionary<string, string> _shown = [];
+    private readonly SemaphoreSlim _wake = new(0, 1);
     private IIslandContext? _context;
     private string? _over;
 
@@ -25,7 +26,7 @@ public sealed class LolService(Func<CancellationToken, Task<string?>> fetch, str
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
         while (true)
-            await Task.Delay(await Poll(context, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            await _wake.WaitAsync(await Poll(context, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
     }
 
     /// <summary>Bir yoklama.</summary>
@@ -96,6 +97,18 @@ public sealed class LolService(Func<CancellationToken, Task<string?>> fetch, str
             _context!.HideOverlay(LolView.OverlayId);
         else
             _context!.ShowOverlay(overlay!);
+    }
+
+    public void ChangeSettings()
+    {
+        try
+        {
+            _wake.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Zaten uyanmak üzere.
+        }
     }
 
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;

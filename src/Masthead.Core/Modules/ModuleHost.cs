@@ -102,6 +102,13 @@ public sealed class ModuleHost(
             runner.Seek(key.ContentId, position);
     }
 
+    /// <summary>Modülün bir ayarı değişti; kendi yenileme sırasını beklemesin.</summary>
+    public void ChangeSettings(string moduleId)
+    {
+        if (_runners.TryGetValue(moduleId, out var runner))
+            runner.ChangeSettings();
+    }
+
     public void SetPanelOpen(bool open)
     {
         _panelOpen = open;
@@ -189,6 +196,9 @@ public sealed class ModuleHost(
 
         public void SetPanelOpen(bool open) =>
             PostValue(typeof(IslandMode), "OnPanelAsync", () => module.OnPanelAsync(open, _cts.Token));
+
+        public void ChangeSettings() =>
+            PostValue(nameof(ChangeSettings), "OnSettingsAsync", () => module.OnSettingsAsync(_cts.Token));
 
         public void SetSlots(IReadOnlyCollection<ClosedSlot> slots) =>
             PostValue(typeof(ClosedSlot), "OnSlotsAsync", () => module.OnSlotsAsync(slots, _cts.Token));

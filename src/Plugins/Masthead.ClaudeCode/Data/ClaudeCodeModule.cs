@@ -75,7 +75,7 @@ public sealed class ClaudeCodeModule : IIslandModule
             {
                 _setup.Release();
             }
-            // Ayarlar her an değişebilir; aynı içerik yeniden yayınlanmaz.
+            // Aynı içerik yeniden yayınlanmaz.
             Refresh();
             await Task.Delay(Look, ct).ConfigureAwait(false);
         }
@@ -159,6 +159,12 @@ public sealed class ClaudeCodeModule : IIslandModule
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         _sessions.PanelOpen(open);
+        return Task.CompletedTask;
+    }
+
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Refresh();
         return Task.CompletedTask;
     }
 

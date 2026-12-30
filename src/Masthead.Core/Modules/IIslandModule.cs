@@ -38,6 +38,12 @@ public interface IIslandModule : IAsyncDisposable
     Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>
+    /// Kullanıcı bu eklentinin bir ayarını değiştirdi; yeni değer <see cref="IIslandContext.IsOn"/> ile sorulur.
+    /// Belirli aralıklarla yenilenen eklenti sırasını beklemeden sayfasını yenilemelidir.
+    /// </summary>
+    Task OnSettingsAsync(CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
     /// Eklenti veya adanın kendisi kaldırılıyor: başka programların ayarına yazılanlar silinir. Yalnızca <c>plugin.json</c>
     /// dosyasında <c>"cleansUp": true</c> varsa çağrılır; modül o sırada hiç başlatılmamış olabilir.
     /// </summary>

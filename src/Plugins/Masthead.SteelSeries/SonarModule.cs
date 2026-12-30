@@ -475,6 +475,12 @@ internal sealed class SonarModule
         Wake();
     }
 
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Wake();
+        return Task.CompletedTask;
+    }
+
     private void Wake()
     {
         try

@@ -154,6 +154,12 @@ public sealed class SteamModule : IIslandModule
         return Task.CompletedTask;
     }
 
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Wake();
+        return Task.CompletedTask;
+    }
+
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         if (!open)

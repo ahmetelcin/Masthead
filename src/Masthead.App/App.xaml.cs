@@ -227,6 +227,9 @@ public partial class App : System.Windows.Application
         var overlays = _overlays = new Overlays(screens, key => pluginOptions.Place(key.ModuleId, key.ContentId));
         _modules.OverlayChanged += overlays.Set;
         pluginOptions.Changed += overlays.Arrange;
+        pluginOptions.PluginChanged += _modules.ChangeSettings;
+        // Söz aramasını müzik modülü yapar; sıradaki şarkıyı beklemesin.
+        state.LyricsChanged += () => _modules.ChangeSettings(MediaModule.ModuleId);
         Quality.Set(settings.Quality);
         Quality.Changed += screens.Refresh;
         Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));

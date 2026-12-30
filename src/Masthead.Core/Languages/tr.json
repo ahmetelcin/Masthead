@@ -184,6 +184,7 @@
   "page.weather": "Hava durumu",
   "page.clipboard": "Pano geçmişi",
 
+  "menu.homeEmpty": "Burada şu an gösterilecek kart yok. Ana ekranı Ayarlar'daki Menüler'den düzenleyebilirsin.",
   "menu.home": "Ana sayfa",
   "menu.big": "Büyük menü",
   "menu.previous": "Önceki sayfalar",

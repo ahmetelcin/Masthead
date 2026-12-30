@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Masthead.Core.Modules;
 using Masthead.Core.Power;
 
@@ -15,14 +16,23 @@ internal sealed class EarbudModule
 
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
-        EarbudBattery? shown = null;
+        EarbudBattery? shown = null, now = null;
+        long? readAt = null;
         while (true)
         {
             bool show = context.IsOn("earbuds"), warn = context.IsOn("low-battery");
-            // İkisi de kapalıysa kulaklığa hiçbir şey sorulmaz.
-            var now = (show || warn) && GameBuds.FindReceiver() is { } receiver ? await GameBuds.ReadAsync(receiver, ct) : null;
-            if (now?.Lowest is { } lowest && _low.Check(lowest) && warn)
-                context.Notify(EarbudContent.Low(now), TimeSpan.FromSeconds(6));
+            if (!show && !warn)
+            {
+                // İkisi de kapalıysa kulaklığa hiçbir şey sorulmaz.
+                (now, readAt) = (null, null);
+            }
+            else if (readAt is not { } last || Stopwatch.GetElapsedTime(last) >= MinInterval)
+            {
+                now = GameBuds.FindReceiver() is { } receiver ? await GameBuds.ReadAsync(receiver, ct) : null;
+                readAt = Stopwatch.GetTimestamp();
+                if (now?.Lowest is { } lowest && _low.Check(lowest) && warn)
+                    context.Notify(EarbudContent.Low(now), TimeSpan.FromSeconds(6));
+            }
             var page = show ? now : null;
             if (page != shown)
             {
@@ -32,15 +42,27 @@ internal sealed class EarbudModule
                 else
                     context.Remove(EarbudContent.ContentId);
             }
-            await Task.Delay(MinInterval, ct);
-            await _wake.WaitAsync(Interval - MinInterval, ct);
+            await _wake.WaitAsync(Interval, ct);
         }
     }
 
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
-        if (open && _wake.CurrentCount == 0)
-            _wake.Release();
+        if (open)
+            Wake();
         return Task.CompletedTask;
+    }
+
+    /// <summary>Panel açıldı veya bir ayar değişti: beklenmeden yeniden bakılır.</summary>
+    public void Wake()
+    {
+        try
+        {
+            _wake.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Zaten uyanmak üzere.
+        }
     }
 }

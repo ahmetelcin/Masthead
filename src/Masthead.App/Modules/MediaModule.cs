@@ -405,6 +405,12 @@ public sealed class MediaModule(Func<bool> wantsLyrics) : IIslandModule
     }
 
     /// <summary>Panel açılınca bir kez bakılır: söz ayarı bu arada açılmış olabilir.</summary>
+    public Task OnSettingsAsync(CancellationToken ct)
+    {
+        Signal(Dirty.State);
+        return Task.CompletedTask;
+    }
+
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         if (open)

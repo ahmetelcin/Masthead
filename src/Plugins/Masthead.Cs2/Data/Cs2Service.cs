@@ -146,6 +146,8 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
             _context!.ShowOverlay(overlay!);
     }
 
+    public void ChangeSettings() => Wake();
+
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
         if (contentId == HistoryView.PageId)

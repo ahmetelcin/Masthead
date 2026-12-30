@@ -362,4 +362,18 @@ public class NoticeToneTests
             Assert.Equal((1, 16, "data"), (wav[22], wav[34], System.Text.Encoding.ASCII.GetString(wav, 36, 4)));
         });
     }
+
+    [Fact]
+    public void First_notice_of_an_app_is_announced_once()
+    {
+        var options = new NoticeOptions(NoticeSettings.Default);
+        int found = 0;
+        options.AppFound += () => found++;
+        options.Saw([new("a", "A")]);
+        options.Saw([new("a", "A")]);
+        options.Saw([]);
+        Assert.Equal(1, found);
+        options.Saw([new("a", "A"), new("b", "B")]);
+        Assert.Equal(2, found);
+    }
 }

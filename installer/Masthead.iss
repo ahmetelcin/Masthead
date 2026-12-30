@@ -21,6 +21,16 @@
 #ifndef TestData
   #define TestData ""
 #endif
+; What a suppressed question of the test copy answers.
+#ifndef Answer
+  #define Answer "IDNO"
+#endif
+; The test copy can't write where the temperature service's setup registers itself.
+#ifdef Test
+  #define SensorRoot "HKCU"
+#else
+  #define SensorRoot "HKLM64"
+#endif
 #ifndef Level
   #define Level "lzma2/ultra64"
 #endif
@@ -70,6 +80,8 @@ en.StillOpen=Masthead couldn't be closed. Close it from the tray icon, then try 
 tr.StillOpen=Masthead kapatılamadı. Tray simgesinden kapatıp yeniden dene.
 en.DeleteData=Do you also want to delete your settings and plugins?%n%nIf you choose No, they're still there when you install Masthead again.
 tr.DeleteData=Ayarların ve eklentilerin de silinsin mi?%n%nHayır dersen Masthead'i yeniden kurduğunda yerinde olurlar.
+en.RemoveSensor=Do you also want to remove Masthead Sensor, the service that reads the processor's temperature?%n%nOnly Masthead uses it. Windows will ask for administrator approval.
+tr.RemoveSensor=İşlemci sıcaklığını okuyan Masthead Sensor hizmeti de kaldırılsın mı?%n%nOnu yalnızca Masthead kullanır. Windows yönetici onayı ister.
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -157,6 +169,18 @@ begin
     Exec(ExpandConstant('{app}\Masthead.exe'), '{#TestRun}', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
+{ The Performance plugin's service is a program of its own; without Masthead it would only be left behind. }
+procedure RemoveSensor;
+var
+  Folder: String;
+  Code: Integer;
+begin
+  if not RegQueryStringValue({#SensorRoot}, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MastheadSensor', 'InstallLocation', Folder) then
+    Exit;
+  if SuppressibleMsgBox(CustomMessage('RemoveSensor'), mbConfirmation, MB_YESNO, {#Answer}) = IDYES then
+    ShellExec('', AddBackslash(Folder) + 'MastheadSensor.exe', 'uninstall', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+end;
+
 function InitializeUninstall: Boolean;
 begin
   Result := CloseIsland;
@@ -178,6 +202,7 @@ begin
 #else
   Data := ExpandConstant('{localappdata}\Masthead');
 #endif
-  if DirExists(Data) and (SuppressibleMsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then
+  if DirExists(Data) and (SuppressibleMsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, {#Answer}) = IDYES) then
     DelTree(Data, True, True, True);
+  RemoveSensor;
 end;

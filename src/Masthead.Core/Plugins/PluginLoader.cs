@@ -161,6 +161,8 @@ public static class PluginLoader
 
         public Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => _inner.Value.Module.OnSeekAsync(contentId, position, ct);
 
+        public Task OnSettingsAsync(CancellationToken ct) => _inner.Value.Module.OnSettingsAsync(ct);
+
         public Task CleanUpAsync(CancellationToken ct) => _inner.Value.Module.CleanUpAsync(ct);
 
         public async ValueTask DisposeAsync()
