@@ -50,6 +50,9 @@ public static class PageList
     public static void Add(IEnumerable<PluginPage> pages) =>
         Known = [.. Known.ExceptBy(pages.Select(p => p.Key), k => k.Key), .. pages.Select(p => new PageInfo(p.Key, p.Name, p.Glyph ?? DefaultGlyph))];
 
+    /// <summary>Kaldırılan eklentinin sayfaları.</summary>
+    public static void Remove(string moduleId) => Known = [.. Known.Where(p => p.Key.ModuleId != moduleId)];
+
     /// <summary>Başlığı değişen sayfalar da (ör. şarkı adı) hep aynı adla tanınır.</summary>
     public static PageInfo Describe(ContentEntry entry) => Known.FirstOrDefault(p => p.Key == entry.Key)
         ?? (entry.Content.Layout == IslandLayout.Media ? Known[0] with { Key = entry.Key }

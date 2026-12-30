@@ -23,15 +23,18 @@ internal sealed class PinsPage : StackPanel
     private readonly SortableTiles _chosen;
     private readonly StackPanel _found = new();
     private readonly TextBlock _note = Note("");
+    private readonly ModuleSwitches _switches;
     private readonly TextBox _search;
     private IReadOnlyList<AppPin>? _start, _running;
 
     public PinsPage(PinOptions pins, ModuleSwitches switches, ContentView view)
     {
-        (_pins, _view) = (pins, view);
+        (_pins, _switches, _view) = (pins, switches, view);
         _chosen = new SortableTiles(3, Move);
-        if (!switches.IsOn(AppContent.ModuleId))
-            Children.Add(TextButton(Texts.Get("apps.turnOn"), () => switches.Set(AppContent.ModuleId, true)));
+        var turnOn = TextButton(Texts.Get("apps.turnOn"), () => switches.Set(AppContent.ModuleId, true));
+        void ShowTurnOn() => turnOn.Visibility = switches.IsOn(AppContent.ModuleId) ? Visibility.Collapsed : Visibility.Visible;
+        ShowTurnOn();
+        Children.Add(turnOn);
         Children.Add(Heading(Texts.Get("apps.chosen")));
         Children.Add(_chosen);
         Children.Add(_note);
@@ -72,16 +75,25 @@ internal sealed class PinsPage : StackPanel
         ShowFound();
         Loaded += async (_, _) =>
         {
+            switches.Changed += ShowTurnOn;
             // Liste ve simgeler diskten gelir, pencereyi bekletmez.
             (_start, _running) = await Task.Run(() => (InstalledApps.Start(), InstalledApps.Running()));
             ShowFound();
         };
-        Unloaded += (_, _) => AppIcons.Keep(_pins.Pins.Select(p => p.Target));
+        Unloaded += (_, _) =>
+        {
+            switches.Changed -= ShowTurnOn;
+            AppIcons.Keep(_pins.Pins.Select(p => p.Target));
+        };
     }
 
     private void Set(IEnumerable<AppPin> pins)
     {
+        int before = _pins.Pins.Count;
         _pins.Set(pins);
+        // Uygulama sabitleyen, onu adada görmek istiyordur.
+        if (_pins.Pins.Count > before)
+            _switches.Set(AppContent.ModuleId, true);
         ShowChosen();
         ShowFound();
     }

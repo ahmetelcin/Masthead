@@ -162,6 +162,21 @@ public sealed class ClaudeCodeModule : IIslandModule
         return Task.CompletedTask;
     }
 
+    /// <summary>Claude Code, eklenti gittikten sonra her adımda boşuna program çalıştırmasın.</summary>
+    public async Task CleanUpAsync(CancellationToken ct)
+    {
+        await _setup.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (HookSettings.Remove(_settings, _data) is var result and (SetupResult.Invalid or SetupResult.Failed))
+                throw new IOException($"Claude Code's settings are unchanged ({result})");
+        }
+        finally
+        {
+            _setup.Release();
+        }
+    }
+
     private void Refresh()
     {
         if (_context is not { } context)

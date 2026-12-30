@@ -47,9 +47,21 @@ public static partial class ClipSecret
           | dop_v1_[a-f0-9]{10}
           | dckr_pat_[A-Za-z0-9_-]{10}
           | shp(?:at|ca|pa|ss)_[a-fA-F0-9]{10}
+          | sb_secret_[A-Za-z0-9_-]{10}
+          | sbp_[a-f0-9]{20}
+          | gsk_[A-Za-z0-9]{20}
+          | xai-[A-Za-z0-9]{20}
+          | pplx-[A-Za-z0-9]{20}
+          | ntn_[A-Za-z0-9]{20}
+          | lin_api_[A-Za-z0-9]{20}
+          | vc[kpiar]_[A-Za-z0-9]{20}
+          | re_[A-Za-z0-9]{8}_[A-Za-z0-9]{16}
+          | r8_[A-Za-z0-9]{20}
+          | PMAK-[a-f0-9]{20}
           | SG\.[A-Za-z0-9_-]{10,60}\.[A-Za-z0-9_-]{10}
           | [0-9]{8,10}:AA[A-Za-z0-9_-]{25}
         )
+        | [Aa]uthorization["']?\s{0,3}:\s{0,3}["']?(?:[Bb]earer|[Bb]asic)[ ]{1,3}(?=[A-Za-z._~+/=-]{0,200}[0-9])[A-Za-z0-9._~+/=-]{12}
         | AccountKey=[A-Za-z0-9+/]{20}
         | hooks\.slack\.com/services/T[A-Z0-9]{5}
         | discord(?:app)?\.com/api/webhooks/[0-9]{10}

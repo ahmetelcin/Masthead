@@ -5,6 +5,7 @@
   "api": 1,
   "app": "1.0.4",
   "file": "Masthead.ClaudeCode.dll",
+  "cleansUp": true,
   "author": "Ahmet Elçin",
   "description": "Read Claude Code's answers and reply from the island. Needs Claude Code.",
   "descriptions": { "tr": "Claude Code'un yanıtlarını adada oku ve oradan cevap yaz. Claude Code gerekir." },

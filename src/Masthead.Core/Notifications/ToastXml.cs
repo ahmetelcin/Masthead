@@ -84,5 +84,15 @@ public sealed record ToastXml(ToastTarget? Launch, IReadOnlyList<ToastTarget> Bu
 
     /// <summary>Bildirimdeki adres yerel dosya veya program çalıştıramasın.</summary>
     private static bool IsSafe(string? argument) =>
-        Uri.TryCreate(argument, UriKind.Absolute, out var uri) && !uri.IsFile && !uri.IsUnc && uri.Scheme is not ("shell" or "javascript");
+        Uri.TryCreate(argument, UriKind.Absolute, out var uri) && !uri.IsFile && !uri.IsUnc && !Unsafe.Contains(uri.Scheme);
+
+    /// <summary>
+    /// Windows'un kendi açtığı, geçmişte dosya veya komut çalıştırmak için kullanılmış adresler. Uygulamaların kendi adresleri
+    /// (Discord, Steam…) çok çeşitli olduğu için izinlilerin listesi tutulamaz.
+    /// </summary>
+    private static readonly HashSet<string> Unsafe = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "shell", "javascript", "vbscript", "data", "res", "mk", "its", "ms-its", "mhtml", "hcp", "ldap", "telnet",
+        "search", "search-ms", "ms-msdt", "ms-officecmd", "ms-appinstaller", "ms-cxh", "ms-cxh-full", "ms-quick-assist",
+    };
 }

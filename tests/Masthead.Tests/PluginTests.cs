@@ -152,6 +152,34 @@ public sealed class PluginTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)] // Hiç açılmayanın kodu çalışmaz.
+    [InlineData(false, true, false)]
+    public async Task Removed_plugin_cleans_up_only_if_it_asked_to_and_was_approved(bool asks, bool approved, bool cleaned)
+    {
+        // Yüklenen DLL silinemez; klasör testlerin yanında kalır ve her seferinde yeniden yazılır.
+        string root = Path.Combine(AppContext.BaseDirectory, $"plugins-{asks}-{approved}");
+        string folder = Directory.CreateDirectory(Path.Combine(root, "ornek")).FullName;
+        File.Delete(Path.Combine(root, "temizlendi"));
+        foreach (string file in Directory.GetFiles(Path.Combine(Built, "ornek")))
+            File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), overwrite: true);
+        string json = File.ReadAllText(Path.Combine(folder, PluginManifest.FileName));
+        File.WriteAllText(Path.Combine(folder, PluginManifest.FileName), asks ? json.Replace("\"api\": 1,", "\"api\": 1, \"cleansUp\": true,", StringComparison.Ordinal) : json);
+        var manifest = PluginLoader.Read(folder, []).Manifest!;
+        Assert.Equal(asks, manifest.CleansUp);
+        var trust = new PluginTrust(null, approved ? ["ornek"] : []);
+        if (approved)
+        {
+            await using var module = PluginLoader.Create(root, manifest, trust);
+            await module.OnPanelAsync(false, default);
+        }
+        var log = new List<string>();
+        await PluginLoader.CleanUpAsync(root, manifest, trust, log.Add);
+        Assert.Empty(log);
+        Assert.Equal(cleaned, File.Exists(Path.Combine(root, "temizlendi")));
+    }
+
     [Fact]
     public void Approved_files_are_saved()
     {

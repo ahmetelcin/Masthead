@@ -36,6 +36,12 @@ public interface IIslandModule : IAsyncDisposable
 
     /// <summary>Kullanıcı süre çubuğunu bıraktı. Yalnızca <c>CanSeek</c> verildiyse gelir.</summary>
     Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// Eklenti veya adanın kendisi kaldırılıyor: başka programların ayarına yazılanlar silinir. Yalnızca <c>plugin.json</c>
+    /// dosyasında <c>"cleansUp": true</c> varsa çağrılır; modül o sırada hiç başlatılmamış olabilir.
+    /// </summary>
+    Task CleanUpAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>Modülün adaya erişebildiği tek yer. Her thread'den çağrılabilir.</summary>

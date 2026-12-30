@@ -293,6 +293,10 @@ public partial class App : System.Windows.Application
         };
         removePlugin = id =>
         {
+            if (plugins.Usable.FirstOrDefault(p => p.Id == id) is { } manifest)
+                Task.Run(() => PluginLoader.CleanUpAsync(plugins.Folder, manifest, trust, m => FileLog.Write("plugins", m))).Wait();
+            // Önce sayfası unutulur; yoksa Menüler'de boş kutusu kalır.
+            PageList.Remove(id);
             switches.Remove(id);
             trust.Forget(id);
             pluginOptions.Forget(id);

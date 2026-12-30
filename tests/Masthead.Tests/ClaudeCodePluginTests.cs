@@ -52,6 +52,23 @@ public sealed class ClaudeCodePluginTests : IDisposable
     private static string Behavior(string? response) => JsonNode.Parse(response!)!["hookSpecificOutput"]!["decision"]!["behavior"]!.GetValue<string>();
 
     [Fact]
+    public async Task Removing_the_plugin_takes_its_hooks_out_of_the_settings()
+    {
+        string settings = Path.Combine(_folder, "settings.json"), data = Path.Combine(_folder, "data");
+        File.WriteAllText(settings, """{ "model": "x", "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "mine" } ] } ] } }""");
+        Assert.Equal(SetupResult.Done, HookSettings.Install(settings, data, "http://127.0.0.1:1/", "token"));
+        Assert.Contains("curl.exe", File.ReadAllText(settings), StringComparison.Ordinal);
+        await using var module = new ClaudeCodeModule(settings, data, 0, Waits, TimeProvider.System);
+        await module.CleanUpAsync(default);
+        string left = File.ReadAllText(settings);
+        Assert.DoesNotContain("curl.exe", left, StringComparison.Ordinal);
+        Assert.Contains("mine", left, StringComparison.Ordinal);
+        File.WriteAllText(settings, "{ broken");
+        await Assert.ThrowsAsync<IOException>(() => module.CleanUpAsync(default));
+        Assert.Equal("{ broken", File.ReadAllText(settings));
+    }
+
+    [Fact]
     public async Task Permission_is_allowed_only_by_a_click_on_that_request()
     {
         var sessions = Sessions();

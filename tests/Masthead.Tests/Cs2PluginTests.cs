@@ -282,6 +282,18 @@ public sealed class Cs2PluginTests : IDisposable
     }
 
     [Fact]
+    public async Task Removing_the_plugin_removes_only_its_own_file()
+    {
+        var (steam, cfg) = FakeSteam();
+        File.WriteAllText(Path.Combine(cfg, "gamestate_integration_cues.cfg"), "cues");
+        GsiConfigFile.Install(cfg, 47930, Token);
+        await using var service = new Cs2Service(_root, () => steam, 0);
+        await service.CleanUpAsync();
+        Assert.Equal(["gamestate_integration_cues.cfg"], Directory.GetFiles(cfg).Select(Path.GetFileName));
+        await service.CleanUpAsync();
+    }
+
+    [Fact]
     public void Cs2_is_not_found_without_it()
     {
         Assert.Null(GsiConfigFile.FindCfgFolder(null));

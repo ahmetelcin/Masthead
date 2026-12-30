@@ -57,6 +57,7 @@ internal sealed class OverlayWindow : Window
         var brush = new SolidColorBrush(PillView.TopShade(null)) { Opacity = 0.82 };
         brush.Freeze();
         _box.Background = brush;
+        _view.SetTheme(null);
     }
 
     public void Write(IslandOverlay overlay)

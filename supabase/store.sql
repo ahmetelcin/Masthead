@@ -85,7 +85,7 @@ alter table store.visits enable row level security;
 alter table store.salts enable row level security;
 revoke all on all tables in schema store from public, anon, authenticated;
 
-insert into store.plugins (id) values ('ghelper'), ('sonar'), ('steam'), ('taskbar') on conflict do nothing;
+insert into store.plugins (id) values ('ghelper'), ('sonar'), ('steam'), ('taskbar'), ('claude-code'), ('cs2'), ('epic'), ('lol'), ('performance') on conflict do nothing;
 
 create or replace function store.is_owner() returns boolean
 language sql stable security definer set search_path = '' as $$

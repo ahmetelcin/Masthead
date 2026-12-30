@@ -29,9 +29,12 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
     /// <summary>Oyunun üstünde gösterebildikleri; yerlerini kullanıcı seçer.</summary>
     public IReadOnlyList<PluginOverlay> Overlays { get; init; } = [];
 
+    /// <summary>Adanın dışına yazar; kaldırılırken <see cref="Modules.IIslandModule.CleanUpAsync"/> çağrılmalı.</summary>
+    public bool CleansUp { get; init; }
+
     private sealed record Saved(string? Id, string? Name, string? Version, int Api, string? File, SavedPage?[]? Pages, Dictionary<string, string?>? Names,
         string? Author, string? Description, Dictionary<string, string?>? Descriptions, SavedSetting?[]? Settings,
-        SavedPage?[]? Groups, SavedOverlay?[]? Overlays);
+        SavedPage?[]? Groups, SavedOverlay?[]? Overlays, JsonElement CleansUp);
 
     private sealed record SavedSetting(string? Id, string? Name, Dictionary<string, string?>? Names, string? Note, Dictionary<string, string?>? Notes,
         string? Type, string? Group, JsonElement Default, SavedOption?[]? Options);
@@ -79,6 +82,7 @@ public sealed record PluginManifest(string Id, string Name, string Version, stri
             Settings = [.. (saved.Settings ?? []).OfType<SavedSetting>().Where(s => s.Id is not null && IsId(s.Id)).DistinctBy(s => s.Id)
                 .Select(s => Setting(s, Group(s.Group))).OfType<PluginSetting>().Take(MaxSettings)],
             Groups = groups,
+            CleansUp = saved.CleansUp.ValueKind == JsonValueKind.True,
             Overlays = [.. (saved.Overlays ?? []).OfType<SavedOverlay>().Where(o => o.Id is not null && IsId(o.Id)).DistinctBy(o => o.Id).Take(MaxOverlays)
                 .Select(o => new PluginOverlay(o.Id!, Named(o.Names, o.Name) ?? o.Id!, Group(o.Group)))],
         };

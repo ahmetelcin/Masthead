@@ -31,6 +31,7 @@ public sealed record PluginList(string Folder, IReadOnlyList<PluginInfo> Found)
 public static class PluginLoader
 {
     private const int MaxManifest = 64 * 1024;
+    private static readonly TimeSpan CleanUpTime = TimeSpan.FromSeconds(5);
 
     /// <summary>Yalnızca tanıtım dosyalarını okur; eklentinin kodu çalışmaz.</summary>
     /// <param name="taken">Yerleşik modüllerin kimlikleri; eklenti bunların yerine geçemez.</param>
@@ -73,6 +74,23 @@ public static class PluginLoader
     /// <param name="trust">Verilirse yalnızca onaylanan hâli çalışır.</param>
     public static IIslandModule Create(string root, PluginManifest manifest, PluginTrust? trust = null) =>
         new PluginModule(manifest.Id, () => Load(Path.Combine(Path.GetFullPath(root), manifest.Id, manifest.File), manifest.Id, trust));
+
+    /// <summary>Kaldırılan eklentiye, başka programlara yazdıklarını sildirir. Kullanıcının hiç açmadığı eklentinin kodu çalışmaz.</summary>
+    public static async Task CleanUpAsync(string root, PluginManifest manifest, PluginTrust trust, Action<string> log)
+    {
+        if (!manifest.CleansUp || !trust.Approved.ContainsKey(manifest.Id))
+            return;
+        try
+        {
+            using var limit = new CancellationTokenSource(CleanUpTime);
+            await using var module = Create(root, manifest, trust);
+            await module.CleanUpAsync(limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) // Eklentinin hatası kaldırmayı durdurmasın.
+        {
+            log($"{manifest.Id} couldn't clean up: {e.GetType().Name}: {e.Message}");
+        }
+    }
 
     private static (IIslandModule Module, PluginFiles? Files) Load(string path, string id, PluginTrust? trust)
     {
@@ -142,6 +160,8 @@ public static class PluginLoader
         public Task OnSlotsAsync(IReadOnlyCollection<Content.ClosedSlot> slots, CancellationToken ct) => _inner.Value.Module.OnSlotsAsync(slots, ct);
 
         public Task OnSeekAsync(string contentId, TimeSpan position, CancellationToken ct) => _inner.Value.Module.OnSeekAsync(contentId, position, ct);
+
+        public Task CleanUpAsync(CancellationToken ct) => _inner.Value.Module.CleanUpAsync(ct);
 
         public async ValueTask DisposeAsync()
         {

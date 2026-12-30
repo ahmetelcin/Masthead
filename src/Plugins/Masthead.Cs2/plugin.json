@@ -5,6 +5,7 @@
   "api": 1,
   "app": "1.0.4",
   "file": "Masthead.Cs2.dll",
+  "cleansUp": true,
   "author": "Ahmet Elçin",
   "description": "Score, round, health and bomb state of your Counter-Strike 2 match.",
   "descriptions": { "tr": "Counter-Strike 2 maçının skoru, raundu, canın ve bomba durumu." },

@@ -27,6 +27,10 @@ public sealed class CounterModule : IIslandModule
         return Task.CompletedTask;
     }
 
+    /// <summary>Çağrıldığı, eklentilerin klasöründeki dosyadan anlaşılır.</summary>
+    public Task CleanUpAsync(CancellationToken ct) =>
+        File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(typeof(CounterModule).Assembly.Location)!, "..", "temizlendi"), "", ct);
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private void Publish() => _context!.Publish(new IslandContent("sayac", "Sayaç", $"{_count} kez basıldı", new IslandIcon("\uE8EF"),

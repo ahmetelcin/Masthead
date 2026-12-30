@@ -62,8 +62,7 @@ internal sealed class HomeGrid : Canvas
             Children.Add(tile);
             Place(tile, _slots[i], slide: false);
         }
-        int rows = Math.Max(VisibleRows, HomeLayout.RowsOf(_slots));
-        Height = rows * (RowHeight + Gap) - Gap;
+        int rows = Fit(_slots);
         if (rows > VisibleRows)
         {
             double y = VisibleRows * (RowHeight + Gap) - Gap / 2;
@@ -71,6 +70,14 @@ internal sealed class HomeGrid : Canvas
         }
         if (focused != default && _tiles.TryGetValue(focused, out var again))
             again.Focus();
+    }
+
+    /// <summary>Kartlar alttaki düğmelerin üstüne taşmasın.</summary>
+    private int Fit(CardSlot[] slots)
+    {
+        int rows = Math.Max(VisibleRows, HomeLayout.RowsOf(slots));
+        Height = rows * (RowHeight + Gap) - Gap;
+        return rows;
     }
 
     private Button Create(HomeTile tile, string name, string glyph, bool selected)
@@ -195,6 +202,7 @@ internal sealed class HomeGrid : Canvas
 
     private void Restore()
     {
+        Fit(_slots);
         for (int i = 0; i < _shown.Count; i++)
         {
             SetZIndex(_tiles[_shown[i].Page], 0);
@@ -208,6 +216,7 @@ internal sealed class HomeGrid : Canvas
             return;
         _next = next;
         var slots = HomeLayout.Arrange(next);
+        Fit(slots);
         for (int i = 0; i < next.Count; i++)
         {
             if (next[i].Page != held)

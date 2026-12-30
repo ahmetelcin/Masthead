@@ -175,6 +175,14 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
         return Task.CompletedTask;
     }
 
+    /// <summary>Oyun, eklenti gittikten sonra boş adrese yazmayı sürdürmesin.</summary>
+    public Task CleanUpAsync()
+    {
+        if (GsiConfigFile.FindCfgFolder(steamRoot()) is { } cfg)
+            GsiConfigFile.Remove(cfg);
+        return Task.CompletedTask;
+    }
+
     private void Wake()
     {
         try

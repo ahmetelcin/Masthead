@@ -118,12 +118,15 @@ public class NoticeTests
               <action content="Okundu" arguments="oku" activationType="background"/>
               <action content="Site" arguments="https://example.com" activationType="protocol"/>
               <action content="Dosya" arguments="file:///C:/x.exe" activationType="protocol"/>
+              <action content="Arama" arguments="search-ms:query=x&amp;crumb=location:\\\\kotu\\a" activationType="protocol"/>
+              <action content="Tanı" arguments="MS-MSDT:/id x" activationType="protocol"/>
+              <action content="Katıl" arguments="discord://join/1" activationType="protocol"/>
               <action content="Ertele" arguments="snooze" activationType="system"/>
               <action content="Ayar" arguments="a" placement="contextMenu"/>
             </actions></toast>
             """);
         Assert.Equal(new("", ToastActivation.App, "sohbet=5"), toast.Launch);
-        Assert.Equal([new("Okundu", ToastActivation.App, "oku"), new("Site", ToastActivation.Uri, "https://example.com")], toast.Buttons);
+        Assert.Equal([new("Okundu", ToastActivation.App, "oku"), new("Site", ToastActivation.Uri, "https://example.com"), new("Katıl", ToastActivation.Uri, "discord://join/1")], toast.Buttons);
     }
 
     [Theory]
