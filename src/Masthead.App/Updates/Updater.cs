@@ -27,7 +27,7 @@ internal sealed class Updater
     private readonly string? _file;
     private readonly string _setup;
     private readonly string _latest = "https://api.github.com/repos/ahmetelcin/Masthead/releases/latest", _files = Repo + "/releases/download", _key = UpdateKey.PublicKey;
-    private readonly TimeSpan _startDelay = TimeSpan.FromSeconds(30), _tick = TimeSpan.FromMinutes(5);
+    private readonly TimeSpan _startDelay = TimeSpan.FromSeconds(30);
     private UpdateState _state;
     private DateTimeOffset _retryAt;
     private (string Hash, string Signature)? _checked;
@@ -150,7 +150,7 @@ internal sealed class Updater
         await Task.Delay(_startDelay);
         // Yeni sürüm bir süre çalıştı; kurulum dosyasına gerek kalmadı.
         Delete(_setup);
-        using var timer = new PeriodicTimer(_tick);
+        using var timer = new PeriodicTimer(UpdateRules.Tick);
         do
         {
             await TickAsync();

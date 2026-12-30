@@ -98,6 +98,10 @@ public sealed class UpdateTests : IDisposable
         Assert.True(asked.ShouldAsk(now.AddHours(24)));
         Assert.True((asked with { Tag = "v1.2.0" }).ShouldAsk(now.AddHours(1)));
         Assert.True(UpdateRules.IsDue(now, UpdateRules.CheckEvery, now.AddDays(-3))); // Saat geri alınmış.
+        // Yanıt birkaç saniye geç yazılsa da üçüncü adımda bakılır, ikincide bakılmaz.
+        var answered = now.AddSeconds(5);
+        Assert.False(UpdateRules.IsDue(answered, UpdateRules.CheckEvery, now + 2 * UpdateRules.Tick));
+        Assert.True(UpdateRules.IsDue(answered, UpdateRules.CheckEvery, now + 3 * UpdateRules.Tick));
         Assert.Equal(new UpdateState(), UpdateState.Parse("bozuk"));
     }
 

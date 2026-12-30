@@ -26,7 +26,11 @@ public sealed record AppRelease(string Tag, Version Version)
 /// <summary>Güncellemenin ağsız ve dosyasız kuralları.</summary>
 public static partial class UpdateRules
 {
-    public static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(15), RetryEvery = TimeSpan.FromHours(24), AskEvery = TimeSpan.FromHours(24);
+    /// <summary>Zamanlayıcının aralığı.</summary>
+    public static readonly TimeSpan Tick = TimeSpan.FromMinutes(5);
+
+    // Üç adımdan az: bakma anı yanıt gelince yazılır, tam 15 dakika olsaydı üçüncü adım birkaç saniyeyle kaçardı.
+    public static readonly TimeSpan CheckEvery = 3 * Tick - TimeSpan.FromMinutes(1), RetryEvery = TimeSpan.FromHours(24), AskEvery = TimeSpan.FromHours(24);
 
     // Etiket adrese yazılır; sürümden başka bir şey olamaz.
     [GeneratedRegex(@"^v?([0-9]{1,5}(?:\.[0-9]{1,5}){1,2})\z", RegexOptions.CultureInvariant)]

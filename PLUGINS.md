@@ -101,7 +101,9 @@ same so that it scrolls. Pages don't draw it.
 `IslandContent.Badge` is an icon in a small bubble at the left of the closed island for as long as the content is published. The
 island itself stays as it is. Pointing at the bubble opens the island on that page.
 `BadgeProgress` (0 to 1) draws a ring around the icon. `content.InBubble()` moves a whole activity there: its icon and progress go
-to the bubble and the closed island keeps showing what the user chose. `IslandContent.LongText` is up to 4000 characters that scroll inside a `Detail` page.
+to the bubble and the closed island keeps showing what the user chose. Both need `"app": "1.0.5"`.
+
+`IslandContent.LongText` is up to 4000 characters that scroll inside a `Detail` page.
 
 ## Packages
 
