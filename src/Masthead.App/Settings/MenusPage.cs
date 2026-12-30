@@ -37,7 +37,8 @@ internal sealed class MenusPage : StackPanel
             RefreshTiles();
             RefreshPreview();
         }));
-        Children.Add(SettingsParts.Stage(new Viewbox { Child = _preview, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(12) }, 262));
+        // Aşağıdaki bir kutu değiştirilirken de görünür.
+        Children.Add(new PinnedStage(new Viewbox { Child = _preview, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(12) }, 262, 190));
         Children.Add(_grid);
         // Kutudan değil ızgaradan çıkınca: kutular arasındaki boşlukta önizleme geri dönüp titremesin.
         _grid.MouseLeave += (_, _) => Point(null);
