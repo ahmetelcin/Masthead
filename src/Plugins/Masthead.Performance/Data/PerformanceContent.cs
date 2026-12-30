@@ -4,13 +4,16 @@ using Masthead.Core.Languages;
 
 namespace Masthead.Performance;
 
+/// <summary>Kare hızını okuma izni: var (veya gerekmiyor), istenebilir, oturum yenilenince geçerli olacak.</summary>
+public enum FrameAccess { Fine, Ask, SignOut }
+
 /// <summary>
 /// Okunan değerlerden ada sayfasını ve oyun üstü katmanın satırlarını kurar.
 /// <c>isOn</c> eklentinin <c>plugin.json</c> ayarlarını sorar.
 /// </summary>
 public static class PerformanceContent
 {
-    public const string ContentId = "main", HeatId = "heat";
+    public const string ContentId = "main", HeatId = "heat", AllowAction = "allow-frames";
 
     private const string FrameTimeId = "frametime";
 
@@ -35,8 +38,8 @@ public static class PerformanceContent
         return rows;
     }
 
-    /// <param name="readings">Afterburner çalışmıyorsa <c>null</c>.</param>
-    public static IslandContent Page(PerformanceReadings? readings, Func<string, bool> isOn)
+    /// <param name="readings">Hiçbir şey okunamadıysa <c>null</c>.</param>
+    public static IslandContent Page(PerformanceReadings? readings, Func<string, bool> isOn, FrameAccess access = FrameAccess.Fine)
     {
         string title = Texts.Get("title");
         if (readings is null)
@@ -44,8 +47,11 @@ public static class PerformanceContent
         var rows = Rows(readings, isOn, page: true);
         if (rows.Count == 0)
             return new(ContentId, title, Texts.Get("page.empty"), Icon, PanelOnly: true);
+        if (!isOn("fps"))
+            access = FrameAccess.Fine;
         bool showsGpu = rows.Any(r => r.Id is "gpu" or "vram");
-        return new(ContentId, title, showsGpu ? readings.GpuName : null, Icon, PanelOnly: true, Rows: rows,
+        return new(ContentId, title, access == FrameAccess.SignOut ? Texts.Get("fps.signout") : showsGpu ? readings.GpuName : null, Icon,
+            Actions: access == FrameAccess.Ask ? [new(AllowAction, Texts.Get("fps.allow"))] : null, PanelOnly: true, Rows: rows,
             Facts: isOn("cpu-temp") && readings.CpuTemperature is { } heat
                 ? [new IslandFact(ClosedSlot.Cpu, Whole(heat, 999) + "°", new("\uE9CA"))]
                 : null);
@@ -61,6 +67,7 @@ public static class PerformanceContent
     /// <summary>Aynı içerik yeniden yayınlanmasın diye; kayıtların eşitliği listeleri başvuruyla karşılaştırır.</summary>
     public static bool Same(IslandContent? a, IslandContent? b) => a is not null && b is not null
         && a.Title == b.Title && a.Text == b.Text
+        && (a.Actions ?? []).SequenceEqual(b.Actions ?? [])
         && (a.Rows ?? []).SequenceEqual(b.Rows ?? [])
         && (a.Facts ?? []).SequenceEqual(b.Facts ?? []);
 
@@ -68,9 +75,16 @@ public static class PerformanceContent
     {
         var rows = new List<IslandRow>(ContentRules.MaxRows);
 
+        // Sayfadaki kart dardır: ilk iki değer büyük, kalanlar altında küçük yazılır.
         void Add(string id, string label, string glyph, IEnumerable<string?> parts, double? bar = null, string? note = null)
         {
-            string text = string.Join("  ", parts.OfType<string>());
+            var values = parts.OfType<string>().ToList();
+            if (page && values.Count > 2)
+            {
+                note = string.Join("  ", values.Skip(2).Append(note).OfType<string>());
+                values.RemoveRange(2, values.Count - 2);
+            }
+            string text = string.Join("  ", values);
             if (text.Length > 0)
                 rows.Add(new(id, label, text, page ? bar : null, page ? new(glyph) : null, page ? note : null));
         }
@@ -94,12 +108,12 @@ public static class PerformanceContent
                 When("gpu-usage", r.GpuUsage, Percent),
                 When("gpu-power", r.GpuPower, Watts),
                 When("gpu-clock", r.GpuClock, Megahertz),
-                When("gpu-fan", r.FanPercent, v => "fan " + Percent(v)),
+                page ? null : When("gpu-fan", r.FanPercent, v => "fan " + Percent(v)),
             ],
-            isOn("gpu-usage") ? r.GpuUsage / 100 : null,
-            When("gpu-fan", r.FanSpeed, v => Texts.Format("rpm", ("speed", Whole(v, 99_999)))));
+            isOn("gpu-usage") ? r.GpuUsage / 100 : null);
         Add("vram", page ? Texts.Get("label.vram") : "VRAM", MemoryGlyph,
-            [When("vram", r.VideoMemory, Gigabytes), page && r.VideoMemory is not null && isOn("vram") ? When("gpu-clock", r.MemoryClock, Megahertz) : null]);
+            [When("vram", r.VideoMemory, Gigabytes)],
+            note: r.VideoMemory is not null && isOn("vram") ? When("gpu-clock", r.MemoryClock, Megahertz) : null);
         Add("cpu", page ? Texts.Get("label.cpu") : "CPU", CpuGlyph,
             [
                 When("cpu-temp", r.CpuTemperature, Celsius),
@@ -109,6 +123,11 @@ public static class PerformanceContent
             ],
             isOn("cpu-usage") ? r.CpuUsage / 100 : null);
         Add("ram", page ? Texts.Get("label.ram") : "RAM", MemoryGlyph, [When("ram", r.Ram, Gigabytes)]);
+        if (page)
+        {
+            string? speed = When("gpu-fan", r.FanSpeed, v => Texts.Format("rpm", ("speed", Whole(v, 99_999)))), percent = When("gpu-fan", r.FanPercent, Percent);
+            Add("fan", Texts.Get("label.fan"), GpuGlyph, [speed ?? percent], note: speed is null ? null : percent);
+        }
         return rows;
     }
 

@@ -9,9 +9,9 @@
   "app": "1.0.4",
   "file": "Masthead.Performance.dll",
   "author": "Ahmet Elçin",
-  "description": "FPS, temperatures, usage and power of your PC. Needs MSI Afterburner.",
+  "description": "FPS, temperatures, usage and power of your PC, over games too.",
   "descriptions": {
-    "tr": "FPS, sıcaklık, kullanım ve güç tüketimi. MSI Afterburner gerekir."
+    "tr": "FPS, sıcaklık, kullanım ve güç tüketimi; oyunların üstünde de."
   },
   "pages": [
     {
@@ -99,9 +99,9 @@
       "names": {
         "tr": "Oyunların üstünde göster"
       },
-      "note": "A small readout like MSI Afterburner's.",
+      "note": "A small readout that stays on top of the game.",
       "notes": {
-        "tr": "MSI Afterburner'daki gibi küçük bir gösterge."
+        "tr": "Oyunun üstünde duran küçük bir gösterge."
       }
     },
     {
@@ -111,9 +111,9 @@
       "names": {
         "tr": "FPS"
       },
-      "note": "Also needs RivaTuner Statistics Server.",
+      "note": "Windows asks for permission once. The button is on the plugin's page.",
       "notes": {
-        "tr": "RivaTuner Statistics Server da gerekir."
+        "tr": "Windows bir kez izin ister. Düğmesi eklentinin sayfasında."
       }
     },
     {
@@ -122,10 +122,6 @@
       "name": "1% and 0.1% lows",
       "names": {
         "tr": "%1 ve %0,1 düşük"
-      },
-      "note": "Turn these on in Afterburner's monitoring list too.",
-      "notes": {
-        "tr": "Afterburner'ın izleme listesinde de açık olmalı."
       }
     },
     {
@@ -178,6 +174,10 @@
       "name": "Processor temperature",
       "names": {
         "tr": "İşlemci sıcaklığı"
+      },
+      "note": "Read on ASUS laptops. On other PCs MSI Afterburner must be running.",
+      "notes": {
+        "tr": "ASUS dizüstülerde okunur. Diğerlerinde MSI Afterburner açık olmalı."
       }
     },
     {
@@ -263,10 +263,6 @@
       "names": {
         "tr": "Ortalama FPS"
       },
-      "note": "Turn it on in Afterburner's monitoring list too.",
-      "notes": {
-        "tr": "Afterburner'ın izleme listesinde de açık olmalı."
-      },
       "default": false
     },
     {
@@ -276,9 +272,9 @@
       "names": {
         "tr": "Her oyundan sonra rapor"
       },
-      "note": "Needs a frame rate from RivaTuner. Games under 5 minutes are left out.",
+      "note": "Needs the FPS permission. Games under 5 minutes are left out.",
       "notes": {
-        "tr": "RivaTuner'dan kare hızı gerekir. 5 dakikadan kısa oyunlar sayılmaz."
+        "tr": "FPS izni gerekir. 5 dakikadan kısa oyunlar sayılmaz."
       }
     },
     {

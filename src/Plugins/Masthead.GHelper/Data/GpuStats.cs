@@ -14,4 +14,7 @@ public enum GpuQuery
 
 /// <param name="Load">Yüzde.</param>
 /// <param name="ClockMhz">Grafik saati.</param>
-public sealed record GpuStats(int? Load, double? Watts, long? UsedBytes, long? TotalBytes, int? ClockMhz);
+public sealed record GpuStats(int? Load, double? Watts, long? UsedBytes, long? TotalBytes, int? ClockMhz)
+{
+    public int? MemoryClockMhz { get; init; }
+}

@@ -60,6 +60,9 @@ public interface IIslandContext
     /// <summary><c>"type": "choice"</c> olan ayarda seçili seçeneğin kimliği; öyle bir ayar yoksa <c>null</c>. Kullanıcı her an değiştirebilir.</summary>
     string? Choice(string setting) => null;
 
+    /// <summary>Tam ekran bir oyun veya program açık. Oyundan kısa süreliğine çıkılınca hemen değişmez; gerektiği anda sorulur.</summary>
+    bool InGame => false;
+
     /// <summary>Oyunun üstündeki küçük tabloyu gösterir; aynı kimlik varsa günceller. Saniyede bir iki kez yenilemek yeterlidir.</summary>
     void ShowOverlay(IslandOverlay overlay) { }
 

@@ -179,21 +179,131 @@ public class PerformancePluginTests
         Assert.Equal((PerformanceContent.ContentId, true), (c.Id, c.PanelOnly));
         Assert.Equal("NVIDIA GeForce RTX 4070 Laptop GPU", c.Text);
         Assert.Equal(0.98, c.Rows!.Single(r => r.Id == "gpu").Value!.Value, 2);
-        Assert.Equal("5,2 GB  8000 MHz", c.Rows!.Single(r => r.Id == "vram").Text);
+        var memory = c.Rows!.Single(r => r.Id == "vram");
+        Assert.Equal(("5,2 GB", "8000 MHz"), (memory.Text, memory.Note));
+        // Dar karta ikiden çok değer sığmaz; kalanlar küçük yazılır.
+        Assert.All(c.Rows!, r => Assert.True(r.Text.Split("  ").Length <= 2, r.Text));
         Assert.Equal((ClosedSlot.Cpu, "74°"), (Assert.Single(c.Facts!).Slot, c.Facts![0].Text));
         Assert.Null(PerformanceContent.Page(Read(Game), id => id != "cpu-temp").Facts);
         Assert.True(c.Rows!.Count <= ContentRules.MaxRows);
     }
 
     [Fact]
-    public void Page_explains_a_missing_Afterburner()
+    public void Page_says_when_nothing_can_be_read()
     {
         var c = PerformanceContent.Page(null, All);
         Assert.Null(c.Rows);
-        Assert.Contains("Afterburner", c.Text, StringComparison.Ordinal);
+        Assert.Equal("Değerler okunamadı.", c.Text);
         Assert.False(PerformanceContent.Same(c, PerformanceContent.Page(Read(Game), All)));
         Assert.True(PerformanceContent.Same(PerformanceContent.Page(Read(Game), All), PerformanceContent.Page(Read(Game), All)));
     }
+
+    [Fact]
+    public void Page_offers_the_frame_permission_only_when_it_helps()
+    {
+        var r = Read([new(0x90, 20, Total)]);
+        var ask = PerformanceContent.Page(r, All, FrameAccess.Ask);
+        Assert.Equal(PerformanceContent.AllowAction, Assert.Single(ask.Actions!).Id);
+        Assert.False(PerformanceContent.Same(ask, PerformanceContent.Page(r, All)));
+        Assert.Null(PerformanceContent.Page(r, id => id != "fps", FrameAccess.Ask).Actions);
+        var wait = PerformanceContent.Page(r, All, FrameAccess.SignOut);
+        Assert.Null(wait.Actions);
+        Assert.Contains("oturum", wait.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missing_values_come_from_the_other_source()
+    {
+        var other = Read(Game, gpus: ["Kart"]);
+        var own = new PerformanceReadings { GpuName = "kart", GpuTemperature = 50, CpuUsage = 10 }.FilledFrom(other);
+        Assert.Equal((50f, 98f, 10f, 74f, true), (own.GpuTemperature, own.GpuUsage, own.CpuUsage, own.CpuTemperature, own.HasFps));
+        // Başka bir kartın değerleri bu karta yazılmaz.
+        var foreign = new PerformanceReadings { GpuName = "Başka", GpuTemperature = 50 }.FilledFrom(other);
+        Assert.Equal((50f, null, 74f), (foreign.GpuTemperature, foreign.GpuUsage, foreign.CpuTemperature));
+        // Kare hızının değerleri karışmaz.
+        var frames = new PerformanceReadings().WithFrames(new(200, 5, 190, null, null)).FilledFrom(other);
+        Assert.Equal((200f, 190f, null), (frames.Fps, frames.AverageFps, frames.Low1));
+        Assert.Equal(98, new PerformanceReadings().FilledFrom(other).Low1);
+    }
+
+    private const long Clock = 10_000_000;
+
+    private static FrameStats Frames(params IEnumerable<double> times)
+    {
+        var stats = new FrameStats(Clock);
+        double at = 1000;
+        stats.Add((long)(at * Clock / 1000));
+        foreach (double time in times)
+            stats.Add((long)((at += time) * Clock / 1000));
+        return stats;
+    }
+
+    [Fact]
+    public void Frame_rate_is_that_of_the_last_second()
+    {
+        var rates = Frames(Enumerable.Repeat(20.0, 500).Concat(Enumerable.Repeat(5.0, 1000))).Read()!;
+        Assert.Equal((200, 5), (rates.Fps, rates.FrameTime), new Near());
+        Assert.Equal(100, rates.Average, 0.5f); // 1500 kare, 15 saniye
+        Assert.Null(Frames().Read());
+        Assert.Null(new FrameStats(Clock).Newest);
+    }
+
+    private sealed class Near : IEqualityComparer<(float, float)>
+    {
+        public bool Equals((float, float) a, (float, float) b) => Math.Abs(a.Item1 - b.Item1) < 0.5 && Math.Abs(a.Item2 - b.Item2) < 0.05;
+        public int GetHashCode((float, float) value) => 0;
+    }
+
+    [Fact]
+    public void Lows_are_the_slowest_frames_and_need_enough_of_them()
+    {
+        // Yüz karede bir 20 ms.
+        var times = Enumerable.Range(0, 10_000).Select(i => i % 100 == 50 ? 20.0 : 5.0).ToArray();
+        var rates = Frames(times).Read()!;
+        Assert.Equal(50, rates.Low1!.Value, 0.5f);
+        Assert.Equal(50, rates.Low01!.Value, 0.5f);
+        Assert.Equal((null, null), (Frames(times.Take(400)).Read()!.Low1, Frames(times.Take(1000)).Read()!.Low01));
+    }
+
+    [Fact]
+    public void Pauses_and_mixed_up_records_are_not_frames()
+    {
+        var stats = Frames(Enumerable.Repeat(10.0, 200).Append(30_000).Concat(Enumerable.Repeat(10.0, 200)));
+        Assert.Equal(100, stats.Read()!.Average, 0.5f);
+        long newest = stats.Newest!.Value;
+        stats.Add(newest - 5);
+        stats.Add(newest);
+        Assert.Equal(newest, stats.Newest);
+        Assert.Equal(10, Assert.Single(stats.Times(1)), 0.01f);
+        Assert.Equal(200, stats.Times(5000).Length);
+    }
+
+    [Fact]
+    public void Very_high_frame_rates_and_long_games_fit()
+    {
+        var stats = Frames(Enumerable.Repeat(0.2, 100_000));
+        Assert.Equal(5000, stats.Read()!.Fps, 20f);
+        Assert.Equal(240, stats.Times(240).Length);
+    }
+
+    [Fact]
+    public void Gpu_counters_are_grouped_by_card()
+    {
+        const long A = 0x0000D1F5, B = 0x1_0000_0002;
+        var usage = GpuCounters.Usage([
+            ("pid_10_luid_0x00000000_0x0000D1F5_phys_0_eng_0_engtype_3D", 30), ("pid_11_luid_0x00000000_0x0000D1F5_phys_0_eng_0_engtype_3D", 25),
+            ("pid_10_luid_0x00000000_0x0000D1F5_phys_0_eng_3_engtype_Copy", 40), ("pid_10_luid_0x00000001_0x00000002_phys_0_eng_0_engtype_3D", 180), ("bozuk", 99)]);
+        Assert.Equal((55f, 100f, 2), (usage[A], usage[B], usage.Count));
+        Assert.Equal(1536, GpuCounters.Memory([("luid_0x00000000_0x0000d1f5_phys_0", 1536.0 * 1024 * 1024)])[A]);
+    }
+
+    [Theory]
+    [InlineData("cs2", true)]
+    [InlineData("League of Legends", true)]
+    [InlineData("Chrome", false)]
+    [InlineData("explorer", false)]
+    [InlineData("", false)]
+    public void Browsers_and_players_are_not_games(string program, bool expected) => Assert.Equal(expected, GameProgram.CanBe(program));
 
     [Fact]
     public void Heat_warning_waits_and_does_not_repeat()

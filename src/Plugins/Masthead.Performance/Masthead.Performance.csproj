@@ -1,1 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ASUS sensörleri ve uyuyan kartı uyandırmayan NVIDIA okuması G-Helper eklentisiyle ortaktır. -->
+  <ItemGroup>
+    <Compile Include="..\Masthead.GHelper\AsusHardware.cs;..\Masthead.GHelper\Data\GpuStats.cs;..\Masthead.GHelper\Data\AsusSensors.cs" LinkBase="GHelper" />
+  </ItemGroup>
+
+</Project>

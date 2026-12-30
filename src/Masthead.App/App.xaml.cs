@@ -185,7 +185,7 @@ public partial class App : System.Windows.Application
         var pluginOptions = new PluginOptions(settings.PluginOptionsOff, settings.PluginOptionsOn, settings.PluginChoices, settings.OverlayPlaces);
         foreach (var plugin in plugins.Usable)
             pluginOptions.Learn(plugin);
-        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice };
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice, InGame = () => GameMode.Active };
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;

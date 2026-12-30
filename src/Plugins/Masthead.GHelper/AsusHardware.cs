@@ -192,7 +192,8 @@ internal sealed partial class NvidiaGpu : IDisposable
             ? (int)megahertz : null;
         Memory memory = default;
         bool known = query.HasFlag(GpuQuery.Memory) && nvmlDeviceGetMemoryInfo(_device, out memory) == 0;
-        return new GpuStats(load, watts, known ? (long)memory.Used : null, known ? (long)memory.Total : null, clock);
+        int? memoryClock = clock is not null && nvmlDeviceGetClockInfo(_device, 2, out megahertz) == 0 ? (int)megahertz : null;
+        return new GpuStats(load, watts, known ? (long)memory.Used : null, known ? (long)memory.Total : null, clock) { MemoryClockMhz = memoryClock };
     }
 
     private (bool, int?, GpuStats?) Fail()

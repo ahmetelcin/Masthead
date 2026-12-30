@@ -1,6 +1,6 @@
 namespace Masthead.Performance;
 
-/// <summary>Bellekteki girişlerden gösterilecek olanlar. Sıcaklık °C, bellek MB, saat MHz, güç W.</summary>
+/// <summary>Gösterilecek değerler; okunamayan <c>null</c>. Sıcaklık °C, bellek MB, saat MHz, güç W.</summary>
 public sealed record PerformanceReadings
 {
     // Kaynak kimlikleri Afterburner'ın MAHMSharedMemory.h dosyasındandır.
@@ -26,13 +26,53 @@ public sealed record PerformanceReadings
     public float? CpuPower { get; init; }
     public float? CpuClock { get; init; }
     public float? Ram { get; init; }
-    /// <summary>Afterburner kare hızını izliyor; masaüstünde değeri yoktur.</summary>
+    /// <summary>Kare hızı izleniyor; masaüstünde değeri yoktur.</summary>
     public bool HasFps { get; init; }
     public float? Fps { get; init; }
     public float? AverageFps { get; init; }
     public float? Low1 { get; init; }
     public float? Low01 { get; init; }
     public float? FrameTime { get; init; }
+
+    /// <summary>
+    /// Boş değerleri ötekinden tamamlar. Kare hızının değerleri karışmaz, hepsi tek kaynaktan gelir;
+    /// ekran kartınınkiler yalnızca ikisi de aynı kartı gösteriyorsa alınır.
+    /// </summary>
+    public PerformanceReadings FilledFrom(PerformanceReadings? other)
+    {
+        if (other is null)
+            return this;
+        var card = GpuName is null || other.GpuName is null || GpuName.Equals(other.GpuName, StringComparison.OrdinalIgnoreCase) ? other : new();
+        var frames = Fps is null ? other : this;
+        return this with
+        {
+            GpuName = GpuName ?? card.GpuName,
+            GpuTemperature = GpuTemperature ?? card.GpuTemperature,
+            GpuUsage = GpuUsage ?? card.GpuUsage,
+            GpuPower = GpuPower ?? card.GpuPower,
+            GpuClock = GpuClock ?? card.GpuClock,
+            MemoryClock = MemoryClock ?? card.MemoryClock,
+            VideoMemory = VideoMemory ?? card.VideoMemory,
+            FanPercent = FanPercent ?? card.FanPercent,
+            FanSpeed = FanSpeed ?? card.FanSpeed,
+            CpuTemperature = CpuTemperature ?? other.CpuTemperature,
+            CpuUsage = CpuUsage ?? other.CpuUsage,
+            CpuPower = CpuPower ?? other.CpuPower,
+            CpuClock = CpuClock ?? other.CpuClock,
+            Ram = Ram ?? other.Ram,
+            HasFps = HasFps || other.HasFps,
+            Fps = frames.Fps,
+            AverageFps = frames.AverageFps,
+            Low1 = frames.Low1,
+            Low01 = frames.Low01,
+            FrameTime = frames.FrameTime,
+        };
+    }
+
+    public PerformanceReadings WithFrames(FrameRates? rates) => this with
+    {
+        Fps = rates?.Fps, AverageFps = rates?.Average, Low1 = rates?.Low1, Low01 = rates?.Low01, FrameTime = rates?.FrameTime,
+    };
 
     /// <param name="previousGpu">Bir önceki okumada seçilen kart.</param>
     public static PerformanceReadings From(MahmSnapshot snapshot, int? previousGpu)

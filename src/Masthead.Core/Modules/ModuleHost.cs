@@ -45,6 +45,9 @@ public sealed class ModuleHost(
     /// <summary>(modül, ayar) için seçili seçenek.</summary>
     public Func<string, string, string?> Choices { get; init; } = (_, _) => null;
 
+    /// <summary>Tam ekran bir oyun açık mı? Her thread'den sorulur.</summary>
+    public Func<bool> InGame { get; init; } = () => false;
+
     /// <summary>Katman gösterildi veya yenilendi; <c>null</c> ise kaldırıldı. Arayüz thread'inde gelir.</summary>
     public event Action<ContentKey, IslandOverlay?>? OverlayChanged;
 
@@ -278,6 +281,8 @@ public sealed class ModuleHost(
         public bool IsOn(string setting) => host.Settings(id, setting);
 
         public string? Choice(string setting) => host.Choices(id, setting);
+
+        public bool InGame => host.InGame();
 
         public void ShowOverlay(IslandOverlay overlay)
         {

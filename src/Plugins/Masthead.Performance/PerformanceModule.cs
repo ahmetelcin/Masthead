@@ -7,15 +7,14 @@ using Masthead.Core.Modules;
 namespace Masthead.Performance;
 
 /// <summary>
-/// MSI Afterburner'ın paylaşılan belleğinden FPS, sıcaklık, kullanım ve güç. Bellek yalnızca okunur.
-/// Panel, oyun üstü gösterge veya raporlanan bir oyun varken saniyede bir, yoksa seyrek yoklanır.
-/// Göstergedeki kare süresi çizgisi RivaTuner'ın belleğinden gelir ve daha sık yenilenir.
+/// FPS, sıcaklık, kullanım ve güç. Değerleri kendisi okur; MSI Afterburner açıksa eksik kalanlar onun paylaşılan belleğinden tamamlanır.
+/// Panel veya oyun açıkken saniyede bir okunur, yoksa yalnızca istenen sıcaklık, o da seyrek.
 /// </summary>
 public sealed class PerformanceModule : IIslandModule
 {
     private const string MapName = "MAHMSharedMemory", RtssMapName = "RTSSSharedMemoryV2", OverlayId = "readout";
 
-    private static readonly TimeSpan Open = TimeSpan.FromSeconds(1), Watching = TimeSpan.FromSeconds(5), Idle = TimeSpan.FromSeconds(15),
+    private static readonly TimeSpan Open = TimeSpan.FromSeconds(1), Watching = TimeSpan.FromSeconds(5), Missing = TimeSpan.FromSeconds(15),
         Drawing = TimeSpan.FromMilliseconds(200);
 
     private readonly SemaphoreSlim _wake = new(0, 1);
@@ -24,6 +23,12 @@ public sealed class PerformanceModule : IIslandModule
     private volatile bool _open, _showsHeat;
     private bool _overlay;
     private int? _gpu;
+    private readonly OwnSensors _own = new();
+    private readonly FrameTrace _frames = new();
+    private readonly FramePermission _permission;
+    private string? _game;
+    /// <summary>Afterburner bulunamadı; bu ana kadar yeniden aranmaz.</summary>
+    private TimeSpan _retry;
     private string? _fault;
     private readonly string _folder;
 
@@ -33,34 +38,60 @@ public sealed class PerformanceModule : IIslandModule
     }
 
     /// <param name="folder">Oyun raporlarının saklandığı klasör.</param>
-    public PerformanceModule(string folder) => _folder = folder;
+    public PerformanceModule(string folder) => (_folder, _permission) = (folder, new(folder));
 
     public string Id => "performance";
 
     public async Task StartAsync(IIslandContext context, CancellationToken ct)
     {
+        try
+        {
+            await RunAsync(context, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _frames.Dispose();
+            _own.Dispose();
+        }
+    }
+
+    private async Task RunAsync(IIslandContext context, CancellationToken ct)
+    {
         IslandContent? shown = null;
+        PerformanceReadings? readings = null;
         var clock = Stopwatch.StartNew();
         var reporter = new GameReporter(new ReportStore(_folder));
+        _frames.Probe();
         while (true)
         {
-            var readings = Read(context);
-            var page = PerformanceContent.Page(readings, context.IsOn);
+            bool warns = context.IsOn("heat-warning"), overlay = context.IsOn("overlay"), report = context.IsOn("report");
+            bool playing = FollowGame(context.InGame && (overlay || report));
+            bool full = _open || playing || context.InGame && (overlay || warns) || overlay && !context.IsOn("overlay-in-game") || readings is null;
+            if (full)
+            {
+                readings = (await _own.ReadAsync(ct).ConfigureAwait(false) with { HasFps = _frames.IsRunning })
+                    .WithFrames(_frames.Read()).FilledFrom(Read(context, clock.Elapsed));
+            }
+            else
+            {
+                _own.Release();
+                // Eski ekran kartı sıcaklığı yeni bir uyarı çıkarmasın.
+                readings = readings!.WithFrames(null) with { GpuTemperature = null };
+                if (warns || _showsHeat)
+                    readings = readings with { CpuTemperature = _own.ReadHeat().CpuTemperature ?? Read(context, clock.Elapsed)?.CpuTemperature };
+            }
+            var access = readings.HasFps || !_frames.IsDenied ? FrameAccess.Fine : _permission.IsWaiting ? FrameAccess.SignOut : FrameAccess.Ask;
+            var page = PerformanceContent.Page(readings, context.IsOn, access);
             if (!PerformanceContent.Same(shown, page))
             {
                 shown = page;
                 context.Publish(page);
             }
-            bool warns = context.IsOn("heat-warning");
-            if (warns && _heat.Check(readings?.CpuTemperature, readings?.GpuTemperature, clock.Elapsed) is { } alert)
+            if (warns && _heat.Check(readings.CpuTemperature, readings.GpuTemperature, clock.Elapsed) is { } alert)
                 context.Notify(PerformanceContent.HeatNotice(alert), TimeSpan.FromSeconds(5));
-            bool over = ShowOverlay(context, readings, clock.Elapsed);
-            reporter.Step(context, readings, ForegroundProgram, clock.Elapsed, DateTimeOffset.Now);
-            var wait = _open || over ? Open : readings is not null && (warns || _showsHeat) ? Watching : Idle;
-            // Rapor için oyunun başı kaçmamalı, oyun sürerken de her saniye okunmalı.
-            if (context.IsOn("report"))
-                wait = reporter.Playing ? Open : wait < Watching ? wait : Watching;
-            var next = clock.Elapsed + wait;
+            bool over = ShowOverlay(context, full ? readings : null, clock.Elapsed);
+            reporter.Step(context, readings, () => _frames.IsRunning ? _game : ForegroundProgram(), clock.Elapsed, DateTimeOffset.Now);
+            var next = clock.Elapsed + (_open || over || playing || reporter.Playing ? Open : Watching);
             bool woken = false;
             // Sayılar beklenirken yalnızca çizgi akar.
             while (!woken && over && _line.Points is not null && next - clock.Elapsed > Drawing)
@@ -74,12 +105,26 @@ public sealed class PerformanceModule : IIslandModule
         }
     }
 
+    /// <summary>Öndeki oyunun karelerini dinler. Oyundan kısa süreliğine çıkılınca, oyun çizdikçe bırakmaz.</summary>
+    /// <returns>Bir oyun dinleniyor.</returns>
+    private bool FollowGame(bool wanted)
+    {
+        if (wanted && GameWindow.Find() is var (process, name))
+        {
+            _frames.Watch(process);
+            _game = name;
+        }
+        else if (!wanted && _frames.IsRunning && _frames.Read() is null)
+            _frames.Close();
+        return _frames.IsRunning;
+    }
+
     /// <returns>Gösterge açık; sık yenilenmeli.</returns>
     private bool ShowOverlay(IIslandContext context, PerformanceReadings? readings, TimeSpan now)
     {
         bool shows = context.IsOn("overlay") && readings is not null;
         if (shows && context.IsOn("frametime-graph"))
-            _line.Step(ForegroundFrames(), now);
+            _line.Step(_frames.IsRunning ? _frames.Times(FrameGraph.Frames) : ForegroundFrames(), now);
         else
             _line.Clear();
         var rows = shows ? PerformanceContent.Overlay(readings, context.IsOn, _line.Points) : [];
@@ -104,13 +149,19 @@ public sealed class PerformanceModule : IIslandModule
         return Task.CompletedTask;
     }
 
-    public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;
+    public async Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
+    {
+        if (actionId == PerformanceContent.AllowAction && await _permission.AskAsync(ct).ConfigureAwait(false))
+            Wake();
+    }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <returns>Afterburner çalışmıyorsa <c>null</c>.</returns>
-    private PerformanceReadings? Read(IIslandContext context)
+    private PerformanceReadings? Read(IIslandContext context, TimeSpan now)
     {
+        if (now < _retry)
+            return null;
         try
         {
             // Her seferinde yeniden açılır: açık tutulursa Afterburner kapandıktan sonra eski bellek okunur.
@@ -127,6 +178,7 @@ public sealed class PerformanceModule : IIslandModule
         }
         catch (FileNotFoundException)
         {
+            _retry = now + Missing;
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

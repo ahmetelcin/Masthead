@@ -11,7 +11,7 @@ The rule: anything that needs a specific brand or app is a plugin. Anything usef
 | **Epic Games** (`epic`) | The same list for Epic, finished downloads and the week's free game. Epic doesn't write its progress to its files, so there is no percentage |
 | **Taskbar progress** (`taskbar`) | Apps that show a percentage on the taskbar, such as Unreal (not tested with it) |
 | **SteelSeries** (`sonar`) | Sonar channels, ChatMix, EQ, Arctis GameBuds battery; earbuds in the closed island |
-| **Performance** (`performance`) | FPS, temperatures, usage and power from MSI Afterburner, over the game too; a report when a game ends. Needs Afterburner to be running |
+| **Performance** (`performance`) | FPS, temperatures, usage and power, over the game too; a report when a game ends. FPS needs a one-time permission; values it can't read itself come from MSI Afterburner when that is running |
 | **Counter-Strike 2** (`cs2`) | Score, economy, bomb and your last matches, from the game's own Game State Integration. Off until you press Connect, which writes one file to the game's `cfg` folder |
 | **League of Legends** (`lol`) | Score, KDA, gold and your last matches, from the Live Client Data the game opens on this PC. Not tested in a real match |
 | **Claude Code** (`claude-code`) | Claude's answer when it arrives, a reply from the island, permission questions. Off until you press Connect, which adds hooks to `~/.claude/settings.json` |
@@ -80,6 +80,8 @@ From version 1.0.4, which such a plugin must ask for with `"app": "1.0.4"`:
 There can be 40 settings, 12 options in a choice and 8 groups. A setting with an unknown type is ignored.
 
 ## Overlays
+
+`context.InGame` tells whether a full-screen game is open (a full-screen browser counts too), so costly readings can wait for one.
 
 An overlay is a small table shown over a game: `context.ShowOverlay(new IslandOverlay("score", rows) { Title = "…", OnlyInGame = true })`.
 Calling it again with the same id updates it; `HideOverlay` removes it. Declare each one in `plugin.json`, so the user can choose its
