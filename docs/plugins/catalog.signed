@@ -1,7 +1,55 @@
-lRUv/xX2JskQqVwCBEjbj2GvBvrocglZhL1glaxmDpcnRd3sfNuA15vSnBW3TSTJPGWJx4ze21pEtiPG+NWAAQ==
+vAbpAaMI2NFi7NfLtHDrj3o7fhLTjFfI4KGADg0I4nnP/G41Df/rWY0ZJBNNYzh+ba6dv8wOH7TOeipsmt3VAA==
 {
-  "serial": 1,
+  "serial": 2,
   "plugins": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "description": "Read Claude Code's answers and reply from the island. Needs Claude Code.",
+      "descriptions": {
+        "tr": "Claude Code'un yanıtlarını adada oku ve oradan cevap yaz. Claude Code gerekir."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE8BD",
+      "version": "1.0",
+      "api": 1,
+      "app": "1.0.4",
+      "file": "claude-code-1.0.zip",
+      "sha256": "ad261ba9e9b200d3a1a9f4597d2f4139e063ed3bf939586f578a3071c8b88ec5",
+      "size": 46292
+    },
+    {
+      "id": "cs2",
+      "name": "Counter-Strike 2",
+      "description": "Score, round, health and bomb state of your Counter-Strike 2 match.",
+      "descriptions": {
+        "tr": "Counter-Strike 2 maçının skoru, raundu, canın ve bomba durumu."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE7FC",
+      "version": "1.0",
+      "api": 1,
+      "app": "1.0.4",
+      "file": "cs2-1.0.zip",
+      "sha256": "4ee018786c03ce63e7f96cccbdb244bb62e110a3b7bde7baa34a93187838ece3",
+      "size": 43851
+    },
+    {
+      "id": "epic",
+      "name": "Epic Games",
+      "description": "Your Epic games to pin and start, finished downloads and the week's free game.",
+      "descriptions": {
+        "tr": "Epic oyunlarını pinle ve aç; biten indirmeler ve haftanın ücretsiz oyunu."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE7FC",
+      "version": "1.0",
+      "api": 1,
+      "app": "1.0.4",
+      "file": "epic-1.0.zip",
+      "sha256": "09b1e42e0eefd652769c941a158b377d2c6349b1b7203b9c1022a4ce732bfca6",
+      "size": 38474
+    },
     {
       "id": "ghelper",
       "name": "G-Helper",
@@ -11,11 +59,31 @@ lRUv/xX2JskQqVwCBEjbj2GvBvrocglZhL1glaxmDpcnRd3sfNuA15vSnBW3TSTJPGWJx4ze21pEtiPG
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE945",
+      "version": "1.1",
+      "api": 1,
+      "app": "1.0.4",
+      "file": "ghelper-1.1.zip",
+      "sha256": "24c8cec614c11d4c57ed6c749c7de1a53b27ea20789cb9e3512b16c8f565f020",
+      "size": 25943
+    },
+    {
+      "id": "performance",
+      "name": "Performance",
+      "names": {
+        "tr": "Performans"
+      },
+      "description": "FPS, temperatures, usage and power of your PC, over games too.",
+      "descriptions": {
+        "tr": "FPS, sıcaklık, kullanım ve güç tüketimi; oyunların üstünde de."
+      },
+      "author": "Ahmet Elçin",
+      "glyph": "\uE9D9",
       "version": "1.0",
       "api": 1,
-      "file": "ghelper-1.0.zip",
-      "sha256": "53acb099a13a06f89f6d8ea3f03dafb76c3ac21036aff5e7acf8c89d5e2430b3",
-      "size": 16970
+      "app": "1.0.4",
+      "file": "performance-1.0.zip",
+      "sha256": "f6093b7942dac8cf441b70789f32f08bd896877f29b8794d7da1e728e7f4d2b4",
+      "size": 63037
     },
     {
       "id": "sonar",
@@ -26,26 +94,28 @@ lRUv/xX2JskQqVwCBEjbj2GvBvrocglZhL1glaxmDpcnRd3sfNuA15vSnBW3TSTJPGWJx4ze21pEtiPG
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE9E9",
-      "version": "1.0",
+      "version": "1.1",
       "api": 1,
-      "file": "sonar-1.0.zip",
-      "sha256": "9e42aeb0607012edcc61769b1e7acca767610dbeb2e7077fa23ee46351808049",
-      "size": 51896
+      "app": "1.0.4",
+      "file": "sonar-1.1.zip",
+      "sha256": "ea5067071a90eb347753a39bea292945e75b561dae5bd547039a5d413be89d0a",
+      "size": 62881
     },
     {
       "id": "steam",
       "name": "Steam",
-      "description": "Shows the game Steam is downloading.",
+      "description": "Your Steam games to pin and start, downloads with speed and time left, and the game you're playing.",
       "descriptions": {
-        "tr": "Steam'de inen oyunu gösterir."
+        "tr": "Steam oyunlarını pinle ve aç; indirmeler hız ve kalan süreyle; oynadığın oyun."
       },
       "author": "Ahmet Elçin",
-      "glyph": "\uE896",
-      "version": "1.0",
+      "glyph": "\uE7FC",
+      "version": "1.1",
       "api": 1,
-      "file": "steam-1.0.zip",
-      "sha256": "d7d18bb30174722ae2138457e3aba9f23efb7aff74b0fd647ab21e1344e0e2a2",
-      "size": 16262
+      "app": "1.0.4",
+      "file": "steam-1.1.zip",
+      "sha256": "ac691573d3d01589cb032a1cbbd2aaf135e0ac7e8f5273f429af459223c40602",
+      "size": 45498
     },
     {
       "id": "taskbar",
@@ -53,17 +123,18 @@ lRUv/xX2JskQqVwCBEjbj2GvBvrocglZhL1glaxmDpcnRd3sfNuA15vSnBW3TSTJPGWJx4ze21pEtiPG
       "names": {
         "tr": "Görev çubuğu ilerlemesi"
       },
-      "description": "Shows the progress of apps that display one on the taskbar, such as downloads and exports.",
+      "description": "Progress, time left and finish notices for apps that show a bar on the taskbar.",
       "descriptions": {
-        "tr": "İlerlemesini görev çubuğunda gösteren programların yüzdesi, ör. indirme ve dışa aktarma."
+        "tr": "Görev çubuğunda ilerleme gösteren programların yüzdesi, kalan süresi ve bitiş bildirimi."
       },
       "author": "Ahmet Elçin",
       "glyph": "\uE9F5",
-      "version": "1.0",
+      "version": "1.1",
       "api": 1,
-      "file": "taskbar-1.0.zip",
-      "sha256": "7c5e7944a46f90cde5ffadcad82bf1117a1648bdd13d985965ced9b2ed3f7f0b",
-      "size": 14621
+      "app": "1.0.4",
+      "file": "taskbar-1.1.zip",
+      "sha256": "777b27df0feea32f5a599b9e17c71d9d8939d06534f5f60e3eb3ab8b3161e350",
+      "size": 32520
     }
   ]
 }
