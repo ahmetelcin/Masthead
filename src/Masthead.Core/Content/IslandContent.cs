@@ -60,6 +60,12 @@ public sealed record IslandContent(
     /// <summary>Büyük menüde sayfanın simgesi, ör. programın kendi ikonu; yoksa eklentinin bildirdiği simge kullanılır.</summary>
     public IslandIcon? PageIcon { get; init; }
 
+    /// <summary>Sayfa yalnızca bağlanmayı veya kurulumu anlatıyor: küçük adada yer kaplamaz, büyük menüde durur.</summary>
+    public bool Setup { get; init; }
+
+    /// <summary>Bildirimin anlattığı sayfa. Üstüne gelince ada onunla açılır; aynı bilgi iki ayrı sayfa olmaz.</summary>
+    public ContentKey? Opens { get; init; }
+
     /// <summary>Kapalı adayı değiştirmez: simgesi ve ilerlemesi yalnızca soldaki balonda, kendisi açık adada görünür.</summary>
     public IslandContent InBubble() => this with { PanelOnly = true, Badge = Icon, BadgeProgress = Progress };
 

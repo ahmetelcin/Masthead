@@ -73,11 +73,13 @@ public sealed class IslandWindow : Window
         _clock = new LyricClock(ShowLine);
         _panel = new PanelView(_view, input, _animator);
         _menu = new BigMenu(_view, input);
-        _shadow = new ShadowWindow(theme, _lyric);
+        _shadow = new ShadowWindow(theme, _main, _lyric);
         // Sahibi olduğu pencerenin hep altında kalır.
         new WindowInteropHelper(this).Owner = _shadow.Handle;
         new WindowInteropHelper(_shadow).Owner = _glass.Handle;
-        // Küçük hap ve ikinci menü altta: ana hapın içinden çıkıyor gibi görünürler.
+        // Küçük hap ve ikinci menü altta: ana hapın arkasından çıkarlar.
+        foreach (var pill in new[] { _mini, _side, _bubble, _lyric })
+            pill.HideBehind(_main);
         Content = new Grid { Children = { _side, _mini, _bubble, _main } };
     }
 
@@ -200,7 +202,7 @@ public sealed class IslandWindow : Window
         {
             if (_badges?.TrySet(snapshot.Badges) != true)
                 _badges = new BadgeStrip(_view, snapshot.Badges, _theme.ClosedHeight);
-            width = _bubble.Content.Show(_badges, _badges).Width;
+            width = _bubble.Fresh().Show(_badges, _badges).Width;
         }
         _bubbleSpace = width > 0 ? _theme.PillGap + width : 0;
         _bubble.PillWidth.Target = width;
@@ -219,7 +221,7 @@ public sealed class IslandWindow : Window
         {
             if (_under?.TryUpdate(under.Content) != true)
                 _under = new NoticeView(_view, under.Content);
-            Attach(_side, _side.Content.Show((IslandMode.Notification, under.Key), _under.Root), LyricsPlace.Below);
+            Attach(_side, _side.Fresh().Show((IslandMode.Notification, under.Key), _under.Root), LyricsPlace.Below);
         }
         else if (companion is { Content.Lyrics: null })
         {
@@ -231,7 +233,7 @@ public sealed class IslandWindow : Window
                 // Sütunlar üstteki sayfayla aynı hizada dursun.
                 _sidePage.Root.Margin = new Thickness(_theme.PagePadding, 12, _theme.PanelWidth - _theme.PagePadding - _theme.PageWidth, 12);
             }
-            Attach(_side, _side.Content.Show(companion.Key, _sidePage.Root), LyricsPlace.Below);
+            Attach(_side, _side.Fresh().Show(companion.Key, _sidePage.Root), LyricsPlace.Below);
         }
         else if (companion is null)
         {
@@ -274,6 +276,7 @@ public sealed class IslandWindow : Window
         bool below = place == LyricsPlace.Below;
         var pill = snapshot.ClosedLyrics is null ? _side : _lyric;
         var identity = (lyrics, index, below);
+        pill.Fresh();
         Size size;
         if (pill == _side)
         {
@@ -328,6 +331,9 @@ public sealed class IslandWindow : Window
         switch (snapshot.Mode)
         {
             case IslandMode.Expanded when snapshot.Menu is not null:
+                // Pencereden ayrı duran öğe yerleşmez: menü önce yerine konur, yoksa kapanırken açık olan sayfanın boyuyla ölçülür.
+                if (PresentationSource.FromVisual(_menu.Root) is null)
+                    _main.Content.Show(nameof(BigMenu), _menu.Root, fromTop: true);
                 _menu.Update(snapshot);
                 return _main.Content.Show(nameof(BigMenu), _menu.Root, fromTop: true);
             case IslandMode.Expanded:
@@ -351,6 +357,7 @@ public sealed class IslandWindow : Window
 
     private Size ShowMini(IslandSnapshot snapshot, ContentEntry mini)
     {
+        _mini.Fresh();
         return snapshot.MiniFace is { } face
             ? Show(_mini, mini.Key, ref _miniClosed, face)
             : Show(_mini, mini.Key, ref _miniFace, mini, () => _view.Mini(mini.Content, mini.ReceivedAt));

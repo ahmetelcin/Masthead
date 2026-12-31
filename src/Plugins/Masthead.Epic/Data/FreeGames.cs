@@ -62,7 +62,7 @@ public static class FreeGames
             return (null, []);
         string names = string.Join(", ", fresh.Select(g => g.Title));
         return (new IslandContent("free-news", Texts.Get("free.news"), Texts.Format("free.newsText", ("games", names), ("date", Day(fresh.Min(g => g.Until), now))), Glyph,
-            Actions: fresh is [var only] ? [new(OpenPrefix + only.Id, Texts.Get("free.open"))] : [new(AllAction, Texts.Get("free.open"))]), [.. fresh.Select(g => g.Id)]);
+            Actions: fresh is [var only] ? [new(OpenPrefix + only.Id, Texts.Get("free.open"))] : [new(AllAction, Texts.Get("free.open"))]) { Opens = new("epic", PageId) }, [.. fresh.Select(g => g.Id)]);
     }
 
     public static string Link(FreeGame? game) => game?.Page is { } page ? $"https://store.epicgames.com/p/{page}" : "https://store.epicgames.com/free-games";

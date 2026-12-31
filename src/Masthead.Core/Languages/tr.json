@@ -408,6 +408,7 @@
   "menus.note": "Basınca açılır veya kapanır, sürükleyince sırası değişir. Sıra iki menüde de aynıdır.",
   "menus.noteBig": "Kapalı olanlar büyük menüde ok tuşunun arkasında durur.",
   "menus.programOff": "Kapalı, basınca açılır",
+  "menus.setup": "Kurulunca görünür",
   "menus.onPage": "{name} sayfasında",
 
   "closed.left": "Sol",

@@ -43,7 +43,7 @@ public sealed class NotificationModule(NoticeOptions options, string? onlyApp = 
         while (!await _reader.RequestAccessAsync())
         {
             context.Publish(new IslandContent(NoticeContent.InboxId, Texts.Get("page.notifications"), Texts.Get("notice.noAccess"),
-                new IslandIcon("\uEA8F"), PanelOnly: true));
+                new IslandIcon("\uEA8F"), PanelOnly: true) { Setup = true });
             await Task.Delay(AccessRetry, ct);
         }
         if (!_reader.CanWatch)

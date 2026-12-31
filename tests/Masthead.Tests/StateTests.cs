@@ -16,6 +16,48 @@ public class StateTests
     private static NotificationEntry Note(string id) => new(new("n", id), new(id, id), TimeSpan.FromSeconds(3));
 
     [Fact]
+    public void Notice_opens_its_page_instead_of_showing_the_same_thing_twice()
+    {
+        var m = Create(A, B);
+        Publish(m, A, B);
+        var notice = Note("x");
+        m.Notify(notice with { Content = notice.Content with { Opens = B } });
+        Assert.Equal((IslandMode.Notification, "x"), (m.Current.Mode, m.Current.Notification?.Content.Id));
+        m.SetHovered(true);
+        Assert.Equal((B, false, 2), (m.Current.Page?.Key, m.Current.ShowsNotificationPage, m.Current.PageCount));
+        m.ScrollPage(-1);
+        Assert.Equal(A, m.Current.Page?.Key);
+        m.SetHovered(false);
+        Assert.Null(m.Current.Notification);
+
+        // Üstüne gelinen küçük hap bildirimden önce gelir.
+        m.Notify(notice with { Content = notice.Content with { Opens = B } });
+        m.SetHovered(true, A);
+        Assert.Equal(A, m.Current.Page?.Key);
+        m.SetHovered(false);
+
+        // Sayfası yoksa ya da küçük adada gizlendiyse bildirim kendi sayfasında okunur.
+        m.SetChoices(m.Choices.Set(PageMenu.Small, B, false));
+        m.Notify(notice with { Content = notice.Content with { Opens = B } });
+        m.SetHovered(true);
+        Assert.Equal((true, 2), (m.Current.ShowsNotificationPage, m.Current.PageCount));
+    }
+
+    [Fact]
+    public void Page_that_only_asks_for_setup_waits_in_the_big_menu()
+    {
+        var m = Create(A, B);
+        Publish(m, A);
+        m.Publish(B, new("1", "b", PanelOnly: true) { Setup = true });
+        m.SetHovered(true);
+        Assert.Equal([A], Keys(m));
+        m.OpenMenu();
+        Assert.Equal([A, B], m.Current.Menu!.Pages.Select(p => p.Key));
+        m.Publish(B, new("1", "b", PanelOnly: true));
+        Assert.Equal([A, B], Keys(m));
+    }
+
+    [Fact]
     public void Slots_do_not_depend_on_publish_order()
     {
         ContentKey[][] publishOrders = [[A, B, Clock], [Clock, B, A], [B, Clock, A]];

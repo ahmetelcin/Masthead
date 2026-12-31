@@ -15,7 +15,7 @@ namespace Masthead.App.Island;
 /// </summary>
 public sealed class BigMenu
 {
-    private static readonly TimeSpan Out = TimeSpan.FromMilliseconds(90), In = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan Out = TimeSpan.FromMilliseconds(80), In = TimeSpan.FromMilliseconds(220);
     /// <summary>Bir simgenin aralığıyla birlikte eni.</summary>
     private const double Rise = 8, BodyTop = 8, Slot = 33;
     /// <summary>Ana ekranlar yerinde durur; ama ötekilere en az bu kadar yer kalmalı.</summary>
@@ -32,6 +32,12 @@ public sealed class BigMenu
     /// <summary>Önceki sayfa yenisinin altında solar; tuvalde durduğu için menünün boyunu etkilemez.</summary>
     private readonly Border _body, _leaving = new() { IsHitTestVisible = false };
     private bool _hiddenOpen;
+    /// <summary>Menü yeni açıldı: içindeki bir önceki sayfadan geçiş yapılmaz.</summary>
+    private bool _opening = true;
+    /// <summary>Üst satırlar bu geçişte ne kadar uzadı.</summary>
+    private double _grown;
+    /// <summary>Sekmeleri görünen eklenti.</summary>
+    private string? _group;
     private IslandMenu? _menu;
     private readonly StackPanel _top;
     private readonly double _width;
@@ -85,7 +91,14 @@ public sealed class BigMenu
         if (snapshot.Typing)
             return;
         var menu = _menu = snapshot.Menu!;
+        double top = _top.DesiredSize.Height;
+        string? group = _group;
         ShowTabs(menu);
+        _top.Measure(new Size(_width, double.PositiveInfinity));
+        _grown = _top.DesiredSize.Height - top;
+        // Sekmeler yeni sayfanındır; eskisi solarken onun üstünde belirmesin.
+        if (_group is not null && _group != group)
+            Appear(_inner, slides: !_opening && !Motion.Reduced);
         _update.Set(menu.Page is null ? menu.Update : null);
         if (menu.Page is not { } page)
         {
@@ -133,6 +146,7 @@ public sealed class BigMenu
         LeavePage();
         _leaving.Child = null;
         _hiddenOpen = false;
+        _opening = true;
         // Yeniden açılınca ilk simgeler ya da açık sayfanınki görünsün.
         (_part, _shown) = (0, null);
     }
@@ -145,14 +159,18 @@ public sealed class BigMenu
 
     private void Show(FrameworkElement view)
     {
+        bool opening = _opening;
+        _opening = false;
         if (_body.Child == view)
             return;
         var old = _body.Child;
         _body.Child = _leaving.Child = null;
-        bool slides = old is not null && !Motion.Reduced;
+        bool slides = old is not null && !opening && !Motion.Reduced;
         if (slides)
         {
             _leaving.Child = old;
+            // Üstte sekme satırı açılsa da kapansa da eski sayfa olduğu yerde solar.
+            Canvas.SetTop(_leaving, -_grown);
             var gone = new DoubleAnimation(1, 0, Out).Paced();
             gone.Completed += (_, _) =>
             {
@@ -162,14 +180,16 @@ public sealed class BigMenu
             _leaving.BeginAnimation(UIElement.OpacityProperty, gone);
         }
         _body.Child = view;
-        // Eskisi iyice solmadan yenisi belirmez; yazılar üst üste okunmasın.
-        _body.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames
-        {
-            KeyFrames = { new DiscreteDoubleKeyFrame(0, TimeSpan.Zero), new LinearDoubleKeyFrame(0, slides ? Out / 2 : TimeSpan.Zero), new LinearDoubleKeyFrame(1, In) },
-        }.Paced());
+        Appear(_body, slides);
         _rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slides ? Rise : 0, 0, slides ? In : TimeSpan.Zero)
             { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }.Paced());
     }
+
+    /// <summary>Eskisi solmadan yenisi belirmez; yazılar üst üste okunmasın.</summary>
+    private static void Appear(UIElement element, bool slides) => element.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames
+    {
+        KeyFrames = { new DiscreteDoubleKeyFrame(0, TimeSpan.Zero), new LinearDoubleKeyFrame(0, slides ? Out : TimeSpan.Zero), new LinearDoubleKeyFrame(1, In) },
+    }.Paced());
 
     private void ShowTabs(IslandMenu menu)
     {
@@ -194,6 +214,7 @@ public sealed class BigMenu
         _homes.Set(homes, selected);
         _bar.Set(pages[parts[_part]], chosen);
         _inner.Set(group is { Length: > 1 } ? [.. group.Select(PageList.Describe)] : [], selected);
+        _group = group is { Length: > 1 } ? group[0].Key.ModuleId : null;
         _inner.Visibility = group is { Length: > 1 } ? Visibility.Visible : Visibility.Collapsed;
         _back.Visibility = _part > 0 ? Visibility.Visible : Visibility.Collapsed;
         _next.Visibility = _part < parts.Count - 1 ? Visibility.Visible : Visibility.Collapsed;

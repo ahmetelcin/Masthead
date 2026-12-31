@@ -113,7 +113,7 @@ internal sealed class MenusPage : StackPanel
                 _tiles[key] = tile = NewTile(key, known[key]);
             tile.IsChecked = Lit(key);
             tile.Note = !_switches.IsOn(key.ModuleId) ? Texts.Get("menus.programOff")
-                : _state.Available.Any(e => e.Key == key) ? null
+                : _state.Available.FirstOrDefault(e => e.Key == key) is { } ready ? _menu == PageMenu.Small && ready.Content.Setup ? Texts.Get("menus.setup") : null
                 : _state.Available.FirstOrDefault(e => e.Content.Replaces == key) is { } page ? Texts.Format("menus.onPage", ("name", PageList.Describe(page).Name)) : known[key].Note;
         }
         if (!keys.SequenceEqual(_keys))

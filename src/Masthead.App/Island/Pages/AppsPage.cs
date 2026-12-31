@@ -11,7 +11,7 @@ namespace Masthead.App.Island.Pages;
 /// <summary>Uygulama simgeleri; yer varsa altlarında adları yazar. Sığmayanlar büyük menüdeki sayfadadır.</summary>
 public sealed class AppsPage : Page
 {
-    private const double Cell = 58, CellHeight = 49, Bare = 44, Side = 30;
+    private const double Cell = 58, Tight = 48, CellHeight = 49, Bare = 44, Side = 30;
 
     private readonly List<(Button Root, IconBox Icon, TextBlock Label)> _apps = [];
 
@@ -22,31 +22,35 @@ public sealed class AppsPage : Page
         int columns = Math.Max(1, (int)(width / (named ? Cell : Bare))), count = entry.Content.Rows!.Count;
         int room = double.IsNaN(height) ? count : columns * Math.Max(1, (int)(height / CellHeight));
         bool more = count > room;
+        // Tek başına alt satıra düşen simge kalmasın: ya biraz sıkışıp tek satır olur ya da satırlar eşitlenir.
+        if (named && !more && count > columns)
+            columns = count * Tight <= width ? count : (int)Math.Ceiling(count / Math.Ceiling((double)count / columns));
+        double label = Math.Min(Cell, width / columns) - 6;
         var grid = new UniformGrid { Columns = columns, VerticalAlignment = double.IsNaN(height) ? VerticalAlignment.Top : VerticalAlignment.Center };
         for (int i = 0; i < (more ? room - 1 : count); i++)
         {
             int index = i;
-            var (root, icon, label) = Create(named, () => input.Action(Key, (string)_apps[index].Root.Tag));
-            _apps.Add((root, icon, label));
+            var (root, icon, text) = Create(named, label, () => input.Action(Key, (string)_apps[index].Root.Tag));
+            _apps.Add((root, icon, text));
             grid.Children.Add(root);
         }
         if (more)
         {
-            var (root, icon, label) = Create(named, () => input.OpenMenu(Key));
+            var (root, icon, text) = Create(named, label, () => input.OpenMenu(Key));
             icon.Set(new("\uE712"), Brushes.White);
-            label.Text = Texts.Get("apps.all");
+            text.Text = Texts.Get("apps.all");
             AutomationProperties.SetName(root, Texts.Get("apps.all"));
             grid.Children.Add(root);
         }
         Body.Children.Add(grid);
     }
 
-    private (Button, IconBox, TextBlock) Create(bool named, Action click)
+    private (Button, IconBox, TextBlock) Create(bool named, double width, Action click)
     {
         var icon = new IconBox(View, Side, 8, 18) { HorizontalAlignment = HorizontalAlignment.Center };
         var label = View.Text(10, ContentView.Secondary, FontWeights.Normal);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.MaxWidth = Cell - 6;
+        label.MaxWidth = width;
         label.Margin = new Thickness(0, 2, 0, 0);
         label.Visibility = named ? Visibility.Visible : Visibility.Collapsed;
         var root = new Button

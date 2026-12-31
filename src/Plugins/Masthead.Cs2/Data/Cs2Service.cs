@@ -116,12 +116,13 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
         {
             GsiLink.Missing => Panel(Texts.Get("page.connect"), new IslandAction(Connect, Texts.Get("action.connect"))),
             GsiLink.Outdated => Panel(Texts.Get("page.outdated"), new IslandAction(Connect, Texts.Get("action.reconnect")), remove),
-            _ => _connected || _context!.IsOn("waiting") ? Panel(Texts.Get("page.waiting"), remove) : null,
+            _ => _context!.IsOn("waiting") ? Panel(Texts.Get("page.waiting"), remove) with { Setup = false }
+                : _connected ? Panel(Texts.Get("page.waiting"), remove) : null,
         };
     }
 
     private static IslandContent Panel(string text, params IslandAction[] actions) =>
-        new(Cs2View.ContentId, Texts.Get("game.name"), text, Cs2View.Icon, Actions: actions.Length > 0 ? actions : null, PanelOnly: true);
+        new(Cs2View.ContentId, Texts.Get("game.name"), text, Cs2View.Icon, Actions: actions.Length > 0 ? actions : null, PanelOnly: true) { Setup = true };
 
     /// <summary>Aynı içerik yeniden yayınlanmaz.</summary>
     private void Show(string id, IslandContent? content)

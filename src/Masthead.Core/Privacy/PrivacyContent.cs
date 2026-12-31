@@ -49,7 +49,10 @@ public static class PrivacyContent
             _ => Texts.Get("sensor.usingBoth"),
         };
         return new IslandContent(StartedId, string.Join(", ", apps.Select(a => a.Name)),
-            what + (muted && all.HasFlag(SensorUse.Microphone) ? " · " + Texts.Get("sensor.mutedNote") : ""), Icon(all), Actions: Actions(all, muted));
+            what + (muted && all.HasFlag(SensorUse.Microphone) ? " · " + Texts.Get("sensor.mutedNote") : ""), Icon(all), Actions: Actions(all, muted))
+        {
+            Opens = new(ModuleId, ContentId),
+        };
     }
 
     /// <summary>Kamera susturulamaz; onun için Windows'un izin sayfası açılır.</summary>

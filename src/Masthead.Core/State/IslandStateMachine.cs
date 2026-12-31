@@ -616,14 +616,16 @@ public sealed class IslandStateMachine(
         // Panel, üstüne gelinen hapın sayfasıyla açılır; belli değilse çalan şarkınınkiyle. Yoksa hatırlanan sayfa, o da yoksa ana hapta görünen gelir.
         var all = Pages(sorted);
         Available = all;
-        var pages = Array.FindAll(all, e => Choices.Shows(PageMenu.Small, e.Key));
+        var pages = Array.FindAll(all, e => Choices.Shows(PageMenu.Small, e.Key) && !e.Content.Setup);
         // Hepsi gizliyse ada boş açılmasın.
         if (pages.Length == 0)
             pages = [.. all.OrderByDescending(e => e.Key == idle).Take(1)];
+        // Bildirimin sayfası zaten varsa ada onunla açılır, bildirim ayrıca sayfa olmaz.
+        ContentKey? told = Array.Find(pages, e => e.Key == _notification?.Content.Opens)?.Key;
         if (mode != IslandMode.Expanded)
             _opened = _over = null;
         else if (!_wasExpanded)
-            _opened = (Array.Find(pages, e => e.Key == _over) ?? Array.Find(pages, e => e.Content is { Layout: IslandLayout.Media, Playing: true }))?.Key;
+            _opened = (Array.Find(pages, e => e.Key == _over) ?? Array.Find(pages, e => e.Key == told) ?? Array.Find(pages, e => e.Content is { Layout: IslandLayout.Media, Playing: true }))?.Key;
         if (_dropTo is not null && Array.Find(all, e => e.Key == _dropTo) is { } shelf)
         {
             // Gizlenmiş sayfa da bırakırken görünür; bıraktıktan sonra o sayfada kalınır.
@@ -641,7 +643,7 @@ public sealed class IslandStateMachine(
         var song = main?.Content is { Layout: IslandLayout.Media } media ? media : null;
         var face = activities.Length > 0 && song is null ? null
             : ClosedSlots.Build(song is null ? Layouts.Idle : Layouts.Music, sorted, song);
-        bool showsNotification = _notification is not null && !_notificationSkipped && _dropTo is null;
+        bool showsNotification = _notification is not null && !_notificationSkipped && _dropTo is null && told is null;
         if (mode != IslandMode.Expanded)
             (_menuOpen, _menuPage) = (false, null);
         var menu = _menuOpen ? IslandMenu.Create(all, Choices, _menuPage, Homes, _home) with { Update = _offer } : null;
@@ -660,7 +662,7 @@ public sealed class IslandStateMachine(
         // Altta tek hap durur; ses değişirken söz kısa süre yerini ona bırakır.
         lyricsAllowed &= _under is null || Lyrics.Place != LyricsPlace.Below;
         var sung = lyricsAllowed ? Array.Find(activities, e => e.Content is { Playing: true, Lyrics: not null, Timeline: not null }) : null;
-        Current = new IslandSnapshot(mode, pages, _inGame ?? _notification, main, mini,
+        Current = new IslandSnapshot(mode, pages, _inGame ?? (mode == IslandMode.Expanded && told is not null ? null : _notification), main, mini,
             _drag?.Control, page, showsNotification, face,
             mini?.Content is { Layout: IslandLayout.Media } small ? ClosedSlots.Mini(small) : null,
             companion, mode is IslandMode.Hidden or IslandMode.Expanded ? null : sung, Lyrics.Place, _under, _typing, menu,

@@ -51,6 +51,24 @@ public sealed class PillView : Canvas
 
     public Rect Bounds => _shape.Rect;
 
+    /// <summary>Hapın o anki biçimi; hareket ettikçe değişir.</summary>
+    public Geometry Shape => _shape;
+
+    /// <summary>Bu hap ötekinin arkasından çıkar. Saydam temada öteki hapın içinden görünmesin diye oradaki parçası çizilmez.</summary>
+    public void HideBehind(PillView front) =>
+        Clip = Outside(front.Shape, _theme);
+
+    internal static Geometry Outside(Geometry shape, IslandTheme theme) => new CombinedGeometry(GeometryCombineMode.Exclude,
+        new RectangleGeometry(new Rect(-theme.WindowWidth, -theme.WindowHeight, 3 * theme.WindowWidth, 3 * theme.WindowHeight)), shape);
+
+    /// <summary>Kapalı hap yeniden açılacaksa eski içeriği atılır.</summary>
+    public ContentSwitcher Fresh()
+    {
+        if (PillHeight.Target <= 0)
+            Content.Clear();
+        return Content;
+    }
+
     public double Radius => _shape.RadiusX;
 
     /// <param name="color">Kapağın rengi; yoksa temanınki.</param>

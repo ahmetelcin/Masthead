@@ -111,6 +111,10 @@ In the big menu a plugin has one icon, whatever number of pages it has; its open
 of its first page in `plugin.json`. `IslandContent.PageIcon` replaces it while the content is published, for example with the icon
 of the program itself. It needs `"app": "1.0.7"`. Don't publish a page that has nothing to show.
 
+Set `IslandContent.Setup` on a page that only asks to be connected or explains a problem: it stays out of the small island and waits in
+the big menu. If a notice is about one of your pages, name that page in `IslandContent.Opens`: pointing at the notice opens the
+page, and the same thing isn't shown as two pages. Both need `"app": "1.0.7"`.
+
 ## Packages
 
 `installer/plugins.ps1` builds the plugins, packs each one as a zip and writes `catalog.json`, the list of plugins with the

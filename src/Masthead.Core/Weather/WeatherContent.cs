@@ -16,7 +16,7 @@ public static class WeatherContent
     /// <summary>Şehir seçilmemişken veya hava alınamamışken.</summary>
     /// <param name="choose">Şehrin yazıldığı ayarı açan düğme görünsün.</param>
     public static IslandContent Empty(string reason, bool choose) => new(ContentId, Texts.Get("page.weather"), reason, new IslandIcon("\uE753"), PanelOnly: true,
-        Actions: choose ? [new(CityAction, Texts.Get("weather.enterCity"))] : null);
+        Actions: choose ? [new(CityAction, Texts.Get("weather.enterCity"))] : null) { Setup = choose };
 
     public static IslandContent Build(WeatherPlace place, WeatherReport report, DateTimeOffset now)
     {

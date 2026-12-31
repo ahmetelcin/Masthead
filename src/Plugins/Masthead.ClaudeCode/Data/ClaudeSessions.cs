@@ -501,7 +501,7 @@ public sealed class ClaudeSessions(Func<string, bool> isOn, ClaudeWaits waits, T
                 : new IslandAction(ConnectAction, Texts.Get("action.connect"));
             var main = new IslandContent(MainId, waiting ? Texts.Get("title.waiting") : "Claude Code", status, icon,
                 Actions: [button], PanelOnly: true, Rows: rows.Length == 0 ? null : rows,
-                Layout: rows.Length == 0 ? IslandLayout.Auto : IslandLayout.Inbox) { Badge = waiting ? icon : null };
+                Layout: rows.Length == 0 ? IslandLayout.Auto : IslandLayout.Inbox) { Badge = waiting ? icon : null, Setup = rows.Length == 0 && connection is not (Connection.Connected or Connection.Blocked) };
 
             return new ClaudeView(main, current is null ? null : Detail(current));
         }

@@ -12,11 +12,13 @@ namespace Masthead.App.Island;
 /// </summary>
 public sealed class ShadowWindow : Window
 {
-    private readonly Layer _layer = new();
+    private readonly Layer _layer;
 
     /// <param name="lyric">Fareyi hiç engellememesi için burada duran söz hapı.</param>
-    public ShadowWindow(IslandTheme theme, PillView lyric)
+    /// <param name="main">Ötekilerin gölgesi saydam ana hapın içinden görünmez.</param>
+    public ShadowWindow(IslandTheme theme, PillView main, PillView lyric)
     {
+        _layer = new Layer(PillView.Outside(main.Shape, theme));
         Title = "Masthead shadow";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -48,15 +50,19 @@ public sealed class ShadowWindow : Window
             _layer.Shadows[i].Set(Quality.Current.Shadow ? pills[i].Bounds : default, pills[i].Radius);
     }
 
-    private sealed class Layer : FrameworkElement
+    private sealed class Layer(Geometry outside) : FrameworkElement
     {
         // Her hap için bir tane.
         public Shadow[] Shadows { get; } = [new(), new(), new(), new(), new()];
 
         protected override void OnRender(DrawingContext dc)
         {
-            foreach (var shadow in Shadows)
+            // İlki ana hapın.
+            Shadows[0].Draw(dc);
+            dc.PushClip(outside);
+            foreach (var shadow in Shadows.AsSpan(1))
                 shadow.Draw(dc);
+            dc.Pop();
         }
     }
 

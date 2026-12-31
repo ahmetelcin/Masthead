@@ -14,7 +14,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
 {
     private const double MaxBlur = 9, SlideDistance = 14, MinScale = 0.6;
     /// <summary>Eski içerik bunun altına inince yenisi belirmeye başlar.</summary>
-    private const double Gone = 0.3;
+    private const double Gone = 0.15;
 
     private sealed record Layer(object Identity, Border Host, Spring Opacity, ScaleTransform Scale, TranslateTransform Offset, int Direction, bool FromTop)
     {
@@ -66,10 +66,24 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
         return new Size(host.Width, host.Height);
     }
 
+    /// <summary>Görünmeyen hap yeniden açılırken önceki içeriği bir an gözükmesin.</summary>
+    public void Clear()
+    {
+        foreach (var layer in _layers)
+        {
+            animator.Remove(layer.Opacity);
+            layer.Host.Child = null;
+        }
+        _layers.Clear();
+        Children.Clear();
+    }
+
     /// <param name="width">Hapın o anki boyu; içerik sığmıyorsa kesilmek yerine küçülür.</param>
     public void ApplyFrame(double centerX, double centerY, double width, double height)
     {
         bool blocked = false;
+        // Büyük menüye geçerken eskisi de üstte kalır; büyüyen adayla aşağı kaymaz.
+        bool top = _layers.Count > 0 && _layers[^1].FromTop;
         for (int i = 0; i < _layers.Count; i++)
         {
             var layer = _layers[i];
@@ -92,7 +106,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
             double scale = Math.Clamp(Math.Min(width / layer.Host.Width, layer.FromTop ? 1 : height / layer.Host.Height), MinScale, 1);
             layer.Scale.ScaleX = layer.Scale.ScaleY = scale;
             layer.Offset.X = centerX - layer.Host.Width / 2 * scale;
-            layer.Offset.Y = centerY - (layer.FromTop ? height : layer.Host.Height * scale) / 2 + layer.Direction * SlideDistance * (1 - opacity) * (newest && !Motion.Reduced ? 1 : 0);
+            layer.Offset.Y = centerY - (top || layer.FromTop ? height : layer.Host.Height * scale) / 2 + layer.Direction * SlideDistance * (1 - opacity) * (newest && !Motion.Reduced ? 1 : 0);
         }
     }
 
