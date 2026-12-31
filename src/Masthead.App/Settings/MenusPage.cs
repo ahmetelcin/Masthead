@@ -20,7 +20,7 @@ internal sealed class MenusPage : StackPanel
     private readonly TextBlock _note = SettingsParts.Note("");
     private readonly Dictionary<ContentKey, SettingsTile> _tiles = [];
     private ContentKey[] _keys = [];
-    private PageMenu _menu = PageMenu.Big;
+    private PageMenu _menu = PageMenu.Small;
     /// <summary>Küçük adanın önizlemesinde görünen, son açılan sayfa.</summary>
     private ContentKey? _last;
     /// <summary>Farenin veya klavyenin üstünde durduğu kutu; önizlemede onun sayfası açılır.</summary>
@@ -77,8 +77,7 @@ internal sealed class MenusPage : StackPanel
 
     private void OnChanged(IslandSnapshot snapshot) => RefreshPreview();
 
-    private void RefreshPreview() => _preview.Update(_state, _menu, _last, _pointed,
-        _pointed is { } key && !_switches.IsOn(key.ModuleId) ? Texts.Get("menus.programOff") : Texts.Get("menus.nothingNow"));
+    private void RefreshPreview() => _preview.Update(_state, _menu, _last, _pointed, Texts.Get("menus.nothingNow"));
 
     private void Point(ContentKey? key)
     {
@@ -90,7 +89,7 @@ internal sealed class MenusPage : StackPanel
 
     private SettingsTile NewTile(ContentKey key, PageInfo page)
     {
-        var tile = new SettingsTile(page.Name, page.Glyph, Lit(key), on => Set(key, on));
+        var tile = new SettingsTile(page.Name, page.Glyph, Shown(key), on => Set(key, on));
         tile.MouseEnter += (_, _) => Point(key);
         tile.GotKeyboardFocus += (_, _) => Point(key);
         tile.LostKeyboardFocus += (_, _) =>
@@ -106,14 +105,14 @@ internal sealed class MenusPage : StackPanel
         if (_grid.IsDragging)
             return;
         var known = PageList.Known.ToDictionary(p => p.Key);
-        ContentKey[] keys = [.. _state.Order.Where(k => known.ContainsKey(k) && !IsUnusedPlugin(k))];
+        // Kapalı özelliğin ve eklentinin sayfası burada yer kaplamaz; onlar kendi bölümlerinden açılır.
+        ContentKey[] keys = [.. _state.Order.Where(k => known.ContainsKey(k) && _switches.IsOn(k.ModuleId))];
         foreach (var key in keys)
         {
             if (!_tiles.TryGetValue(key, out var tile))
                 _tiles[key] = tile = NewTile(key, known[key]);
-            tile.IsChecked = Lit(key);
-            tile.Note = !_switches.IsOn(key.ModuleId) ? Texts.Get("menus.programOff")
-                : _state.Available.FirstOrDefault(e => e.Key == key) is { } ready ? _menu == PageMenu.Small && ready.Content.Setup ? Texts.Get("menus.setup") : null
+            tile.IsChecked = Shown(key);
+            tile.Note = _state.Available.FirstOrDefault(e => e.Key == key) is { } ready ? _menu == PageMenu.Small && ready.Content.Setup ? Texts.Get("menus.setup") : null
                 : _state.Available.FirstOrDefault(e => e.Content.Replaces == key) is { } page ? Texts.Format("menus.onPage", ("name", PageList.Describe(page).Name)) : known[key].Note;
         }
         if (!keys.SequenceEqual(_keys))
@@ -125,22 +124,13 @@ internal sealed class MenusPage : StackPanel
             + (_menu == PageMenu.Big ? " " + Texts.Get("menus.noteBig") : "");
     }
 
-    /// <summary>Açılmamış eklentinin sayfası burada yer kaplamaz.</summary>
-    private bool IsUnusedPlugin(ContentKey key) =>
-        !_switches.IsOn(key.ModuleId) && _switches.Choices.Any(c => c.IsPlugin && c.Id == key.ModuleId);
-
-    /// <summary>Kapalı programın sayfası menüde görünmez; kutusu da açık durmaz.</summary>
-    private bool Lit(ContentKey key) => _switches.IsOn(key.ModuleId) && Shown(key);
-
     private bool Shown(ContentKey key) => _state.Choices.Shows(_menu, key);
 
     private void Set(ContentKey key, bool on)
     {
-        if (on == Lit(key)) // Kutuyu kullanıcı değil, yenileme değiştirdi.
+        if (on == Shown(key)) // Kutuyu kullanıcı değil, yenileme değiştirdi.
             return;
         _last = on ? key : null;
-        if (on && !_switches.IsOn(key.ModuleId))
-            _switches.Set(key.ModuleId, true);
         _state.SetChoices(_state.Choices.Set(_menu, key, on));
     }
 

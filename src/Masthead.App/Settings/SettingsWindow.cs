@@ -101,10 +101,9 @@ internal sealed partial class SettingsWindow : Window
         Section[] sections =
         [
             new(Texts.Get("settings.menus"), "\uE80A", (Texts.Get("menus.pages"), () => new MenusPage(state, switches, _view, _tint.Brush)), (Texts.Get("homes.title"), () => new HomeEditor(state, switches))),
-            new(Texts.Get("settings.closed"), "\uE7C4", ("", () => new ClosedPage(state, _view, _tint.Brush))),
+            new(Texts.Get("settings.closed"), "\uE7C4", (Texts.Get("closed.parts"), () => new ClosedPage(state, _view, _tint.Brush)), (Texts.Get("lyrics.mode"), Lyrics)),
             new(Texts.Get("settings.appearance"), "\uE790", (Texts.Get("themes.title"), Themes), (Texts.Get("general.screen"), ScreenSection), (Texts.Get("quality.title"), QualityPage)),
-            new(Texts.Get("settings.music"), "\uE8D6", ("", Music)),
-            new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("notices.look"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
+            new(Texts.Get("settings.notifications"), "\uEA8F", ("", NoticePage)),
             features,
             new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false))),
             new(Texts.Get("settings.game"), "\uE7FC", ("", GamePage)),
@@ -284,7 +283,7 @@ internal sealed partial class SettingsWindow : Window
 
     private void OnAccount() => RebuildSoon(SetupAccount);
 
-    private void OnNoticeApp() => Dispatcher.BeginInvoke(() => RebuildSoon(NoticeApps));
+    private void OnNoticeApp() => Dispatcher.BeginInvoke(() => RebuildSoon(NoticePage));
 
     private void OnCity() => Dispatcher.BeginInvoke(() =>
     {
@@ -326,13 +325,41 @@ internal sealed partial class SettingsWindow : Window
                 $"{_section.Name} {_section.Part} shown in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms"));
     }
 
-    private StackPanel Music() => Stack(
-        Heading(Texts.Get("lyrics.mode")),
-        Chips(Texts.Get("lyrics.mode"), [(LyricsMode.Off, Texts.Get("lyrics.off")), (LyricsMode.PanelOnly, Texts.Get("lyrics.panelOnly")), (LyricsMode.WhenClear, Texts.Get("lyrics.whenClear")), (LyricsMode.Always, Texts.Get("lyrics.always"))],
-            _state.Lyrics.Mode, v => _state.SetLyrics(_state.Lyrics with { Mode = v })),
-        Heading(Texts.Get("lyrics.place")),
-        Chips(Texts.Get("lyrics.place"), [(LyricsPlace.Left, Texts.Get("lyrics.left")), (LyricsPlace.Below, Texts.Get("lyrics.below")), (LyricsPlace.Right, Texts.Get("lyrics.right"))],
+    private StackPanel Lyrics()
+    {
+        var section = Stack(Heading(Texts.Get("lyrics.when")),
+            Chips(Texts.Get("lyrics.mode"), [(LyricsMode.Off, Texts.Get("lyrics.off")), (LyricsMode.PanelOnly, Texts.Get("lyrics.panelOnly")), (LyricsMode.WhenClear, Texts.Get("lyrics.whenClear")), (LyricsMode.Always, Texts.Get("lyrics.always"))],
+                _state.Lyrics.Mode, v =>
+                {
+                    _state.SetLyrics(_state.Lyrics with { Mode = v });
+                    Rebuild();
+                }));
+        // Yer, yalnızca söz kapalı adanın yanında dururken seçilir; açık adada hep alttadır.
+        if (_state.Lyrics.Mode is LyricsMode.Off or LyricsMode.PanelOnly)
+            return section;
+        section.Children.Add(Heading(Texts.Get("lyrics.place")));
+        section.Children.Add(Chips(Texts.Get("lyrics.place"), [(LyricsPlace.Left, Texts.Get("lyrics.left")), (LyricsPlace.Below, Texts.Get("lyrics.below")), (LyricsPlace.Right, Texts.Get("lyrics.right"))],
             _state.Lyrics.Place, v => _state.SetLyrics(_state.Lyrics with { Place = v })));
+        return section;
+    }
+
+    /// <summary>Kapalı bildirimin ayarları bir işe yaramaz; yalnızca açma kutusu durur.</summary>
+    private StackPanel NoticePage()
+    {
+        bool on = _switches.IsOn(NotificationModule.ModuleId);
+        var page = Stack(Tiles(1, [new SettingsTile(Texts.Get("setup.notices"), "\uEA8F", on, value =>
+        {
+            _switches.Set(NotificationModule.ModuleId, value);
+            Rebuild();
+        })]));
+        if (on)
+        {
+            page.Children.Add(Notices());
+            page.Children.Add(Tones());
+            page.Children.Add(NoticeApps());
+        }
+        return page;
+    }
 
     private StackPanel Notices() => Stack(
         Tiles(1, [new SettingsTile(Texts.Get("notices.hideBanners"), "\uE7ED", _notices.Settings.HideBanners, on => _notices.Set(_notices.Settings with { HideBanners = on }))
@@ -341,18 +368,29 @@ internal sealed partial class SettingsWindow : Window
             { Note = Texts.Get("notices.hideTextNote") }]),
         Note(Texts.Get("notices.quietNote")));
 
-    private StackPanel Tones() => Stack(
-        Heading(Texts.Get("notices.tone")),
-        Chips(Texts.Get("notices.tone"), [(null, Texts.Get("notices.toneWindows")), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v => SetTone(_notices.Settings with { Tone = v })),
-        Heading(Texts.Get("notices.volume")),
-        Chips(Texts.Get("notices.volume"), [(NoticeVolume.Low, Texts.Get("notices.low")), (NoticeVolume.Medium, Texts.Get("notices.medium")), (NoticeVolume.High, Texts.Get("notices.high"))], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })),
-        Note(Texts.Get("notices.toneNote")));
+    private StackPanel Tones()
+    {
+        var section = Stack(Heading(Texts.Get("notices.tone")), Chips(Texts.Get("notices.tone"), [(null, Texts.Get("notices.toneWindows")), .. NoticeTone.All.Select(t => ((string?)t.Id, t.Name))], _notices.Settings.Tone, v =>
+        {
+            bool same = v is null == _notices.Settings.Tone is null;
+            SetTone(_notices.Settings with { Tone = v });
+            if (!same)
+                Rebuild();
+        }));
+        // Windows'un sesinin düzeyini ada değiştiremez.
+        if (_notices.Settings.Tone is null)
+            return section;
+        section.Children.Add(Heading(Texts.Get("notices.volume")));
+        section.Children.Add(Chips(Texts.Get("notices.volume"), [(NoticeVolume.Low, Texts.Get("notices.low")), (NoticeVolume.Medium, Texts.Get("notices.medium")), (NoticeVolume.High, Texts.Get("notices.high"))], _notices.Settings.Volume, v => SetTone(_notices.Settings with { Volume = v })));
+        section.Children.Add(Note(Texts.Get("notices.toneNote")));
+        return section;
+    }
 
-    private UIElement NoticeApps()
+    private StackPanel NoticeApps()
     {
         var apps = _notices.Apps;
-        return apps.Count == 0 ? Note(Texts.Get("notices.noApps"))
-            : Stack(Heading(Texts.Get("notices.apps")), Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>
+        return Stack(Heading(Texts.Get("notices.apps")), apps.Count == 0 ? Note(Texts.Get("notices.noApps"))
+            : Tiles(3, apps.Select(app => new SettingsTile(app.Name, null, _notices.Settings.Shows(app.Id), on =>
             {
                 if (on != _notices.Settings.Shows(app.Id))
                     _notices.Set(_notices.Settings.Toggle(app));
@@ -456,6 +494,9 @@ internal sealed partial class SettingsWindow : Window
             _reopen();
         }));
 
+    /// <summary>Tek tek seçimler görünüyor.</summary>
+    private bool _fineQuality;
+
     private StackPanel QualityPage()
     {
         void Set(QualityOptions options)
@@ -464,10 +505,18 @@ internal sealed partial class SettingsWindow : Window
             Rebuild(); // Hazır seçim ile tek tek seçimler birbirini izler.
         }
         var now = Quality.Current;
-        return Stack(
+        // Hazır ayarlardan biri seçili değilse hangisinin değiştiği görünsün.
+        _fineQuality |= now != QualityOptions.Performance && now != QualityOptions.Balanced && now != QualityOptions.Best;
+        var page = Stack(
             Heading(Texts.Get("quality.preset")),
             Chips(Texts.Get("quality.preset"), [(QualityOptions.Performance, Texts.Get("quality.performance")), (QualityOptions.Balanced, Texts.Get("quality.balanced")), (QualityOptions.Best, Texts.Get("quality.best"))], now, Set),
             Note(Texts.Get("quality.presetNote")),
+            MotionSection());
+        page.Children.Add(!_fineQuality ? TextButton(Texts.Get("quality.fine"), () =>
+        {
+            _fineQuality = true;
+            Rebuild();
+        }) : Stack(
             Heading(Texts.Get("quality.fps")),
             Chips(Texts.Get("quality.fps"), QualityOptions.Rates.Select(r => (r, r == 0 ? Texts.Get("quality.fpsScreen") : r.ToString(CultureInfo.InvariantCulture))), now.Fps, v => Set(Quality.Current with { Fps = v })),
             Note(Texts.Get("quality.fpsNote")),
@@ -476,22 +525,14 @@ internal sealed partial class SettingsWindow : Window
             [
                 new SettingsTile(Texts.Get("quality.blur"), "\uE727", now.Blur, on => Set(Quality.Current with { Blur = on })),
                 new SettingsTile(Texts.Get("quality.shadow"), "\uE7C4", now.Shadow, on => Set(Quality.Current with { Shadow = on })),
-            ]),
-            MotionSection());
+            ])));
+        return page;
     }
 
     private StackPanel GamePage()
     {
         var game = _state.GameOptions;
-        return Stack(
-            Heading(Texts.Get("game.over")),
-            Tiles(3,
-            [
-                new SettingsTile(Texts.Get("game.volume"), "\uE767", game.Volume, on => _state.SetGameOptions(_state.GameOptions with { Volume = on })),
-                new SettingsTile(Texts.Get("game.brightness"), "\uE706", game.Brightness, on => _state.SetGameOptions(_state.GameOptions with { Brightness = on })),
-                new SettingsTile(Texts.Get("game.notices"), "\uEA8F", game.Messages, on => _state.SetGameOptions(_state.GameOptions with { Messages = on })),
-            ]),
-            Note(Texts.Get("game.note")),
+        var screens = Stack(
             Heading(Texts.Get("game.screens")),
             Tiles(1,
             [
@@ -504,7 +545,18 @@ internal sealed partial class SettingsWindow : Window
                     if (none)
                         Rebuild();
                 }) { Note = Texts.Get("game.onlyThereNote") },
+            ]));
+        return Stack(
+            Heading(Texts.Get("game.over")),
+            Tiles(3,
+            [
+                new SettingsTile(Texts.Get("game.volume"), "\uE767", game.Volume, on => _state.SetGameOptions(_state.GameOptions with { Volume = on })),
+                new SettingsTile(Texts.Get("game.brightness"), "\uE706", game.Brightness, on => _state.SetGameOptions(_state.GameOptions with { Brightness = on })),
+                new SettingsTile(Texts.Get("game.notices"), "\uEA8F", game.Messages, on => _state.SetGameOptions(_state.GameOptions with { Messages = on })),
             ]),
+            Note(Texts.Get("game.note")),
+            // Tek ekranda seçecek bir şey yok.
+            _screens.Available.Count > 1 ? screens : new StackPanel(),
             Heading(Texts.Get("game.background")),
             Tiles(1,
             [
@@ -559,11 +611,18 @@ internal sealed partial class SettingsWindow : Window
         return chips;
     }
 
+    /// <summary>Google girişi varken gizli adres kutusu istenince açılır; çoğu kişiye gerekmez.</summary>
+    private bool _addressOpen;
+
     private StackPanel Links() => Stack(
         Heading(Texts.Get("general.google")),
         GoogleSection(),
-        Heading(Texts.Get("general.address")),
-        _calendar.Address is null ? CalendarField() : Stack(
+        _calendar.Address is null && _google.Available && !_addressOpen ? TextButton(Texts.Get("general.addressOpen"), () =>
+        {
+            _addressOpen = true;
+            Rebuild();
+        }) : Heading(Texts.Get("general.address")),
+        _calendar.Address is null ? _google.Available && !_addressOpen ? new StackPanel() : CalendarField() : Stack(
             Note(_switches.IsOn(CalendarContent.ModuleId) ? _calendar.Status : Texts.Get("general.calendarOff")),
             TextButton(Texts.Get("general.addressRemove"), () =>
             {

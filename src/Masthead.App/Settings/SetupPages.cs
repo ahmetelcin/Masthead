@@ -199,7 +199,7 @@ internal sealed partial class SettingsWindow
         }
         if (_switches.IsOn(MediaModule.ModuleId))
         {
-            page.Children.Add(Music());
+            page.Children.Add(Lyrics());
             page.Children.Add(Note(Texts.Get("setup.lyricsNote")));
         }
         return page;

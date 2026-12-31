@@ -20,7 +20,8 @@ internal sealed class ClosedPage : StackPanel
     private readonly RadioButton[] _slots = [new(), new(), new()];
     private readonly ContentControl _choices = new() { Focusable = false };
     private readonly TextBlock _heading = SettingsParts.Heading("");
-    private bool _music;
+    /// <summary>Yedeklerin listesi görünüyor.</summary>
+    private bool _music, _moreOpen;
     private int _place;
 
     public ClosedPage(IslandStateMachine state, ContentView view, Brush tint)
@@ -34,7 +35,7 @@ internal sealed class ClosedPage : StackPanel
             _slots[i].IsChecked = i == _place;
             _slots[i].Checked += (_, _) =>
             {
-                _place = place;
+                (_place, _moreOpen) = (place, false);
                 ShowChoices();
             };
             row.Children.Add(_slots[i]);
@@ -56,7 +57,7 @@ internal sealed class ClosedPage : StackPanel
         reset.Click += (_, _) => _state.SetLayouts(ClosedLayouts.Default);
         Children.Add(SettingsParts.Segments(Texts.Get("closed.when"), [(false, Texts.Get("closed.idle")), (true, Texts.Get("closed.playing"))], _music, music =>
         {
-            _music = music;
+            (_music, _moreOpen) = (music, false);
             Refresh();
         }));
         Children.Add(SettingsParts.Stage(pill, 110));
@@ -139,7 +140,20 @@ internal sealed class ClosedPage : StackPanel
         _heading.Text = _place switch { 0 => Texts.Get("closed.leftHeading"), 1 => Texts.Get("closed.centerHeading"), _ => Texts.Get("closed.rightHeading") };
         ClosedSlot[] all = [.. Enum.GetValues<ClosedSlot>().Where(s => _music || !ClosedSlots.NeedsMusic(s))];
         var list = new StackPanel { Children = { SettingsParts.Chips(Places[_place], all.Select(s => (s, ClosedSlots.Name(s))), part.First, slot => Set(part.WithFirst(slot))) } };
-        if (part.First != ClosedSlot.Empty)
+        // İkinci uzun liste birincisiyle karışmasın; istenince açılır.
+        if (part.First != ClosedSlot.Empty && !_moreOpen)
+        {
+            var open = SettingsParts.TextButton(!part.More.Any() ? Texts.Get("closed.addMore")
+                : Texts.Format("closed.moreNow", ("names", string.Join(", ", part.More.Select(ClosedSlots.Name)))), () =>
+            {
+                _moreOpen = true;
+                ShowChoices();
+                (_choices.Content as Panel)?.Children.OfType<WrapPanel>().ElementAtOrDefault(1)?.Children[0].Focus();
+            });
+            open.Margin = new Thickness(4, 14, 0, 0);
+            list.Children.Add(open);
+        }
+        else if (part.First != ClosedSlot.Empty)
         {
             string more = Texts.Get("closed.more"), together = Texts.Get("closed.together");
             var chosen = part.More.ToList();
