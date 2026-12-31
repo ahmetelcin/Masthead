@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Masthead.App.Modules;
 using Masthead.Core.State;
 
 namespace Masthead.App.Island;
@@ -38,7 +39,7 @@ public sealed class PageRail : StackPanel
 
     public void Update(IslandSnapshot snapshot)
     {
-        string[] pages = [.. snapshot.Notification is { } n ? new[] { n.Content.Title } : [], .. snapshot.Contents.Select(c => c.Content.Title)];
+        string[] pages = [.. snapshot.Notification is { } n ? new[] { n.Content.Title } : [], .. snapshot.Contents.Select(c => PageList.Describe(c).Name)];
         _index = snapshot.PageIndex;
         Visibility = pages.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (_items.Count != pages.Length)
@@ -49,6 +50,7 @@ public sealed class PageRail : StackPanel
             dot.Height = i == _index ? CurrentDot : Dot;
             dot.Background = i == _index ? _accent : ContentView.TileFill;
             AutomationProperties.SetName(box, pages[i]);
+            box.ToolTip = pages[i];
         }
     }
 
@@ -59,7 +61,7 @@ public sealed class PageRail : StackPanel
         for (int i = 0; i < count; i++)
         {
             var dot = new Border { Width = Dot, CornerRadius = new CornerRadius(Dot / 2), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var box = new Border { Child = dot };
+            var box = new Border { Child = dot, Background = Brushes.Transparent };
             _items.Add((box, dot));
             Children.Add(box);
         }

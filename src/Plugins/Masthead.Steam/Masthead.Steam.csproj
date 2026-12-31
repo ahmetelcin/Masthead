@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\Progress*.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\Progr*.cs" LinkBase="Shared" />
     <Compile Include="..\Masthead.Games\*.cs" LinkBase="Games" />
     <EmbeddedResource Include="..\Masthead.Games\Languages\*.json" LogicalName="Masthead.Games/%(Filename)%(Extension)" LinkBase="Games\Languages" />
   </ItemGroup>

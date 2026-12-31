@@ -1,16 +1,16 @@
 {
   "id": "steam",
   "name": "Steam",
-  "version": "1.2",
+  "version": "1.3",
   "api": 1,
-  "app": "1.0.5",
+  "app": "1.0.7",
   "file": "Masthead.Steam.dll",
   "author": "Ahmet Elçin",
   "description": "Your Steam games to pin and start, downloads with speed and time left, and the game you're playing.",
   "descriptions": { "tr": "Steam oyunlarını pinle ve aç; indirmeler hız ve kalan süreyle; oynadığın oyun." },
   "pages": [
     { "id": "library", "name": "Steam library", "names": { "tr": "Steam kitaplığı" }, "glyph": "\uE7FC" },
-    { "id": "progress", "name": "Steam", "glyph": "\uE896" },
+    { "id": "progress", "name": "Steam downloads", "names": { "tr": "Steam indirmeleri" }, "glyph": "\uE896" },
     { "id": "game", "name": "Steam game", "names": { "tr": "Steam oyunu" }, "glyph": "\uE7FC" }
   ],
   "groups": [

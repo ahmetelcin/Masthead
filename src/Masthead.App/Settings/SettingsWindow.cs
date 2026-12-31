@@ -36,7 +36,7 @@ namespace Masthead.App.Settings;
 /// </summary>
 internal sealed partial class SettingsWindow : Window
 {
-    private const double PageWidth = 604;
+    private const double PageWidth = 604, SideWidth = 158;
 
     /// <summary>Bölüm değişince pencere büyüyüp ekrandan taşmasın diye sabittir; uzun sayfa içinde kayar.</summary>
     private const double PageHeight = 640;
@@ -69,7 +69,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
     private readonly DockPanel _body = new();
     private readonly ContentControl _parts = new() { Focusable = false };
-    private readonly RadioButton _general;
+    private readonly double _width;
     private Section _section;
     private bool _choosingPrograms;
     /// <summary>Pencereyi kapatıp yeniden açar.</summary>
@@ -93,22 +93,25 @@ internal sealed partial class SettingsWindow : Window
         UseLayoutRounding = true;
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Masthead;component/Settings/SettingsStyles.xaml", UriKind.Relative) });
 
-        Section general = new(Texts.Get("settings.general"), "\uE713", (Texts.Get("settings.general"), General),
-            (Texts.Get("general.links"), Links), (Texts.Get("feedback.title"), () => new FeedbackPage(store.Account)), (Texts.Get("general.updates"), Updates));
+        // Alt başlık bölümün adını yinelemez; iki "Menüler" yan yana durunca hangisinin ne olduğu anlaşılmıyordu.
+        Section general = new(Texts.Get("settings.general"), "\uE713", (Texts.Get("general.basics"), General),
+            (Texts.Get("general.updates"), Updates), (Texts.Get("feedback.title"), () => new FeedbackPage(store.Account)));
+        Section features = new(Texts.Get("settings.features"), "\uE71D", (Texts.Get("programs.switches"), Programs), (Texts.Get("general.links"), Links),
+            (Texts.Get("pins.title"), () => new PinsPage(pins, switches, _view)), (Texts.Get("page.clipboard"), ClipPage));
         Section[] sections =
         [
-            new(Texts.Get("settings.menus"), "\uE80A", (Texts.Get("settings.menus"), () => new MenusPage(state, switches, _view, _tint.Brush)), (Texts.Get("homes.title"), () => new HomeEditor(state, switches))),
+            new(Texts.Get("settings.menus"), "\uE80A", (Texts.Get("menus.pages"), () => new MenusPage(state, switches, _view, _tint.Brush)), (Texts.Get("homes.title"), () => new HomeEditor(state, switches))),
             new(Texts.Get("settings.closed"), "\uE7C4", ("", () => new ClosedPage(state, _view, _tint.Brush))),
+            new(Texts.Get("settings.appearance"), "\uE790", (Texts.Get("themes.title"), Themes), (Texts.Get("general.screen"), ScreenSection), (Texts.Get("quality.title"), QualityPage)),
             new(Texts.Get("settings.music"), "\uE8D6", ("", Music)),
-            new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("settings.notifications"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
-            new(Texts.Get("settings.programs"), "\uE71D", (Texts.Get("settings.programs"), Programs), (Texts.Get("page.apps"), () => new PinsPage(pins, switches, _view)), (Texts.Get("page.clipboard"), ClipPage)),
-            new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false)), (Texts.Get("themes.title"), Themes)),
-            new(Texts.Get("general.screen"), "\uE7F4", (Texts.Get("general.screen"), ScreenSection), (Texts.Get("quality.title"), QualityPage)),
+            new(Texts.Get("settings.notifications"), "\uEA8F", (Texts.Get("notices.look"), Notices), (Texts.Get("notices.tone"), Tones), (Texts.Get("notices.appsTab"), NoticeApps)),
+            features,
+            new(Texts.Get("programs.plugins"), "\uEA86", (Texts.Get("plugins.installed"), () => new StorePage(store, installed: true)), (Texts.Get("store.title"), () => new StorePage(store, installed: false))),
             new(Texts.Get("settings.game"), "\uE7FC", ("", GamePage)),
             general,
         ];
         _section = sections[0];
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+        var tabs = new StackPanel { Width = SideWidth, Margin = new Thickness(0, 0, 14, 0) };
         foreach (var section in sections)
         {
             var tab = new RadioButton { Content = section.Name, Tag = section.Glyph, GroupName = "sections", IsChecked = section == _section };
@@ -116,35 +119,43 @@ internal sealed partial class SettingsWindow : Window
             tab.Checked += (_, _) => Show(section, section.Part);
             tabs.Children.Add(tab);
         }
-        _general = (RadioButton)tabs.Children[^1];
-        ShowUpdates = news =>
+        void Open(Section section, Func<UIElement> part)
         {
             if (setup.Pending)
                 return;
-            _newsOpen |= news;
-            general.Part = general.Parts.Length - 1;
-            _general.IsChecked = true;
-            Show(general, general.Part);
+            section.Part = Array.FindIndex(section.Parts, p => p.Build == part);
+            ((RadioButton)tabs.Children[Array.IndexOf(sections, section)]).IsChecked = true;
+            Show(section, section.Part);
+        }
+        ShowUpdates = news =>
+        {
+            _newsOpen |= news && !setup.Pending;
+            Open(general, Updates);
         };
+        ShowLinks = () => Open(features, Links);
         var cross = new TextBlock { Text = "\uE8BB", FontSize = 11 };
         cross.SetResourceReference(TextBlock.FontFamilyProperty, "Icons");
-        var close = new Button { Content = cross };
+        var close = new Button { Content = cross, VerticalAlignment = VerticalAlignment.Top };
         close.SetResourceReference(StyleProperty, "PlainButton");
         AutomationProperties.SetName(close, Texts.Get("settings.close"));
         close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Right);
-        var top = new DockPanel { Children = { close, setup.Pending ? _dots : tabs }, Margin = new Thickness(4, 0, 4, 14) };
+        var top = new DockPanel { Children = { close, setup.Pending ? _dots : _parts }, MinHeight = 34, Margin = new Thickness(4, 0, 4, 10) };
         DockPanel.SetDock(top, Dock.Top);
-        DockPanel.SetDock(_parts, Dock.Top);
         DockPanel.SetDock(_setupBar, Dock.Bottom);
+        // Bölümler solda adlarıyla durur; kurulumda yerlerinde yalnızca ilerleme noktaları vardır.
+        if (!setup.Pending)
+        {
+            DockPanel.SetDock(tabs, Dock.Left);
+            _body.Children.Add(tabs);
+        }
         _body.Children.Add(top);
-        _body.Children.Add(_parts);
         _body.Children.Add(_setupBar);
         _body.Children.Add(_page);
         Content = new Border
         {
             Child = new Grid { Children = { _body } },
-            Width = PageWidth + 32,
+            Width = _width = PageWidth + 32 + (setup.Pending ? 0 : SideWidth + 14),
             Background = _tint.Brush,
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
@@ -218,9 +229,11 @@ internal sealed partial class SettingsWindow : Window
 
     private void OnLook() => SetColor(_state.Current);
 
-    /// <summary>Güncellemeler ve çökme raporu.</summary>
     /// <summary>Güncellemeleri gösterir; <c>true</c> ise yenilikleri açık olarak.</summary>
     public Action<bool> ShowUpdates { get; }
+
+    /// <summary>Takvimin ve şehrin yazıldığı yeri gösterir.</summary>
+    public Action ShowLinks { get; }
 
     private bool _newsOpen;
 
@@ -246,7 +259,7 @@ internal sealed partial class SettingsWindow : Window
             if (!value)
                 return;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            (Left, Top) = ((SystemParameters.PrimaryScreenWidth - PageWidth - 32) / 2, (SystemParameters.PrimaryScreenHeight - Height) / 2);
+            (Left, Top) = ((SystemParameters.PrimaryScreenWidth - _width) / 2, (SystemParameters.PrimaryScreenHeight - Height) / 2);
         }
     }
 

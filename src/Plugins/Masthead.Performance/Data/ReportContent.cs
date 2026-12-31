@@ -11,11 +11,11 @@ public static class ReportContent
     private const string Glyph = "\uE9F9";
 
     /// <param name="previous">Aynı oyunun bir önceki raporu; karşılaştırma istenmiyorsa <c>null</c>.</param>
-    public static IslandContent Page(GameReport? report, GameReport? previous)
+    /// <returns>Henüz rapor yoksa <c>null</c>: boş sayfa yer kaplamaz.</returns>
+    public static IslandContent? Page(GameReport? report, GameReport? previous)
     {
-        string title = Texts.Get("report.title");
         if (report is null)
-            return new(ContentId, title, Texts.Get("report.none"), new(Glyph), PanelOnly: true);
+            return null;
 
         var rows = new List<IslandRow>(ContentRules.MaxRows);
         void Add(string id, string label, string? text, string glyph, string? note = null)
@@ -36,7 +36,7 @@ public static class ReportContent
         Add("vram", Texts.Get("report.vram"), report.VideoMemory is { } memory ? PerformanceContent.Gigabytes(memory) : null, "\uE964");
 
         string when = report.Ended.ToLocalTime().ToString("g", Language.Culture);
-        return new(ContentId, title, Join(report.Game, when), new(Glyph), PanelOnly: true, Rows: rows);
+        return new(ContentId, Texts.Get("report.title"), Join(report.Game, when), new(Glyph), PanelOnly: true, Rows: rows);
     }
 
     public static IslandContent Notice(GameReport report) => new(NoticeId, Texts.Get("report.notice.title"),

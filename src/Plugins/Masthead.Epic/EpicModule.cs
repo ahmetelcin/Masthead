@@ -42,6 +42,7 @@ public sealed class EpicModule : IIslandModule
         _context = context;
         using var web = new HttpClient { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
         var epic = EpicReader.Create();
+        var own = EpicReader.OwnIcon();
         var downloads = new EpicDownloads(DateTimeOffset.Now);
         var announced = ReadAnnounced();
         IslandContent? library = null, detail = null, progress = null, free = null, power = null;
@@ -91,7 +92,7 @@ public sealed class EpicModule : IIslandModule
                 int recent = int.TryParse(context.Choice("recent-count"), CultureInfo.InvariantCulture, out int chosen) ? chosen : 5;
                 view = _shelf.View(games, recent, week, now, Icon);
             }
-            library = Show(library, view.Page, GameShelf.PageId);
+            library = Show(library, view.Page is { } shelf ? shelf with { PageIcon = own } : null, GameShelf.PageId);
             detail = Show(detail, view.Detail, GameShelf.DetailId);
 
             bool wanted = context.IsOn("free") || context.IsOn("free-notice");

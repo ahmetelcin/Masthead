@@ -24,8 +24,13 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
     private Cs2History? _history;
     private string? _token, _over;
     private volatile bool _failed;
+    /// <summary>Yeni bağlanan, sonucu ve yeniden başlatma notunu görsün.</summary>
+    private volatile bool _connected;
 
     public string Id => "cs2";
+
+    /// <summary>Oyunun dosyasından ikonunu okur.</summary>
+    public Func<string, IslandIcon?>? ReadIcon { get; init; }
 
     public int Port => _server?.Port ?? port;
 
@@ -34,6 +39,7 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
         _context = context;
         lock (_gate)
             _history ??= new Cs2History(folder, time ?? TimeProvider.System, message => context.Log(message));
+        var own = GsiConfigFile.FindCfgFolder(steamRoot()) is { } cfg ? ReadIcon?.Invoke(Path.GetFullPath(Path.Combine(cfg, "..", "..", "bin", "win64", "cs2.exe"))) : null;
         while (true)
         {
             if (_server is null)
@@ -47,7 +53,8 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
                 past = _history!.View(context.IsOn);
                 confirming = _history.Confirming;
             }
-            Show(Cs2View.ContentId, view is null ? Page() : Cs2View.Match(view, context.IsOn));
+            var page = view is null ? Page() : Cs2View.Match(view, context.IsOn);
+            Show(Cs2View.ContentId, page is null ? null : page with { PageIcon = own });
             Show(HistoryView.PageId, past.Page);
             Show(HistoryView.DetailId, past.Detail);
             ShowOverlay(view is not null && context.IsOn("overlay") ? Cs2View.Overlay(view, context.IsOn) : null);
@@ -109,7 +116,7 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
         {
             GsiLink.Missing => Panel(Texts.Get("page.connect"), new IslandAction(Connect, Texts.Get("action.connect"))),
             GsiLink.Outdated => Panel(Texts.Get("page.outdated"), new IslandAction(Connect, Texts.Get("action.reconnect")), remove),
-            _ => _context!.IsOn("waiting") ? Panel(Texts.Get("page.waiting"), remove) : null,
+            _ => _connected || _context!.IsOn("waiting") ? Panel(Texts.Get("page.waiting"), remove) : null,
         };
     }
 
@@ -167,6 +174,7 @@ public sealed class Cs2Service(string folder, Func<string?> steamRoot, int port,
             else if (_server is not null)
                 GsiConfigFile.Install(cfg, Port, _token);
             _failed = false;
+            _connected = actionId == Connect;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

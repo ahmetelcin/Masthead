@@ -42,6 +42,7 @@ public static class ContentRules
             Text = Clip(content.Text, MaxText),
             LongText = ClipLines(content.LongText, MaxLongText),
             Badge = Normalize(content.Badge),
+            PageIcon = Normalize(content.PageIcon),
             BadgeProgress = Fraction(content.BadgeProgress),
             Icon = Normalize(content.Icon),
             Progress = Fraction(content.Progress),

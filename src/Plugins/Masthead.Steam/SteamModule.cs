@@ -110,7 +110,7 @@ public sealed class SteamModule : IIslandModule
                 int recent = int.TryParse(context.Choice("recent-count"), CultureInfo.InvariantCulture, out int count) ? count : 5;
                 view = _shelf.View(games, recent, week, now, id => int.TryParse(id, CultureInfo.InvariantCulture, out int app) ? Icon(app) : null);
             }
-            library = Show(library, view.Page, GameShelf.PageId);
+            library = Show(library, view.Page is { } shelf ? shelf with { PageIcon = steam.OwnIcon } : null, GameShelf.PageId);
             detail = Show(detail, view.Detail, GameShelf.DetailId);
 
             // Düğmeye basılınca beklenmez.

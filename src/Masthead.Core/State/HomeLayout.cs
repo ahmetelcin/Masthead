@@ -34,8 +34,7 @@ public sealed record HomeLayout(string Id, string? Name, string Glyph, IReadOnly
     };
 
     /// <summary>Kartları sırayla, her birini sığdığı en üstteki en soldaki yere koyar.</summary>
-    /// <param name="fill">Boş kalan yeri solundaki kart doldurur; o an gösterecek bir şeyi olmayan kartın yeri boş durmasın.</param>
-    public static CardSlot[] Arrange(IReadOnlyList<HomeTile> tiles, bool fill = false)
+    public static CardSlot[] Arrange(IReadOnlyList<HomeTile> tiles)
     {
         var rows = new List<bool[]>();
         bool Free(int row, int column) => row >= rows.Count || !rows[row][column];
@@ -52,13 +51,6 @@ public sealed record HomeLayout(string Id, string? Name, string Glyph, IReadOnly
                 break;
             }
         }
-        if (!fill)
-            return slots;
-        for (int i = 0; i < slots.Length; i++)
-        {
-            while (slots[i] is var s && s.Column + s.Width < Columns && Area(s.Row, s.Column + s.Width, 1, s.Height).All(c => Free(c.Row, c.Column)))
-                Take(slots[i] = s with { Width = s.Width + 1 });
-        }
         return slots;
 
         void Take(CardSlot slot)
@@ -69,6 +61,45 @@ public sealed record HomeLayout(string Id, string? Name, string Glyph, IReadOnly
                 rows[row][column] = true;
         }
     }
+
+    /// <summary>
+    /// Görünmeyen kartların yerini kapatır: yanındaki, yoksa üstündeki veya altındaki kart oraya uzar, bütünüyle boşalan satır kalkar.
+    /// Kartların sırası ve sütunu değişmez; kullanıcının bıraktığı boşluk da durur.
+    /// </summary>
+    /// <param name="missing">Sıradaki kart görünmüyor mu?</param>
+    public static CardSlot[] Close(IReadOnlyList<CardSlot> placed, Func<int, bool> missing)
+    {
+        CardSlot[] slots = [.. placed];
+        int[] shown = [.. Enumerable.Range(0, slots.Length).Where(i => !missing(i))];
+        var left = Enumerable.Range(0, slots.Length).Except(shown).SelectMany(i => Cells(slots[i])).ToHashSet();
+        int rows = RowsOf(slots);
+        bool Grow(Func<CardSlot, CardSlot> grown)
+        {
+            bool any = false;
+            foreach (int i in shown)
+            {
+                var next = grown(slots[i]);
+                if (next.Height > MaxHeight || !Cells(next).Except(Cells(slots[i])).All(left.Contains))
+                    continue;
+                left.ExceptWith(Cells(slots[i] = next));
+                any = true;
+            }
+            return any;
+        }
+        // Önce yana: satırlar boylarını korusun.
+        while (Grow(s => s with { Width = s.Width + 1 }) || Grow(s => s with { Column = s.Column - 1, Width = s.Width + 1 }))
+        {
+        }
+        // Bütün satır boşaldıysa kart oraya uzamaz, satır kalkar.
+        int[] empty = [.. Enumerable.Range(0, rows).Where(r => shown.All(i => r < slots[i].Row || r >= slots[i].Row + slots[i].Height))];
+        left.RemoveWhere(c => empty.Contains(c.Row));
+        while (Grow(s => s with { Height = s.Height + 1 }) || Grow(s => s with { Row = s.Row - 1, Height = s.Height + 1 }))
+        {
+        }
+        return [.. slots.Select(s => s with { Row = s.Row - empty.Count(r => r < s.Row) })];
+    }
+
+    private static IEnumerable<(int Row, int Column)> Cells(CardSlot slot) => Area(slot.Row, slot.Column, slot.Width, slot.Height);
 
     private static IEnumerable<(int Row, int Column)> Area(int row, int column, int width, int height) =>
         Enumerable.Range(row, height).SelectMany(_ => Enumerable.Range(column, width), (r, c) => (r, c));

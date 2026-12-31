@@ -29,7 +29,6 @@
   "report.low.afterburner": "slowest 1% of frames",
   "report.low.readings": "lowest 1% of readings",
   "report.minutes": "{minutes} min",
-  "report.none": "Play for 5 minutes or more to get a report.",
   "report.notice.average": "avg {value} FPS",
   "report.notice.low": "low {value}",
   "report.notice.title": "Game report",

@@ -13,7 +13,9 @@ namespace Masthead.App.Island;
 /// </summary>
 public sealed class WidePage
 {
-    private const double Gap = 10, ListWidth = 244, DetailPadding = 11, DetailHeight = 200, LyricsHeight = 150;
+    /// <summary>Ayrıntısı yanda duran listenin eni.</summary>
+    public const double ListWidth = 244;
+    private const double Gap = 10, DetailPadding = 11, DetailHeight = 200, LyricsHeight = 150;
 
     private readonly IslandInput _input;
     private readonly ContentView _pageView, _extraView;
@@ -27,7 +29,7 @@ public sealed class WidePage
     {
         Key = page.Key;
         _input = input;
-        _isInbox = page.Content.Layout == IslandLayout.Inbox;
+        _isInbox = HasDetails(page.Content);
         double width = view.Theme.PageWidth, detail = width - ListWidth - Gap;
         _pageView = _isInbox ? view.Resized(view.Theme with { PageWidth = ListWidth }) : view;
         _extraView = _isInbox ? view.Resized(view.Theme with { PageWidth = detail - 2 * DetailPadding, MaxTextWidth = detail - 2 * DetailPadding }) : view;
@@ -57,6 +59,12 @@ public sealed class WidePage
     }
 
     public ContentKey Key { get; }
+
+    /// <summary>Satırların ayrıntısı yanda açılır; ayrıntısı olmayan liste bütün eni kullanır.</summary>
+    private static bool HasDetails(IslandContent content) => content.Layout == IslandLayout.Inbox && content.Rows?.Any(r => r.Peek is not null) == true;
+
+    /// <returns><c>false</c> ise yeni sayfa kurulmalı.</returns>
+    public bool Fits(ContentEntry page) => page.Key == Key && HasDetails(page.Content) == _isInbox;
 
     public StackPanel Root { get; }
 

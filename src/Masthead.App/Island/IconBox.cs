@@ -81,6 +81,8 @@ public sealed class ActionButton : Button
             ClearValue(BackgroundProperty);
         // İçeriği panel olduğu için buton adını kendisi çıkaramaz.
         AutomationProperties.SetName(this, action.Label);
+        // Yalnızca simgesi görünen düğmenin ne olduğu, üstünde durunca yazar.
+        ToolTip = _label is null ? action.Label : null;
         AutomationProperties.SetItemStatus(this, action.Selected ? Texts.Get("name.selected") : "");
     }
 }

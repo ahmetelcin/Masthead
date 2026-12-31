@@ -18,7 +18,13 @@ using Masthead.Core.Weather;
 namespace Masthead.App.Modules;
 
 /// <param name="Note">O an kendi sayfası yoksa ayarlarda adın altında yazan yer.</param>
-public sealed record PageInfo(ContentKey Key, string Name, string Glyph, string? Note = null);
+public sealed record PageInfo(ContentKey Key, string Name, string Glyph, string? Note = null)
+{
+    /// <summary>Programın kendi ikonu; yoksa <see cref="Glyph"/>.</summary>
+    public IslandIcon? Own { get; init; }
+
+    public IslandIcon Icon => Own ?? new(Glyph);
+}
 
 /// <summary>Yerleşik sayfaların ve eklentilerinkinin değişmeyen adı ve simgesi, varsayılan sırayla.</summary>
 public static class PageList
@@ -46,15 +52,41 @@ public static class PageList
         new(ClipContent.Page, Texts.Get("page.clipboard"), "\uE77F"),
     ];
 
+    private static readonly Dictionary<string, string> PluginNames = [];
+
     /// <summary>Açılışta ayarlar okunmadan önce, sonra her yeni eklentide.</summary>
-    public static void Add(IEnumerable<PluginPage> pages) =>
-        Known = [.. Known.ExceptBy(pages.Select(p => p.Key), k => k.Key), .. pages.Select(p => new PageInfo(p.Key, p.Name, p.Glyph ?? DefaultGlyph))];
+    public static void Add(PluginManifest plugin)
+    {
+        PluginNames[plugin.Id] = plugin.Name;
+        Known = [.. Known.ExceptBy(plugin.Pages.Select(p => p.Key), k => k.Key), .. plugin.Pages.Select(p => new PageInfo(p.Key, p.Name, p.Glyph ?? DefaultGlyph))];
+    }
 
     /// <summary>Kaldırılan eklentinin sayfaları.</summary>
     public static void Remove(string moduleId) => Known = [.. Known.Where(p => p.Key.ModuleId != moduleId)];
 
     /// <summary>Başlığı değişen sayfalar da (ör. şarkı adı) hep aynı adla tanınır.</summary>
-    public static PageInfo Describe(ContentEntry entry) => Known.FirstOrDefault(p => p.Key == entry.Key)
+    public static PageInfo Describe(ContentEntry entry) => (Known.FirstOrDefault(p => p.Key == entry.Key)
         ?? (entry.Content.Layout == IslandLayout.Media ? Known[0] with { Key = entry.Key }
-            : new PageInfo(entry.Key, entry.Content.Title, entry.Content.Icon?.Glyph ?? DefaultGlyph));
+            : new PageInfo(entry.Key, entry.Content.Title, entry.Content.Icon?.Glyph ?? DefaultGlyph))) with { Own = entry.Content.PageIcon };
+
+    /// <summary>Eklentinin sayfaları kendi sırasıyla: simgesine basınca ana sayfası açılsın.</summary>
+    public static ContentEntry[] InOwnOrder(IReadOnlyList<ContentEntry> group)
+    {
+        ContentKey[] keys = [.. Known.Select(p => p.Key)];
+        return [.. group.OrderBy(e => (uint)Array.IndexOf(keys, e.Key))];
+    }
+
+    /// <summary>Büyük menüde bir eklentinin tek simgesi: adı ve ikonu eklentinin, açtığı ilk sayfası.</summary>
+    public static PageInfo Describe(IReadOnlyList<ContentEntry> group)
+    {
+        var first = Describe(group[0]);
+        if (group.Count == 1)
+            return first;
+        return first with
+        {
+            Name = PluginNames.GetValueOrDefault(first.Key.ModuleId) ?? first.Name,
+            Glyph = Known.FirstOrDefault(p => p.Key.ModuleId == first.Key.ModuleId)?.Glyph ?? first.Glyph,
+            Own = group.Select(e => e.Content.PageIcon).FirstOrDefault(i => i is not null),
+        };
+    }
 }

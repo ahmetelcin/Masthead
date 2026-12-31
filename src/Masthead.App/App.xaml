@@ -3,6 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+        <Style TargetType="ToolTip">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="#FF17171A" />
+            <Setter Property="BorderBrush" Value="#40FFFFFF" />
+        </Style>
         <!-- ClickMode=Press: içerik basılı tutarken güncellenirse tıklama kaybolmaz. -->
         <Style x:Key="IslandButton" TargetType="Button">
             <Setter Property="Focusable" Value="False" />

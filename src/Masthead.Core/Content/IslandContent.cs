@@ -57,6 +57,9 @@ public sealed record IslandContent(
     /// <summary>Balondaki simgenin çevresindeki halka, 0 ile 1 arası; ör. inen oyun.</summary>
     public double? BadgeProgress { get; init; }
 
+    /// <summary>Büyük menüde sayfanın simgesi, ör. programın kendi ikonu; yoksa eklentinin bildirdiği simge kullanılır.</summary>
+    public IslandIcon? PageIcon { get; init; }
+
     /// <summary>Kapalı adayı değiştirmez: simgesi ve ilerlemesi yalnızca soldaki balonda, kendisi açık adada görünür.</summary>
     public IslandContent InBubble() => this with { PanelOnly = true, Badge = Icon, BadgeProgress = Progress };
 

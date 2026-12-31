@@ -23,7 +23,7 @@ public sealed class BigMenu
 
     private readonly ContentView _view;
     private readonly IslandInput _input;
-    private readonly Tabs _homes, _bar, _hidden;
+    private readonly Tabs _homes, _bar, _hidden, _inner;
     private readonly ActionButton _arrow, _back, _next;
     /// <summary>Üst satırın görünen parçası; oklarla değişir.</summary>
     private int _part;
@@ -57,6 +57,7 @@ public sealed class BigMenu
         _bar = new Tabs(_view, input, named: false);
         (_back, _next) = (Turn(-1, Texts.Get("menu.previous"), "\uE76B"), Turn(1, Texts.Get("menu.next"), "\uE76C"));
         _hidden = new Tabs(_view, input, named: true) { Margin = new Thickness(0, 6, 0, -5) };
+        _inner = new Tabs(_view, input, named: true) { Margin = new Thickness(4, 6, 0, -5) };
         _arrow = new ActionButton(_view, "IslandRoundButton", showLabel: false, _ =>
         {
             _hiddenOpen = !_hiddenOpen;
@@ -68,7 +69,7 @@ public sealed class BigMenu
         DockPanel.SetDock(gear, Dock.Right);
         gear.VerticalAlignment = _arrow.VerticalAlignment = VerticalAlignment.Top;
         var bar = new DockPanel { MinHeight = 30, Margin = new Thickness(0, 0, 0, -3), LastChildFill = false, Children = { gear, _homes, _back, _bar, _next, _arrow } };
-        _top = new StackPanel { Children = { bar, _hidden } };
+        _top = new StackPanel { Children = { bar, _hidden, _inner } };
         Root = ContentView.Root(new StackPanel { Children = { _top, new Grid { Margin = new Thickness(0, BodyTop, 0, 0), Children = { new Canvas { Children = { _leaving } }, _body } }, _update.Root } }, new Thickness(theme.MenuPadding));
         Root.Width = theme.MenuWidth;
         Root.Background = Brushes.Transparent;
@@ -101,7 +102,7 @@ public sealed class BigMenu
             return;
         }
         _home.Stop();
-        if (_page?.Key != page.Key)
+        if (_page?.Fits(page) != true)
         {
             LeavePage();
             _page = new WidePage(page, _view, _input);
@@ -176,18 +177,24 @@ public sealed class BigMenu
         var selected = menu.Page?.Key ?? (menu.Homes.Count > 0 ? menu.Homes[menu.Home].Key : null);
         // Dişli, gizlileri açan ok ve kalan yere sığan simgeler.
         int slots = (int)((_width - 28) / Slot) - (menu.Hidden.Count > 0 ? 1 : 0);
-        PageInfo?[] pages = [.. menu.Pages.Select(PageList.Describe)];
+        ContentEntry[][] groups = [.. menu.Groups.Select(PageList.InOwnOrder)];
+        PageInfo?[] pages = [.. groups.Select(PageList.Describe)];
+        // Eklentinin hangi sayfası açık olursa olsun üstte onun simgesi seçilidir.
+        var group = Array.Find(groups, g => g.Any(e => e.Key == selected));
+        var chosen = group?[0].Key ?? selected;
         if (homes.Length > slots - LeastSlots)
             (homes, pages) = ([], [.. homes, .. pages]);
         var parts = TabStrip.Split(pages.Length, slots - homes.Length);
-        int at = Array.FindIndex(pages, p => p?.Key == selected);
+        int at = Array.FindIndex(pages, p => p?.Key == chosen);
         // Oklarla gezerken arada gelen bir değişiklik başa döndürmesin.
-        if (selected != _shown && at >= 0)
+        if (chosen != _shown && at >= 0)
             _part = TabStrip.Of(at, parts);
-        _shown = selected;
+        _shown = chosen;
         _part = Math.Clamp(_part, 0, parts.Count - 1);
         _homes.Set(homes, selected);
-        _bar.Set(pages[parts[_part]], selected);
+        _bar.Set(pages[parts[_part]], chosen);
+        _inner.Set(group is { Length: > 1 } ? [.. group.Select(PageList.Describe)] : [], selected);
+        _inner.Visibility = group is { Length: > 1 } ? Visibility.Visible : Visibility.Collapsed;
         _back.Visibility = _part > 0 ? Visibility.Visible : Visibility.Collapsed;
         _next.Visibility = _part < parts.Count - 1 ? Visibility.Visible : Visibility.Collapsed;
         _hidden.Set([.. menu.Hidden.Select(PageList.Describe)], selected);
@@ -234,8 +241,8 @@ public sealed class BigMenu
             }
             for (int i = 0; i < _tabs.Count; i++)
             {
-                var (name, glyph) = pages[i] is { } page ? (page.Name, page.Glyph) : (Texts.Get("menu.home"), "\uE80F");
-                _tabs[i].Button.Set(new IslandAction("page", name, new IslandIcon(glyph), _tabs[i].Key == selected));
+                var (name, icon) = pages[i] is { } page ? (page.Name, page.Icon) : (Texts.Get("menu.home"), new IslandIcon("\uE80F"));
+                _tabs[i].Button.Set(new IslandAction("page", name, icon, _tabs[i].Key == selected));
             }
         }
     }

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -91,21 +90,10 @@ internal sealed partial class EpicReader(string data, string manifests)
     }
 
     public IslandIcon? Icon(string id) => (_icons ??= new(key =>
-        Installs.FirstOrDefault(i => i.Id == key) is { } install ? ReadIcon(Path.Combine(install.Folder, install.Program)) : null)).Get(id);
+        Installs.FirstOrDefault(i => i.Id == key) is { } install ? ProgramIcon.Read(Path.Combine(install.Folder, install.Program)) : null)).Get(id);
 
-    private static IslandIcon? ReadIcon(string program)
-    {
-        try
-        {
-            using var icon = System.Drawing.Icon.ExtractAssociatedIcon(program);
-            using var bitmap = icon?.ToBitmap();
-            return bitmap is null ? null : ProgressIcon.Of(bitmap);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
-        {
-            return null;
-        }
-    }
+    /// <summary>Launcher'ın kendi ikonu; Windows'un bağlantı kaydındaki "dosya,sıra" yazısından bulunur.</summary>
+    public static IslandIcon? OwnIcon() => ProgramIcon.Read((Registry.GetValue(@"HKEY_CLASSES_ROOT\com.epicgames.launcher\DefaultIcon", null, null) as string)?.Split(',')[0].Trim('"'));
 
     private static string? ReadText(string path)
     {

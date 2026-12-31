@@ -1,7 +1,7 @@
 {
   "id": "sonar",
   "name": "SteelSeries",
-  "version": "1.2",
+  "version": "1.3",
   "api": 1,
   "app": "1.0.4",
   "file": "Masthead.SteelSeries.dll",
@@ -9,7 +9,7 @@
   "description": "Sonar channels, ChatMix, EQ and Arctis GameBuds battery. Needs SteelSeries GG.",
   "descriptions": { "tr": "Sonar kanalları, ChatMix, EQ ve Arctis GameBuds pili. SteelSeries GG gerekir." },
   "pages": [
-    { "id": "mixer", "name": "Sonar", "glyph": "\uE9E9" },
+    { "id": "mixer", "name": "Sonar", "glyph": "\uE7F6" },
     { "id": "eq", "name": "Sonar EQ", "glyph": "\uE9D9" }
   ],
   "groups": [

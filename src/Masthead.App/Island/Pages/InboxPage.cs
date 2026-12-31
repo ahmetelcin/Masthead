@@ -35,14 +35,25 @@ public sealed class InboxPage : Page
     {
         _lines = double.IsNaN(view.Theme.PageHeight) ? ContentRules.MaxRows : Math.Max(3, (int)((view.Theme.PageHeight - HeadHeight) / RowHeight));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        buttons.Children.Add(_more = new ActionButton(view, "IslandButton", showLabel: true, _ => Next()));
+        _more = new ActionButton(view, "IslandButton", showLabel: true, _ => Next());
+        buttons.Children.Add(_more);
         foreach (var _ in entry.Content.Actions ?? [])
         {
             var button = new ActionButton(view, "IslandButton", showLabel: true, id => input.Action(Key, id)) { Margin = new Thickness(6, 0, 0, 0) };
             _actions.Add(button);
             buttons.Children.Add(button);
         }
-        Top(_head = new Head(view, buttons), 4);
+        // Yanında ayrıntı duran dar listede düğmeler alttadır ki başlık kesilmesin.
+        bool below = view.Theme.Wide && view.Theme.PageWidth <= WidePage.ListWidth;
+        Top(_head = new Head(view, below ? null : buttons), 4);
+        if (below)
+        {
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            buttons.VerticalAlignment = VerticalAlignment.Bottom;
+            buttons.Margin = new Thickness(0, 6, 0, 0);
+            DockPanel.SetDock(buttons, Dock.Bottom);
+            Body.Children.Add(buttons);
+        }
 
         var list = new StackPanel { Margin = new Thickness(-6, 0, -6, 0) };
         for (int i = 0; i < _lines; i++)

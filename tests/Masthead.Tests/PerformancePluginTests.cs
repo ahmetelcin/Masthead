@@ -484,7 +484,7 @@ public class PerformancePluginTests
         var report = Assert.Single(new Play().For(400, Frame(100)).For(1, null).Reports);
         Assert.Null(report.Game);
         Assert.Equal((null, null, null, null, null), (report.GpuTemperature, report.CpuTemperature, report.GpuUsage, report.GpuPower, report.VideoMemory));
-        var page = ReportContent.Page(report, null);
+        var page = ReportContent.Page(report, null)!;
         Assert.Equal(["duration", "average", "low"], page.Rows!.Select(r => r.Id));
     }
 
@@ -561,7 +561,7 @@ public class PerformancePluginTests
         Assert.Null(store.Previous);
         store.Add(Report(112, "GAME.EXE"));
         Assert.Equal(100, store.Previous!.AverageFps);
-        string Note(GameReport now, GameReport before) => ReportContent.Page(now, before).Rows!.Single(r => r.Id == "average").Note!;
+        string Note(GameReport now, GameReport before) => ReportContent.Page(now, before)!.Rows!.Single(r => r.Id == "average").Note!;
         Assert.Equal("öncekine göre +12 FPS", Note(store.Last!, store.Previous));
         Assert.Equal("öncekine göre -12 FPS", Note(store.Previous, store.Last!));
         Assert.Equal("öncekiyle aynı", Note(Report(100.2f), Report(99.8f)));
@@ -573,7 +573,7 @@ public class PerformancePluginTests
     [Fact]
     public void Report_page_and_notice_fit_the_limits()
     {
-        var page = ReportContent.Page(Report(143.4f, minutes: 125), Report(100));
+        var page = ReportContent.Page(Report(143.4f, minutes: 125), Report(100))!;
         Assert.Equal((ReportContent.ContentId, true, "Son oyun"), (page.Id, page.PanelOnly, page.Title));
         Assert.StartsWith("game.exe · ", page.Text, StringComparison.Ordinal);
         Assert.Equal(["2 sa 5 dk", "143", "60", "71 °C", "88 °C", "%94", "120 W", "6,0 GB"], page.Rows!.Select(r => r.Text));
@@ -582,7 +582,7 @@ public class PerformancePluginTests
         Assert.All(page.Rows!, r => Assert.True(r.Label.Length <= ContentRules.MaxLabel && r.Text.Length <= ContentRules.MaxRowText
             && (r.Note?.Length ?? 0) <= ContentRules.MaxRowText, r.Label));
         Assert.Equal("game.exe · 42 dk · ort 143 FPS · düşük 60", ReportContent.Notice(Report(143)).Text);
-        Assert.Null(ReportContent.Page(null, null).Rows);
+        Assert.Null(ReportContent.Page(null, null));
     }
 
     private sealed class Island(params string[] off) : IIslandContext
@@ -616,8 +616,8 @@ public class PerformancePluginTests
         Run(reporter, island, ref at, 400, Frame(100));
         Run(reporter, island, ref at, 120, Frame(null));
         Assert.Single(island.Notices);
-        // Boş sayfa ve raporlu sayfa; aynı içerik yeniden yayınlanmaz.
-        Assert.Equal(2, island.Published.Count);
+        // Rapor yokken sayfa yoktur; aynı içerik yeniden yayınlanmaz.
+        Assert.NotNull(Assert.Single(island.Published).Rows);
         Assert.Equal("game.exe", new ReportStore(folder).Last!.Game);
         var restarted = new Island();
         Run(new GameReporter(new ReportStore(folder)), restarted, ref at, 3, null);

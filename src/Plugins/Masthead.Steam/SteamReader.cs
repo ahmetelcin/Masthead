@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using Masthead.Core.Content;
 using Masthead.Games;
+using Masthead.Progress;
 using Microsoft.Win32;
 
 namespace Masthead.Steam;
@@ -17,6 +18,7 @@ internal sealed class SteamReader(string? root = null)
     private const string Key = @"HKEY_CURRENT_USER\Software\Valve\Steam";
 
     private IconCache<int>? _icons;
+    private IslandIcon? _own;
     private readonly SteamActivity _activity = new();
     private SteamLogTail? _tail;
     private string _folder = "";
@@ -105,6 +107,9 @@ internal sealed class SteamReader(string? root = null)
     }
 
     public IslandIcon? Icon(int app) => (_icons ??= new(id => GameIcon.Read(Path.Combine(_folder, "appcache", "librarycache", id.ToString(CultureInfo.InvariantCulture))))).Get(app);
+
+    /// <summary>Steam'in kendi ikonu.</summary>
+    public IslandIcon? OwnIcon => _folder.Length == 0 ? null : _own ??= ProgramIcon.Read(Path.Combine(_folder, "steam.exe"));
 
     /// <returns>Dosya yoksa veya Steam o an yazıyorsa <c>null</c>.</returns>
     private static string? ReadText(string path)

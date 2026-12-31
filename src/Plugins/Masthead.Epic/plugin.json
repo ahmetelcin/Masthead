@@ -1,16 +1,16 @@
 {
   "id": "epic",
   "name": "Epic Games",
-  "version": "1.1",
+  "version": "1.2",
   "api": 1,
-  "app": "1.0.5",
+  "app": "1.0.7",
   "file": "Masthead.Epic.dll",
   "author": "Ahmet Elçin",
   "description": "Your Epic games to pin and start, finished downloads and the week's free game.",
   "descriptions": { "tr": "Epic oyunlarını pinle ve aç; biten indirmeler ve haftanın ücretsiz oyunu." },
   "pages": [
     { "id": "library", "name": "Epic Games", "glyph": "\uE7FC" },
-    { "id": "progress", "name": "Epic download", "names": { "tr": "Epic indirmesi" }, "glyph": "\uE896" },
+    { "id": "progress", "name": "Epic downloads", "names": { "tr": "Epic indirmeleri" }, "glyph": "\uE896" },
     { "id": "free", "name": "Free Epic games", "names": { "tr": "Epic ücretsiz oyunlar" }, "glyph": "\uF133" }
   ],
   "groups": [

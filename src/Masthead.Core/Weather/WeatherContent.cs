@@ -7,14 +7,16 @@ namespace Masthead.Core.Weather;
 /// <summary>Hava durumu sayfası ve kapalı adadaki sıcaklık.</summary>
 public static class WeatherContent
 {
-    public const string ModuleId = "weather", ContentId = "now";
+    public const string ModuleId = "weather", ContentId = "now", CityAction = "city";
     public const int HourCount = 8, DayCount = 5;
 
 
     public static ContentKey Page { get; } = new(ModuleId, ContentId);
 
     /// <summary>Şehir seçilmemişken veya hava alınamamışken.</summary>
-    public static IslandContent Empty(string reason) => new(ContentId, Texts.Get("page.weather"), reason, new IslandIcon("\uE753"), PanelOnly: true);
+    /// <param name="choose">Şehrin yazıldığı ayarı açan düğme görünsün.</param>
+    public static IslandContent Empty(string reason, bool choose) => new(ContentId, Texts.Get("page.weather"), reason, new IslandIcon("\uE753"), PanelOnly: true,
+        Actions: choose ? [new(CityAction, Texts.Get("weather.enterCity"))] : null);
 
     public static IslandContent Build(WeatherPlace place, WeatherReport report, DateTimeOffset now)
     {

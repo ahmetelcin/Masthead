@@ -105,6 +105,12 @@ to the bubble and the closed island keeps showing what the user chose. Both need
 
 `IslandContent.LongText` is up to 4000 characters that scroll inside a `Detail` page.
 
+## Page icons
+
+In the big menu a plugin has one icon, whatever number of pages it has; its open pages are tabs under it. The icon is the `glyph`
+of its first page in `plugin.json`. `IslandContent.PageIcon` replaces it while the content is published, for example with the icon
+of the program itself. It needs `"app": "1.0.7"`. Don't publish a page that has nothing to show.
+
 ## Packages
 
 `installer/plugins.ps1` builds the plugins, packs each one as a zip and writes `catalog.json`, the list of plugins with the

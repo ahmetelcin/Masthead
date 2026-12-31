@@ -9,8 +9,9 @@ using Masthead.Core.Weather;
 namespace Masthead.App.Modules;
 
 /// <summary>Open-Meteo'dan hava durumu. İnternete ancak şehir yazıldıysa çıkar.</summary>
+/// <param name="openCity">Şehrin yazıldığı ayarı açar.</param>
 /// <param name="host">Denemede sahte sunucu.</param>
-internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIslandModule
+internal sealed class WeatherModule(WeatherCity city, Action openCity, string? host = null) : IIslandModule
 {
     private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(30), Retry = TimeSpan.FromMinutes(2);
     /// <summary>Bundan eski hava gösterilmez.</summary>
@@ -96,10 +97,15 @@ internal sealed class WeatherModule(WeatherCity city, string? host = null) : IIs
         if (_report is not null && Stopwatch.GetElapsedTime(_readAt) > TooOld)
             _report = null;
         _context!.Publish(_report is { } report && city.Place is { } place ? WeatherContent.Build(place, report, DateTimeOffset.UtcNow)
-            : WeatherContent.Empty(_query is null ? Texts.Get("weather.chooseCity") : city.Status));
+            : WeatherContent.Empty(_query is null ? Texts.Get("weather.chooseCity") : city.Status, choose: city.Place is null));
     }
 
-    public Task OnActionAsync(string contentId, string actionId, CancellationToken ct) => Task.CompletedTask;
+    public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
+    {
+        if (actionId == WeatherContent.CityAction)
+            openCity();
+        return Task.CompletedTask;
+    }
 
     /// <summary>Uzun uykudan sonra beklenmeden tazelenir.</summary>
     public Task OnPanelAsync(bool open, CancellationToken ct)

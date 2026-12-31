@@ -25,6 +25,9 @@ public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Card
     /// <summary><see cref="Homes"/> içinde açık olan veya son açık kalan.</summary>
     public int Home { get; init; }
 
+    /// <summary>Üst sıranın simgeleri: aynı eklentinin sayfaları tek simgede toplanır.</summary>
+    public IReadOnlyList<IReadOnlyList<ContentEntry>> Groups => [.. Pages.GroupBy(p => p.Key.ModuleId).Select(g => g.ToArray())];
+
     /// <param name="all">Sayfası olan bütün içerikler, sıralı.</param>
     /// <param name="home">Açılacak ana ekranın kimliği; bilinmiyorsa ilki.</param>
     public static IslandMenu Create(IReadOnlyList<ContentEntry> all, PageChoices choices, ContentKey? page = null, HomeScreens? screens = null, string? home = null)
@@ -57,31 +60,28 @@ public sealed record IslandMenu(ContentEntry? Page, IReadOnlyList<HomeCard> Card
         Add(First(e => e.Key == VolumeContent.Page || e.Content.Replaces == VolumeContent.Page));
         Add(First(e => e.Key.ContentId == BatteryContent.ContentId));
         // Tek sayıda kart kalınca ilki satırı doldurur.
-        return Place([.. cards.Select((c, i) => (c.Entry, c.Lyrics, new HomeTile(c.Entry.Key, i == 0 && cards.Count % 2 == 1 ? HomeLayout.Columns : HomeLayout.Columns / 2, 1)))], fill: false);
+        var slots = HomeLayout.Arrange([.. cards.Select((c, i) => new HomeTile(c.Entry.Key, i == 0 && cards.Count % 2 == 1 ? HomeLayout.Columns : HomeLayout.Columns / 2, 1))]);
+        return [.. cards.Select((c, i) => new HomeCard(c.Entry, slots[i], c.Lyrics))];
     }
 
-    /// <summary>Kullanıcının dizdiği ana ekran. O an gösterecek bir şeyi olmayan kart yer kaplamaz, yanındaki genişler.</summary>
+    /// <summary>Kullanıcının dizdiği ana ekran. O an gösterecek bir şeyi olmayan kartın yerine yanındaki genişler; ötekiler yerinden oynamaz.</summary>
     private static HomeCard[] Fill(HomeLayout home, IReadOnlyList<ContentEntry> all)
     {
         var song = all.FirstOrDefault(e => e.Content.Layout == IslandLayout.Media);
         var used = new HashSet<ContentKey>();
-        var cards = new List<(ContentEntry, bool, HomeTile)>();
-        foreach (var tile in home.Tiles)
+        var cards = new (ContentEntry Entry, bool Lyrics)?[home.Tiles.Count];
+        for (int i = 0; i < cards.Length; i++)
         {
+            var tile = home.Tiles[i];
             bool lyrics = tile.Page == HomeLayout.LyricsCard;
             var entry = lyrics ? HasLyrics(song) ? song : null : Find(all, tile.Page);
             // Aynı sayfanın yerine geçen, kendi kartı da varsa iki kez görünmesin.
             if (entry is not null && (lyrics || used.Add(entry.Key)))
-                cards.Add((entry, lyrics, tile));
+                cards[i] = (entry, lyrics);
         }
-        return Place(cards, fill: cards.Count < home.Tiles.Count);
+        var slots = HomeLayout.Close(HomeLayout.Arrange(home.Tiles), i => cards[i] is null);
+        return [.. cards.Zip(slots).Where(c => c.First is not null).Select(c => new HomeCard(c.First!.Value.Entry, c.Second, c.First.Value.Lyrics))];
     }
 
     private static bool HasLyrics(ContentEntry? song) => song?.Content is { Lyrics: not null, Timeline: not null };
-
-    private static HomeCard[] Place(List<(ContentEntry Entry, bool Lyrics, HomeTile Tile)> cards, bool fill)
-    {
-        var slots = HomeLayout.Arrange([.. cards.Select(c => c.Tile)], fill);
-        return [.. cards.Select((c, i) => new HomeCard(c.Entry, slots[i], c.Lyrics))];
-    }
 }

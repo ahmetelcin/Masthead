@@ -1,4 +1,5 @@
 using Masthead.Core.Modules;
+using Masthead.Progress;
 using Microsoft.Win32;
 
 namespace Masthead.Cs2;
@@ -14,7 +15,7 @@ public sealed class Cs2Module : IIslandModule
         // Yalnızca denemede: gerçek CS2'ye dokunmadan sahte bir Steam klasörü okunur.
         () => Environment.GetEnvironmentVariable("MASTHEAD_STEAM")
             ?? Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string,
-        Port);
+        Port) { ReadIcon = ProgramIcon.Read };
 
     public string Id => _service.Id;
 

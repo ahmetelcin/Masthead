@@ -36,7 +36,7 @@ public sealed class GameReporter(ReportStore store)
                 context.Notify(ReportContent.Notice(finished), TimeSpan.FromSeconds(8));
         }
         var page = ReportContent.Page(store.Last, context.IsOn("report-compare") ? store.Previous : null);
-        if (!PerformanceContent.Same(_shown, page))
+        if (page is not null && !PerformanceContent.Same(_shown, page))
             context.Publish(_shown = page);
     }
 }

@@ -220,7 +220,8 @@ internal sealed class StorePage : StackPanel
             Children.Add(Note(_store.Status));
         if (_store.Loading)
             Children.Add(Note(Texts.Get("store.loading")));
-        foreach (var entry in _store.Catalog?.Plugins ?? [])
+        // Yüklü olanlar "Yüklü"de de var; burada önce yenileri gelsin.
+        foreach (var entry in (_store.Catalog?.Plugins ?? []).OrderBy(e => Plugin(e.Id) is not null))
             Children.Add(Card(entry.Id, details: false));
         if (_store.Catalog is null && !_store.Loading)
             Children.Add(TextButton(Texts.Get("store.retry"), () => _ = _store.LoadAsync(force: true)));

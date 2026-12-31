@@ -320,7 +320,7 @@ public sealed class SteamPluginTests
     {
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Plugin(), "plugin.json")));
         var root = json.RootElement;
-        Assert.Equal("1.2", root.GetProperty("version").GetString());
+        Assert.Equal("1.3", root.GetProperty("version").GetString());
         string[] groups = [.. root.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("id").GetString()!)];
         var settings = root.GetProperty("settings").EnumerateArray().ToArray();
         string module = File.ReadAllText(Path.Combine(Plugin(), "SteamModule.cs")) + File.ReadAllText(Path.Combine(Plugin(), "../Masthead.Games/GameShelf.cs"));

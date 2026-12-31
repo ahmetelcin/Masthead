@@ -29,7 +29,6 @@
   "report.low.afterburner": "karelerin en yavaş %1'i",
   "report.low.readings": "ölçümlerin en düşük %1'i",
   "report.minutes": "{minutes} dk",
-  "report.none": "Rapor için en az 5 dakika oynayın.",
   "report.notice.average": "ort {value} FPS",
   "report.notice.low": "düşük {value}",
   "report.notice.title": "Oyun raporu",

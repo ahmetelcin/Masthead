@@ -11,7 +11,7 @@ The interface is in English and Turkish: it follows Windows, and you can change 
 
 ## What it shows
 
-You can turn each part on or off in the settings, under **Programs**.
+You can turn each part on or off in the settings, under **Features**.
 
 | Part | What it does |
 |---|---|
@@ -57,11 +57,11 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 - Scroll over the open island to change pages, or select the dots on the right. Drag a dot to reorder its page.
 - The home icon opens the large menu, with every program at the top and wider pages below. Lay out your own home screens on a grid in the settings, as many as you like.
 - Pin your favorite apps and open them from the island.
-- While a song is playing, the island takes on the color of its cover. Under **Plugins › Themes** you can turn that off, choose a
+- While a song is playing, the island takes on the color of its cover. Under **Appearance › Theme** you can turn that off, choose a
   color theme, and set the transparency and corners.
 - Settings let you choose the screen: the main one, the one with the mouse, a specific one or all of them. If a full-screen program hides the island, it can move to another screen.
 - During a full-screen game the island hides, and calendar, weather and update downloads wait. Under **Games** you can still let volume, brightness and notifications appear over the game.
-- Under **Screen › Performance** you can choose a preset, the highest FPS, blur and shadow.
+- Under **Appearance › Motion and quality** you can choose a preset, the highest FPS, blur and shadow.
 - Ctrl+Alt+J hides the island and brings it back, from any program. You can change or turn off the shortcut under **General**.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks and dragged files through until you move away.
   You can choose Alt or Shift instead, or turn it off, under **General**.

@@ -75,7 +75,8 @@ public partial class App : System.Windows.Application
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
         var plugins = new PluginList(root, found);
-        PageList.Add(plugins.Usable.SelectMany(p => p.Pages));
+        foreach (var plugin in plugins.Usable)
+            PageList.Add(plugin);
         return (plugins, taken);
     }
 
@@ -265,7 +266,12 @@ public partial class App : System.Windows.Application
             new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
             () => Dispatcher.BeginInvoke(state.Close), drops,
             () => new CalendarModule(calendar, google, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
-            () => new WeatherModule(city, Option("weatherhost=")), clips, pins);
+            () => new WeatherModule(city, () => Dispatcher.BeginInvoke(() =>
+            {
+                state.Close();
+                OpenSettings();
+                _settingsWindow?.ShowLinks();
+            }), Option("weatherhost=")), clips, pins);
 
         // Denemede tarayıcı açılmaz.
         void OpenPage(Uri page)
@@ -289,7 +295,7 @@ public partial class App : System.Windows.Application
             plugins.Set(plugin);
             if (plugin is not { Error: null, Manifest: { } manifest })
                 return;
-            PageList.Add(manifest.Pages);
+            PageList.Add(manifest);
             pluginOptions.Learn(manifest);
             switches.Add(PluginChoice(manifest));
             state.AddPages(manifest.Pages.Select(p => p.Key));
