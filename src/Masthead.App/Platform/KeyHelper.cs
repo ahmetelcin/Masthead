@@ -18,6 +18,7 @@ namespace Masthead.App.Platform;
 internal sealed partial class KeyHelper
 {
     private const int MostTries = 40;
+    private const uint AbortIfHung = 2;
 
     private readonly nint _island;
     private readonly DispatcherTimer _search = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -72,11 +73,12 @@ internal sealed partial class KeyHelper
         }
     }
 
+    /// <summary>Yardımcı işini bitirene kadar bekler: bırakmadan ada aynı kısayolu kaydedemezdi.</summary>
     /// <param name="shortcut"><c>null</c> ise bırakılır.</param>
     public void Set(int id, Shortcut? shortcut)
     {
         if (IsReady)
-            PostMessageW(_window, KeySignal.Set, id, shortcut is null ? 0 : KeySignal.Pack((int)shortcut.Modifiers, shortcut.Key));
+            SendMessageTimeoutW(_window, KeySignal.Set, id, shortcut is null ? 0 : KeySignal.Pack((int)shortcut.Modifiers, shortcut.Key), AbortIfHung, 300, out _);
     }
 
     /// <summary>Windows yönetici onayı ister.</summary>
@@ -110,4 +112,7 @@ internal sealed partial class KeyHelper
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessageW(nint window, int message, nint w, nint l);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint SendMessageTimeoutW(nint window, int message, nint w, nint l, uint flags, uint wait, out nint result);
 }
