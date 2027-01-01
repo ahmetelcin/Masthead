@@ -133,6 +133,7 @@
   "shortcut.taken": "Another program already uses this shortcut. Choose a different one.",
   "shortcut.waitingSingle": "Press a single key such as Home, End or Insert, a function key, or hold Ctrl, Alt or Win with any key. Esc cancels.",
   "shortcut.unusableSingle": "That can't be used. Choose a key such as Home, End or Insert, a function key, or hold Ctrl, Alt or Win.",
+  "shortcut.elevated": "{game} runs as administrator. Keys pressed in it may not reach the island; the shortcut works in other games.",
   "shortcut.singleNote": "A single key works only while the game is in front.",
   "shortcut.note": "Hides the island and brings it back, from any program.",
   "general.passKey": "Click-through key",

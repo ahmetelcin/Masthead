@@ -251,6 +251,7 @@ public partial class App : System.Windows.Application
         // Tek tuş yalnızca oyun öndeyken kısayoldur; yoksa Home yazı yazarken çalışmazdı.
         var gameFront = _gameFront = new GameFront(() => screens.Play.Game);
         gameFront.Changed += on => { overlayKey.SetInGame(on); gameKey.SetInGame(on); };
+        overlayKey.Unreachable = gameKey.Unreachable = () => gameFront.Elevated;
         screens.PlayChanged += gameFront.Update;
         gameFront.Update();
 

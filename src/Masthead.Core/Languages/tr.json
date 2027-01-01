@@ -133,6 +133,7 @@
   "shortcut.taken": "Bu kısayolu başka bir program kullanıyor. Başka bir tane seç.",
   "shortcut.waitingSingle": "Home, End, Insert gibi tek bir tuşa veya bir F tuşuna ya da Ctrl, Alt veya Win ile bir tuşa bas. Esc vazgeçer.",
   "shortcut.unusableSingle": "Bu olmaz. Home, End, Insert gibi bir tuş veya bir F tuşu seç ya da Ctrl, Alt veya Win ile birlikte bas.",
+  "shortcut.elevated": "{game} yönetici olarak çalışıyor. Bu oyunda basılan tuşlar adaya ulaşmayabilir, öteki oyunlarda kısayol çalışır.",
   "shortcut.singleNote": "Tek tuş yalnızca oyun öndeyken çalışır.",
   "shortcut.note": "Hangi programda olursan ol adayı gizler, yeniden basınca getirir.",
   "general.passKey": "Arkasına tıklama tuşu",

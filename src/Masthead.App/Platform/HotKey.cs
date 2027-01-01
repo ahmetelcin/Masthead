@@ -46,6 +46,9 @@ internal sealed partial class HotKey
     /// <summary>Home gibi tek bir tuş da seçilebilir; o yalnızca oyun öndeyken çalışır.</summary>
     public bool AllowsSingle { get; init; }
 
+    /// <summary>Kısayolun ulaşmayabileceği, yönetici olarak çalışan oyunun adı.</summary>
+    public Func<string?> Unreachable { get; set; } = () => null;
+
     public bool Accepts(Shortcut shortcut) => shortcut.IsUsable || AllowsSingle && shortcut.IsSingle;
 
     public event Action? Changed;

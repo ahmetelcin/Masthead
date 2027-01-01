@@ -80,6 +80,7 @@ internal sealed class ShortcutField : StackPanel
         AutomationProperties.SetName(_keys, $"{_name}: {_keys.Content}");
         _remove.Visibility = _hotKey.Shortcut is null || _waiting ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
         _note.Text = _waiting ? _hotKey.AllowsSingle ? Texts.Get("shortcut.waitingSingle") : Texts.Get("shortcut.waitingNote") : _hotKey.IsTaken ? Texts.Get("shortcut.taken")
+            : _hotKey.Shortcut is not null && _hotKey.Unreachable() is { } game ? Texts.Format("shortcut.elevated", ("game", game))
             : _hotKey.Shortcut is { IsSingle: true } ? $"{_about} {Texts.Get("shortcut.singleNote")}" : _about;
     }
 }

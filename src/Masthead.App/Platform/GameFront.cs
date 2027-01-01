@@ -1,9 +1,11 @@
+using System.Runtime.InteropServices;
+using Masthead.App.Logging;
 using Masthead.Core.State;
 
 namespace Masthead.App.Platform;
 
 /// <summary>Tanınan oyunun öne gelip gitmesi. Oyun öteki ekranda açıkken başka bir programda yazı yazılabilir. Arayüz thread'inde kullanılır.</summary>
-internal sealed class GameFront : IDisposable
+internal sealed partial class GameFront : IDisposable
 {
     private readonly Func<ScreenApp?> _game;
     private readonly NativeMethods.WinEventProc _callback;
@@ -19,6 +21,12 @@ internal sealed class GameFront : IDisposable
 
     public event Action<bool>? Changed;
 
+    /// <summary>
+    /// Ada açıldığından beri oynanan, yönetici olarak çalışan son oyun. Metin2'de ölçüldü: oyun öndeyken basılan tuş ne kısayol kaydından,
+    /// ne ham girişten, ne de tuş durumundan normal yetkili bir programa ulaşıyor.
+    /// </summary>
+    public string? Elevated { get; private set; }
+
     public void Update()
     {
         NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out uint front);
@@ -26,8 +34,47 @@ internal sealed class GameFront : IDisposable
         if (on == _on)
             return;
         _on = on;
+        if (on && IsElevated(front) && _game()!.Game is { } name && name != Elevated)
+        {
+            Elevated = name;
+            FileLog.Write("shortcut", "The game runs as administrator, so shortcuts may not reach the island");
+        }
         Changed?.Invoke(on);
     }
+
+    private static bool IsElevated(uint process)
+    {
+        const uint queryLimited = 0x1000, tokenQuery = 8;
+        const int tokenElevation = 20;
+        nint handle = OpenProcess(queryLimited, false, process), token = 0;
+        try
+        {
+            return handle != 0 && OpenProcessToken(handle, tokenQuery, out token)
+                && GetTokenInformation(token, tokenElevation, out int elevated, sizeof(int), out _) && elevated != 0;
+        }
+        finally
+        {
+            if (token != 0)
+                CloseHandle(token);
+            if (handle != 0)
+                CloseHandle(handle);
+        }
+    }
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint process);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenProcessToken(nint process, uint access, out nint token);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetTokenInformation(nint token, int kind, out int value, int size, out int needed);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
 
     public void Dispose()
     {
