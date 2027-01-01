@@ -23,6 +23,9 @@ public sealed record GameOptions(bool Volume = false, bool Messages = false, boo
     /// <summary>Acelesi olmayan ağ işleri oyun bitene kadar bekler, yoklamalar seyrekleşir.</summary>
     public bool Quiet { get; init; } = true;
 
+    /// <summary>Oyun modunda adanın çizeceği en çok kare, efektsiz; 0 ise her zamanki kalite.</summary>
+    public int MaxFps { get; init; }
+
     /// <summary>Sonar ses tuşlarını yönetirken göstergeyi onun eklentisi verir.</summary>
     private const string VolumeModule = "volume", SonarModule = "sonar", TestModule = "test", MessageModule = "notices";
 

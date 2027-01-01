@@ -146,7 +146,7 @@ internal sealed class FullscreenWatcher : IDisposable
         nint scaler = ScalerOn(monitor);
 
         // Odak öteki monitörde veya kabuktaysa video veya oyun hâlâ açık olabilir.
-        nint hiding = IsAppOn(front, monitor) ? front : _hiding?.Hwnd ?? 0;
+        nint hiding = IsAppOn(front, monitor) && !(scaler != 0 && IsLeavingScaled(front)) ? front : _hiding?.Hwnd ?? 0;
         var app = hiding == 0 ? null : Read(hiding, bounds, scaler != 0);
         if (app is null)
             hiding = 0;
@@ -158,6 +158,9 @@ internal sealed class FullscreenWatcher : IDisposable
             app = app with { Scaler = scaling };
         else if (scaler != 0)
             app = new ScreenApp(_app is { Scaled: true } ? _app.Process : _scaler, _app is { Scaled: true } ? _app.Game : ScalerTitle, Scaled: true) { Scaler = scaling };
+
+        if (app is { Game: { } game, Full: true, Scaled: false } && front == hiding)
+            SetExclusive(game, NativeMethods.IsExclusive());
 
         Watch(ref _hiding, hiding, withLifetime: true);
         Watch(ref _foreground, front == hiding ? 0 : front, withLifetime: false);
@@ -177,6 +180,26 @@ internal sealed class FullscreenWatcher : IDisposable
         _changed(last);
     }
 
+    /// <summary>
+    /// Ekrana tek başına çizen ("exclusive fullscreen") son oyunun adı; onun üstünde hiçbir pencere görünemez. Arayüz thread'inde okunur.
+    /// </summary>
+    public static string? Exclusive { get; private set; }
+
+    private static void SetExclusive(string game, bool on)
+    {
+        if (on && Exclusive != game)
+            FileLog.Write("fullscreen", "The game is in exclusive full screen, so nothing can appear over it");
+        Exclusive = on ? game : Exclusive == game ? null : Exclusive;
+    }
+
+    private bool IsLeavingScaled(nint front)
+    {
+        if (_hiding is null || !NativeMethods.IsWindow(_hiding.Hwnd))
+            return false;
+        NativeMethods.GetWindowThreadProcessId(front, out uint process);
+        return GameRule.IsStillScaled(_app, process, GameList.Contains(front, full: true));
+    }
+
     /// <returns>Pencere ekranı kaplamıyor ve oyun da değilse <c>null</c>.</returns>
     private ScreenApp? Read(nint hwnd, PixelRect monitor, bool scaled)
     {
@@ -184,8 +207,8 @@ internal sealed class FullscreenWatcher : IDisposable
         if (!full && (NativeMethods.MonitorOf(hwnd) != _screen().Handle || !NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || NativeMethods.IsCloaked(hwnd)
             || !NativeMethods.GetWindowRect(hwnd, out var bounds) || !GameRule.IsPlayable(bounds)))
             return null;
-        bool game = scaled || GameList.Contains(hwnd, full);
-        if (!full && !game)
+        bool game = GameList.Contains(hwnd, full, scaled);
+        if (!full && !scaled && !game)
             return null;
         NativeMethods.GetWindowThreadProcessId(hwnd, out uint process);
         // Oyunların başlığı oynarken değişebilir; ilk ad kalır.

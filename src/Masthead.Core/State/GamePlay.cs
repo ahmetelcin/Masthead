@@ -118,8 +118,8 @@ public sealed record GamePrograms(IReadOnlyList<string> Games, IReadOnlyList<str
     public bool? Choice(string path) => Games.Contains(path, StringComparer.OrdinalIgnoreCase) ? true
         : Others.Contains(path, StringComparer.OrdinalIgnoreCase) ? false : null;
 
-    /// <param name="known">Seçim olmasa da oyun sayılır mıydı; öyleyse kayıt tutulmaz.</param>
-    public GamePrograms Set(string path, bool game, bool known)
+    /// <param name="known">Seçim olmasa da oyun sayılır mıydı; öyleyse kayıt tutulmaz. Pencerenin boyuna bağlıysa <c>null</c>.</param>
+    public GamePrograms Set(string path, bool game, bool? known)
     {
         string[] Without(IReadOnlyList<string> list) => [.. list.Where(p => !p.Equals(path, StringComparison.OrdinalIgnoreCase))];
         var (games, others) = (Without(Games), Without(Others));
@@ -139,8 +139,22 @@ public static class GameRule
 
     public static bool IsTool(string path) => Tools.Contains(Path.GetFileName(path));
 
-    /// <summary>Steam'in klasöründe oyun olmayan programlar da durur; oradaki ancak ekranı kaplıyorsa oyundur.</summary>
-    public static bool IsInSteam(string path) => path.Contains(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Mağazaların oyunları kurduğu klasörler.</summary>
+    private static readonly string[] Folders =
+    [
+        @"\steamapps\common\", @"\XboxGames\", @"\GOG Games\", @"\GOG Galaxy\Games\", @"\Ubisoft Game Launcher\games\", @"\EA Games\", @"\GameforgeClient\Games\",
+    ];
+
+    /// <summary>Bu klasörlerde oyun olmayan programlar da durur; oradaki ancak ekranı kaplıyorsa oyundur.</summary>
+    public static bool IsInGameFolder(string path) => Folders.Any(f => path.Contains(f, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Oyundan başka programa geçilince büyüten programın görüntüsü kısa süre daha durur; o sırada öne gelen program büyütülen oyun sanılmasın.
+    /// </summary>
+    /// <param name="before">Ekranda o ana kadar görülen.</param>
+    /// <param name="front">Öne gelen programın süreci.</param>
+    /// <param name="known">Öne gelen de bilinen bir oyun.</param>
+    public static bool IsStillScaled(ScreenApp? before, uint front, bool known) => before?.Game is not null && before.Process != front && !known;
 
     /// <summary>Oyunun kendi ayar ve açılış pencereleri bundan küçüktür.</summary>
     private const int SmallestWidth = 640, SmallestHeight = 400;

@@ -163,6 +163,16 @@ internal static partial class NativeMethods
         SetWinEventHook(min, max, 0, Marshal.GetFunctionPointerForDelegate(callback), pid, tid,
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
+    [LibraryImport("shell32.dll")]
+    private static partial int SHQueryUserNotificationState(out int state);
+
+    /// <summary>Öndeki program ekrana tek başına çiziyor; Minecraft'ın OpenGL tam ekranında da ölçüldü.</summary>
+    public static bool IsExclusive()
+    {
+        const int direct3DFullScreen = 3;
+        return SHQueryUserNotificationState(out int state) == 0 && state == direct3DFullScreen;
+    }
+
     public static unsafe string GetClassName(nint hwnd)
     {
         char* buffer = stackalloc char[256];

@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace Masthead.App.Platform;
 
-/// <summary>Oyun olduğu bilinen programlar: Windows'un kendi oyun listesi ve Steam'in oyun klasörleri. Yalnızca okunur.</summary>
+/// <summary>Oyun olduğu bilinen programlar: Windows'un kendi oyun listesi ve mağazaların oyun klasörleri. Yalnızca okunur.</summary>
 internal static unsafe partial class GameList
 {
     private const string Games = @"System\GameConfigStore\Children", PathValue = "MatchedExeFullPath";
@@ -32,11 +32,13 @@ internal static unsafe partial class GameList
     }
 
     /// <param name="full">Ekranı kaplıyor.</param>
-    public static bool Contains(nint hwnd, bool full) => ProgramPath(hwnd) is { } path && (Programs.Choice(path) ?? IsKnown(path, full));
+    /// <param name="scaled">Başka bir program onu ekrana büyütüyor; kullanıcı aksini seçmediyse oyundur.</param>
+    public static bool Contains(nint hwnd, bool full, bool scaled = false) =>
+        ProgramPath(hwnd) is { } path ? Programs.Choice(path) ?? (scaled || IsKnown(path, full)) : scaled;
 
     /// <summary>Kullanıcının seçimi olmadan oyun sayılır mıydı?</summary>
     public static bool IsKnown(string path, bool full) =>
-        !GameRule.IsTool(path) && (full && GameRule.IsInSteam(path) || IsListed(path));
+        !GameRule.IsTool(path) && (full && GameRule.IsInGameFolder(path) || IsListed(path));
 
     private static bool IsListed(string path)
     {

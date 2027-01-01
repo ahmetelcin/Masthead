@@ -249,6 +249,43 @@ public class GameTests
         Assert.Null(IslandSettings.Parse("{}")!.GameShortcut);
     }
 
+    /// <summary>Steam klasöründeki program yalnızca tam ekranda oyun sayılır; penceredeki için seçim hep tutulmalı.</summary>
+    [Fact]
+    public void Choice_is_kept_when_the_game_is_known_only_in_full_screen()
+    {
+        var chosen = GamePrograms.None.Set(@"C:\a.exe", game: true, known: null);
+        Assert.Equal((true, false), (chosen.Choice(@"C:\a.exe"), chosen.Set(@"C:\a.exe", game: false, known: null).Choice(@"C:\a.exe")));
+    }
+
+    [Theory]
+    [InlineData(@"D:\SteamLibrary\steamapps\common\PEAK\PEAK.exe", true)]
+    [InlineData(@"C:\XboxGames\Minecraft for Windows\Content\Minecraft.Windows.exe", true)]
+    [InlineData(@"C:\Program Files\Zen Browser\zen.exe", false)]
+    public void Games_are_known_by_their_stores_folder(string path, bool game) => Assert.Equal(game, GameRule.IsInGameFolder(path));
+
+    /// <summary>Lossless Scaling'in görüntüsü oyundan çıkınca 0,1-0,3 sn daha durur (günlükte görüldü).</summary>
+    [Fact]
+    public void Program_opened_over_a_scaled_game_is_not_the_game()
+    {
+        var game = new ScreenApp(7, "METIN2", Scaled: true);
+        Assert.True(GameRule.IsStillScaled(game, front: 8, known: false));
+        Assert.False(GameRule.IsStillScaled(game, front: 7, known: false));
+        Assert.False(GameRule.IsStillScaled(game, front: 8, known: true));
+        Assert.False(GameRule.IsStillScaled(null, front: 8, known: false));
+        Assert.False(GameRule.IsStillScaled(new(7), front: 8, known: false));
+    }
+
+    [Fact]
+    public void Game_quality_never_raises_the_usual_one_and_is_saved()
+    {
+        Assert.Equal(QualityOptions.Best, QualityOptions.Best.InGame(0));
+        Assert.Equal(new(30, false, false), QualityOptions.Best.InGame(30));
+        Assert.Equal(new(30, false, false), new QualityOptions(30).InGame(60));
+        Assert.Equal(new(60, false, false), new QualityOptions(120).InGame(60));
+        Assert.Equal((0, 0), (IslandSettings.Parse("{}")!.Game.MaxFps, IslandSettings.Parse("{\"maxFpsInGames\":7}")!.Game.MaxFps));
+        Assert.Equal(30, IslandSettings.Parse((IslandSettings.Empty with { Game = new() { MaxFps = 30 } }).Serialize())!.Game.MaxFps);
+    }
+
     [Fact]
     public void Unreachable_server_is_tried_less_and_less()
     {

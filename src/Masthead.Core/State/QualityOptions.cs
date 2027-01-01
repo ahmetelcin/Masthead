@@ -11,4 +11,10 @@ public sealed record QualityOptions(int Fps = 0, bool Blur = true, bool Shadow =
     public static QualityOptions Best { get; } = new();
 
     public static IReadOnlyList<int> Rates { get; } = [30, 60, 120, 0];
+
+    /// <summary>Oyun modunda seçilebilen sınırlar; 0 ise her zamanki kalite.</summary>
+    public static IReadOnlyList<int> GameRates { get; } = [0, 60, 30];
+
+    /// <param name="most">Oyun modundaki sınır; kullanıcının zaten daha az seçtiği kare hızını yükseltmez.</param>
+    public QualityOptions InGame(int most) => most == 0 ? this : new(Fps == 0 ? most : Math.Min(Fps, most), false, false);
 }

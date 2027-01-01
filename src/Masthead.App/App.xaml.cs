@@ -228,7 +228,9 @@ public partial class App : System.Windows.Application
         void Play()
         {
             GameMode.Set(screens.Play.IsPlaying, screens.Play.IsBusy(state.GameOptions), screens.Play.Game?.Process ?? 0, screens.Play.Game?.Scaler ?? 0);
-            gameSwitch.Show(screens.Play.IsOn(state.GameOptions));
+            bool on = screens.Play.IsOn(state.GameOptions);
+            gameSwitch.Show(on);
+            Quality.Limit(on ? state.GameOptions.MaxFps : 0);
         }
         screens.PlayChanged += Play;
         Play();
@@ -401,7 +403,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, OverlayShortcut = overlayKey.Shortcut, GameShortcut = gameKey.Shortcut, GamePrograms = GameList.Programs, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, OverlayShortcut = overlayKey.Shortcut, GameShortcut = gameKey.Shortcut, GamePrograms = GameList.Programs, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Chosen, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;

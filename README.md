@@ -60,7 +60,7 @@ See [PLUGINS.md](PLUGINS.md) for what's planned.
 - While a song is playing, the island takes on the color of its cover. Under **Appearance › Theme** you can turn that off, choose a
   color theme, and set the transparency and corners.
 - Settings let you choose the screen: the main one, the one with the mouse, a specific one or all of them. If a full-screen program hides the island, it can move to another screen.
-- When a game opens, the island says so and switches to **game mode**: it hides, and calendar, weather and update downloads wait. Games in a window and games enlarged with Lossless Scaling count too. Under **Games** you can keep a small island instead, let volume, brightness and notifications appear over the game, correct which programs are games, and choose a shortcut that turns the mode on and off. It's in quick controls and the tray menu too.
+- When a game opens, the island says so and switches to **game mode**: it hides, and calendar, weather and update downloads wait. Games in a window and games enlarged with Lossless Scaling count too. Under **Games** you can keep a small island instead, let volume, brightness and notifications appear over the game, correct which programs are games, lower the island's own frame rate, and choose a shortcut that turns the mode on and off. It's in quick controls and the tray menu too.
 - Under **Appearance › Motion and quality** you can choose a preset, the highest FPS, blur and shadow.
 - Ctrl+Alt+J hides the island and brings it back, from any program. You can change or turn off the shortcut under **General**.
 - To click something behind the island, press Ctrl while pointing at it. It fades and lets clicks and dragged files through until you move away.

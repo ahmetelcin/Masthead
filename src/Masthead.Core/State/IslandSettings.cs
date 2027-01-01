@@ -97,7 +97,7 @@ public sealed record IslandSettings(
         bool BrightnessInGames = false, bool NoticesOnlyInGame = false, bool BusyInGames = false, int MaxFps = 0, bool NoBlur = false, bool NoShadow = false,
         string?[]? PluginOptionsOn = null, Dictionary<string, string?>? PluginChoices = null, Dictionary<string, Place?>? OverlayPlaces = null,
         string? FollowSpeed = null, HomeSaved?[]? Homes = null, Key?[]? SharedCards = null, PinSaved?[]? Apps = null, string? OverlayShortcut = null,
-        bool NoGameMode = false, string? IslandInGames = null, bool NoGameNotice = false, string?[]? Games = null, string?[]? NotGames = null, string? GameShortcut = null);
+        bool NoGameMode = false, string? IslandInGames = null, bool NoGameNotice = false, string?[]? Games = null, string?[]? NotGames = null, string? GameShortcut = null, int MaxFpsInGames = 0);
 
     private sealed record HomeSaved(string? Id, string? Name, string? Glyph, TileSaved?[]? Tiles);
 
@@ -165,7 +165,7 @@ public sealed record IslandSettings(
         SharedCards: Homes.Shared.Count == 0 ? null : Keys(Homes.Shared),
         Apps: Apps.Count == 0 ? null : [.. Apps.Select(a => new PinSaved(a.Name, a.Target))], OverlayShortcut: OverlayShortcut?.ToString(),
         NoGameMode: !Game.Auto, IslandInGames: Game.Island.ToString(), NoGameNotice: !Game.Announce,
-        Games: GamePrograms.Games.Count == 0 ? null : [.. GamePrograms.Games], NotGames: GamePrograms.Others.Count == 0 ? null : [.. GamePrograms.Others], GameShortcut: GameShortcut?.ToString()), Format);
+        Games: GamePrograms.Games.Count == 0 ? null : [.. GamePrograms.Games], NotGames: GamePrograms.Others.Count == 0 ? null : [.. GamePrograms.Others], GameShortcut: GameShortcut?.ToString(), MaxFpsInGames: Game.MaxFps), Format);
 
     private static HomeScreens ReadHomes(HomeSaved?[]? homes, Key?[]? shared) => new(
         [.. (homes ?? []).Where(h => !string.IsNullOrEmpty(h?.Id)).DistinctBy(h => h!.Id).Select(h => new HomeLayout(h!.Id!, h.Name, h.Glyph is { Length: 1 } ? h.Glyph : HomeLayout.DefaultGlyph,
@@ -220,6 +220,7 @@ public sealed record IslandSettings(
                             Auto = !saved.NoGameMode,
                             Island = ReadName(saved.IslandInGames, GameIsland.Hidden),
                             Announce = !saved.NoGameNotice,
+                            MaxFps = QualityOptions.GameRates.Contains(saved.MaxFpsInGames) ? saved.MaxFpsInGames : 0,
                         },
                         GamePrograms = new GamePrograms(Ids(saved.Games), Ids(saved.NotGames)),
                         GameShortcut = saved.GameShortcut is { } gameKeys ? Shortcut.Parse(gameKeys, single: true) : null,

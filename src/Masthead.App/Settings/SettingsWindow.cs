@@ -508,7 +508,7 @@ internal sealed partial class SettingsWindow : Window
             Quality.Set(options);
             Rebuild(); // Hazır seçim ile tek tek seçimler birbirini izler.
         }
-        var now = Quality.Current;
+        var now = Quality.Chosen;
         // Hazır ayarlardan biri seçili değilse hangisinin değiştiği görünsün.
         _fineQuality |= now != QualityOptions.Performance && now != QualityOptions.Balanced && now != QualityOptions.Best;
         var page = Stack(
@@ -522,13 +522,13 @@ internal sealed partial class SettingsWindow : Window
             Rebuild();
         }) : Stack(
             Heading(Texts.Get("quality.fps")),
-            Chips(Texts.Get("quality.fps"), QualityOptions.Rates.Select(r => (r, r == 0 ? Texts.Get("quality.fpsScreen") : r.ToString(CultureInfo.InvariantCulture))), now.Fps, v => Set(Quality.Current with { Fps = v })),
+            Chips(Texts.Get("quality.fps"), QualityOptions.Rates.Select(r => (r, r == 0 ? Texts.Get("quality.fpsScreen") : r.ToString(CultureInfo.InvariantCulture))), now.Fps, v => Set(Quality.Chosen with { Fps = v })),
             Note(Texts.Get("quality.fpsNote")),
             Heading(Texts.Get("quality.effects")),
             Tiles(2,
             [
-                new SettingsTile(Texts.Get("quality.blur"), "\uE727", now.Blur, on => Set(Quality.Current with { Blur = on })),
-                new SettingsTile(Texts.Get("quality.shadow"), "\uE7C4", now.Shadow, on => Set(Quality.Current with { Shadow = on })),
+                new SettingsTile(Texts.Get("quality.blur"), "\uE727", now.Blur, on => Set(Quality.Chosen with { Blur = on })),
+                new SettingsTile(Texts.Get("quality.shadow"), "\uE7C4", now.Shadow, on => Set(Quality.Chosen with { Shadow = on })),
             ])));
         return page;
     }
@@ -572,6 +572,7 @@ internal sealed partial class SettingsWindow : Window
                 new SettingsTile(Texts.Get("game.announce"), "\uE8BD", game.Announce, on => _state.SetGameOptions(_state.GameOptions with { Announce = on })),
             ]),
             Note(Texts.Get("game.autoNote")),
+            FullscreenWatcher.Exclusive is { } alone ? Note(Texts.Format("game.exclusive", ("game", alone))) : new StackPanel(),
             Games(),
             Heading(Texts.Get("game.island")),
             Chips(Texts.Get("game.island"), [(GameIsland.Hidden, Texts.Get("game.hidden")), (GameIsland.Slim, Texts.Get("game.slim")), (GameIsland.Normal, Texts.Get("game.normal"))], game.Island, SetIsland),
@@ -579,6 +580,9 @@ internal sealed partial class SettingsWindow : Window
             over,
             // Tek ekranda seçecek bir şey yok; ada yalnızca gizlenecekse öteki ekrana geçer.
             _screens.Available.Count > 1 && game.Island == GameIsland.Hidden ? screens : new StackPanel(),
+            Heading(Texts.Get("game.quality")),
+            Chips(Texts.Get("game.quality"), QualityOptions.GameRates.Select(r => (r, r == 0 ? Texts.Get("game.normal") : $"{r} FPS")), game.MaxFps, v => _state.SetGameOptions(_state.GameOptions with { MaxFps = v })),
+            Note(Texts.Get("game.qualityNote")),
             Heading(Texts.Get("game.background")),
             Tiles(1,
             [
@@ -614,8 +618,9 @@ internal sealed partial class SettingsWindow : Window
             .Select(p => new AppPin(Path.GetFileNameWithoutExtension(p), p));
         return Stack(Note(Texts.Get("game.chooseNote")), Tiles(3, open.Concat(chosen).Select(app =>
         {
-            bool known = GameList.IsKnown(app.Target, full: true);
-            return new SettingsTile(app.Name, null, programs.Choice(app.Target) ?? known, on => GameList.Set(GameList.Programs.Set(app.Target, on, known)));
+            // Mağaza klasöründeki program yalnızca tam ekranda oyun sayılır; kutusu kapalı durur ki penceredeki de açılabilsin.
+            bool known = GameList.IsKnown(app.Target, full: false), sure = known == GameList.IsKnown(app.Target, full: true);
+            return new SettingsTile(app.Name, null, programs.Choice(app.Target) ?? known, on => GameList.Set(GameList.Programs.Set(app.Target, on, sure ? known : null)));
         })));
     }
 
