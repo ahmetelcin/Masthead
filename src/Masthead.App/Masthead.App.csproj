@@ -7,7 +7,7 @@
     <AssemblyName>Masthead</AssemblyName>
     <RootNamespace>Masthead.App</RootNamespace>
     <StartupObject>Masthead.App.Program</StartupObject>
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <Product>Masthead</Product>
     <AssemblyTitle>Masthead</AssemblyTitle>
     <Company>Ahmet Elçin</Company>

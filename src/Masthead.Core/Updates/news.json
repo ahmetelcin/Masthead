@@ -1,20 +1,51 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "texts": {
     "en": {
-      "title": "A small fix for the settings",
+      "title": "Game mode in more games, and simpler menus",
       "items": [
-        { "glyph": "\uE713", "title": "The preview stays in its box", "text": "On the Menus page, pointing at another page no longer draws the old one over the buttons." }
+        { "glyph": "\uE7FC", "title": "Game mode in more games", "text": "Games in a window and games enlarged with Lossless Scaling are recognized too. Choose whether the island hides, stays simple or stays as it is, and turn the mode on or off yourself." },
+        { "glyph": "\uE9D9", "title": "Lighter during games", "text": "Limit the island to 60 or 30 frames during games; its shadow and blur go off too. Your usual quality comes back after the game." },
+        { "glyph": "\uE765", "title": "Shortcuts with one key", "text": "Show the counters with a single key such as Home; it only works in the game. For games that run as administrator, add the key helper under Settings > Games." },
+        { "glyph": "\uE916", "title": "Generated frames count too", "text": "The Performance plugin shows frames made by Lossless Scaling next to the game's own, such as 50 → 100. Update the plugin for it." },
+        { "glyph": "\uE80F", "title": "Simpler menus", "text": "Each plugin has one icon, and its pages are tabs under it. Pages no longer overlap or jump, and empty ones stay out of the way." },
+        { "glyph": "\uE713", "title": "Settings with less to search", "text": "Fewer sections, and rare choices open only when you ask for them. Settings now open on the island's screen." },
+        { "glyph": "\uEA8F", "title": "Notifications keep coming", "text": "Notifications could stop until Masthead was opened again. That no longer happens." },
+        { "glyph": "\uE73E", "title": "Many small fixes", "text": "App names and hints are no longer cut short, and you can look up the same city again." }
       ]
     },
     "tr": {
-      "title": "Ayarlar için küçük bir düzeltme",
+      "title": "Daha çok oyunda oyun modu ve daha sade menüler",
       "items": [
-        { "glyph": "\uE713", "title": "Önizleme kutusunda kalıyor", "text": "Menüler sayfasında başka bir sayfanın üstüne gelince eskisi artık düğmelerin üstüne taşmaz." }
+        { "glyph": "\uE7FC", "title": "Daha çok oyunda oyun modu", "text": "Pencerede oynanan ve Lossless Scaling'le büyütülen oyunlar da tanınır. Ada oyunda gizlensin mi, sade mi dursun, aynı mı kalsın, sen seç. Modu kendin de açıp kapatabilirsin." },
+        { "glyph": "\uE9D9", "title": "Oyunda daha hafif", "text": "Adayı oyun sırasında 60 veya 30 kareyle sınırla; gölgesi ve bulanıklığı da kapanır. Oyun bitince eski kalitesine döner." },
+        { "glyph": "\uE765", "title": "Tek tuşla kısayol", "text": "Sayaçları Home gibi tek bir tuşla aç; tuş yalnızca oyunda çalışır. Yönetici olarak çalışan oyunlar için Ayarlar > Oyun'dan tuş yardımcısını ekle." },
+        { "glyph": "\uE916", "title": "Üretilen kareler de sayılır", "text": "Performans eklentisi, Lossless Scaling'in ürettiği kareleri oyunun kendi karelerinin yanında gösterir, ör. 50 → 100. Bunun için eklentiyi güncelle." },
+        { "glyph": "\uE80F", "title": "Daha sade menüler", "text": "Her eklentinin tek simgesi var, sayfaları altında sekme olarak durur. Sayfalar üst üste binmez, zıplamaz; boş olanlar görünmez." },
+        { "glyph": "\uE713", "title": "Daha az karışık ayarlar", "text": "Bölümler azaldı, seyrek kullanılanlar sen isteyince açılır. Ayarlar artık adanın bulunduğu ekranda açılır." },
+        { "glyph": "\uEA8F", "title": "Bildirimler kesilmiyor", "text": "Bazen bildirimler, Masthead yeniden açılana kadar duruyordu. Artık durmuyor." },
+        { "glyph": "\uE73E", "title": "Birçok küçük düzeltme", "text": "Uygulama adları ve ipuçları kesilmiyor, aynı şehri yeniden arayabiliyorsun." }
       ]
     }
   },
   "older": [
+    {
+      "version": "1.0.6",
+      "texts": {
+        "en": {
+          "title": "A small fix for the settings",
+          "items": [
+            { "glyph": "\uE713", "title": "The preview stays in its box", "text": "On the Menus page, pointing at another page no longer draws the old one over the buttons." }
+          ]
+        },
+        "tr": {
+          "title": "Ayarlar için küçük bir düzeltme",
+          "items": [
+            { "glyph": "\uE713", "title": "Önizleme kutusunda kalıyor", "text": "Menüler sayfasında başka bir sayfanın üstüne gelince eskisi artık düğmelerin üstüne taşmaz." }
+          ]
+        }
+      }
+    },
     {
       "version": "1.0.5",
       "texts": {
