@@ -71,7 +71,7 @@ public sealed class PerformanceModule : IIslandModule
         while (true)
         {
             bool warns = context.IsOn("heat-warning"), overlay = context.IsOn("overlay"), report = context.IsOn("report");
-            bool playing = FollowGame(context.InGame && (overlay || report));
+            bool playing = FollowGame(context.InGame && (overlay || report), context.GameProcess);
             bool full = _open || playing || context.InGame && (overlay || warns) || overlay && !context.IsOn("overlay-in-game") || readings is null;
             if (full)
             {
@@ -140,9 +140,10 @@ public sealed class PerformanceModule : IIslandModule
 
     /// <summary>Öndeki oyunun karelerini dinler. Oyundan kısa süreliğine çıkılınca, oyun çizdikçe bırakmaz.</summary>
     /// <returns>Bir oyun dinleniyor.</returns>
-    private bool FollowGame(bool wanted)
+    /// <param name="known">Adanın tanıdığı oyunun süreci; pencerede de oynanıyor olabilir. Yoksa 0.</param>
+    private bool FollowGame(bool wanted, uint known)
     {
-        if (wanted && GameWindow.Find(anywhere: !_frames.IsRunning) is var (process, name))
+        if (wanted && (GameWindow.Of(known) ?? GameWindow.Find(anywhere: !_frames.IsRunning)) is var (process, name))
         {
             _frames.Watch(process);
             _game = name;

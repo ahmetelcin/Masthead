@@ -57,7 +57,7 @@
       "note": "Kills, headshots and damage.", "notes": { "tr": "Öldürme, kafadan vuruş ve hasar." } },
     { "id": "overlay", "group": "overlay", "name": "Show over the game", "names": { "tr": "Oyunun üstünde göster" },
       "note": "The lines turned on under Match, Bomb and You, on the game's screen or another one.", "notes": { "tr": "Maç, Bomba ve Oyuncun bölümünde açık olan satırlar, oyunun ekranında veya başka ekranda." }, "default": false },
-    { "id": "overlay-in-game", "group": "overlay", "name": "Only while the game is full screen", "names": { "tr": "Yalnızca oyun tam ekranken" } },
+    { "id": "overlay-in-game", "group": "overlay", "name": "Only during games", "names": { "tr": "Yalnızca oyun sırasında" } },
     { "id": "waiting", "group": "page", "name": "Show the page outside matches", "names": { "tr": "Maç yokken sayfayı göster" },
       "note": "Turn it on to remove the connection from that page.", "notes": { "tr": "Bağlantıyı kaldırmak için aç; düğmesi o sayfadadır." }, "default": false },
     { "id": "history", "group": "history", "name": "Keep a match history", "names": { "tr": "Maç geçmişi tut" },

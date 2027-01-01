@@ -18,8 +18,8 @@ public class ControlsTests
     [Fact]
     public void Everything_fits_the_island_limits()
     {
-        var content = ContentRules.Normalize(ControlsContent.Build(new(true, false, false, 70, ControlsContent.Wifi)))!;
-        Assert.Equal(6, content.Actions!.Count);
+        var content = ContentRules.Normalize(ControlsContent.Build(new(true, false, false, 70, ControlsContent.Wifi) { Game = true }))!;
+        Assert.Equal(7, content.Actions!.Count);
         Assert.Equal(["Kapat?", "Bluetooth", "Mikrofon"], content.Actions.Take(3).Select(a => a.Label));
         Assert.Equal([true, false, false], content.Actions.Take(3).Select(a => a.Selected));
         Assert.Equal(0.7, content.Sliders![0].Value);

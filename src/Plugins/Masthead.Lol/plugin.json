@@ -53,7 +53,7 @@
       "note": "While you are dead.", "notes": { "tr": "Ölüyken." } },
     { "id": "overlay", "group": "overlay", "name": "Show over the game", "names": { "tr": "Oyunun üstünde göster" },
       "note": "The lines turned on under Match and You, on the game's screen or another one.", "notes": { "tr": "Maç ve Oyuncun bölümünde açık olan satırlar, oyunun ekranında veya başka ekranda." }, "default": false },
-    { "id": "overlay-in-game", "group": "overlay", "name": "Only while the game is full screen", "names": { "tr": "Yalnızca oyun tam ekranken" } },
+    { "id": "overlay-in-game", "group": "overlay", "name": "Only during games", "names": { "tr": "Yalnızca oyun sırasında" } },
     { "id": "history", "group": "history", "name": "Keep match history", "names": { "tr": "Maç geçmişini tut" },
       "note": "Your last 20 matches, only on this PC. When off, nothing is saved or shown.", "notes": { "tr": "Son 20 maçın, yalnızca bu bilgisayarda. Kapalıyken kaydedilmez ve gösterilmez." } },
     { "id": "waiting", "group": "page", "name": "Show the page outside matches", "names": { "tr": "Maç yokken sayfayı göster" }, "default": false }

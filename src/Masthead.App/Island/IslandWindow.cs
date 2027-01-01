@@ -168,6 +168,18 @@ public sealed class IslandWindow : Window
         PassClicks();
     }
 
+    private bool _uncaptured;
+
+    /// <summary>Oyunu büyüten program ekranı kopyalar; ada o görüntüye girerse büyütülmüş hâli ikinci kez, başka yerde görünürdü.</summary>
+    public void SetUncaptured(bool on)
+    {
+        if (_uncaptured == on)
+            return;
+        _uncaptured = on;
+        foreach (nint window in new[] { new WindowInteropHelper(this).Handle, _shadow.Handle, _glass.Handle })
+            NativeMethods.SetUncaptured(window, on);
+    }
+
     private void PassClicks()
     {
         nint handle = new WindowInteropHelper(this).Handle;

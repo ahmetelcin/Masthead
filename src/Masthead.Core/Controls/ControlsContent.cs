@@ -6,7 +6,11 @@ namespace Masthead.Core.Controls;
 /// <summary>Düğmelerin durumu; bilgisayarda olmayan denetim <c>null</c>.</summary>
 /// <param name="Brightness">Laptop ekranının yüzdesi.</param>
 /// <param name="Confirm">Kapatmak için ikinci kez basılması beklenen düğme.</param>
-public sealed record ControlsState(bool? Wifi = null, bool? Bluetooth = null, bool? Microphone = null, int? Brightness = null, string? Confirm = null);
+public sealed record ControlsState(bool? Wifi = null, bool? Bluetooth = null, bool? Microphone = null, int? Brightness = null, string? Confirm = null)
+{
+    /// <summary>Oyun modu açık.</summary>
+    public bool? Game { get; init; }
+}
 
 /// <param name="Name">Windows'un verdiği ad.</param>
 public sealed record OutputDevice(string Id, string Name, bool Selected);
@@ -15,7 +19,7 @@ public sealed record OutputDevice(string Id, string Name, bool Selected);
 public static class ControlsContent
 {
     public const string ModuleId = "controls", ContentId = "quick", OutputsId = "outputs";
-    public const string Wifi = "wifi", Bluetooth = "bluetooth", Microphone = "microphone", Output = "output", Capture = "capture", Lock = "lock", Brightness = "brightness";
+    public const string Wifi = "wifi", Bluetooth = "bluetooth", Microphone = "microphone", Output = "output", Capture = "capture", Lock = "lock", Game = "game", Brightness = "brightness";
     private const string OutputPrefix = "out:";
 
     public static ContentKey Page { get; } = new(ModuleId, ContentId);
@@ -29,6 +33,7 @@ public static class ControlsContent
         Toggle(Wifi, "Wi-Fi", state.Wifi, "\uE701", "\uEB5E");
         Toggle(Bluetooth, "Bluetooth", state.Bluetooth, "\uE702", "\uE702");
         Toggle(Microphone, Texts.Get("controls.microphone"), state.Microphone, "\uE720", "\uF781");
+        Toggle(Game, Texts.Get("controls.game"), state.Game, "\uE7FC", "\uE7FC");
         actions.Add(new(Output, Texts.Get("controls.output"), new("\uE7F5")));
         actions.Add(new(Capture, Texts.Get("controls.capture"), new("\uE7A8")));
         actions.Add(new(Lock, Texts.Get("controls.lock"), new("\uE72E")));

@@ -119,6 +119,34 @@ internal static partial class NativeMethods
     private static unsafe partial int GetClassNameW(nint hwnd, char* buffer, int length);
 
     [LibraryImport("user32.dll")]
+    private static unsafe partial int GetWindowTextW(nint hwnd, char* buffer, int length);
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FindWindowEx(nint parent, nint after, string? className, string? title);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetClientRect(nint hwnd, out PixelRect rect);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ClientToScreen(nint hwnd, ref (int X, int Y) at);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
+
+    /// <summary>Pencere ekran görüntüsünde ve ekranı yakalayan programlarda görünmez; kullanıcı görmeye devam eder.</summary>
+    public static void SetUncaptured(nint hwnd, bool on) => SetWindowDisplayAffinity(hwnd, on ? 0x11u : 0);
+
+    /// <summary>Pencerenin başlığı ve çerçevesi dışındaki yeri, ekran konumuyla.</summary>
+    public static PixelRect? ClientArea(nint hwnd)
+    {
+        (int X, int Y) at = default;
+        return GetClientRect(hwnd, out var size) && ClientToScreen(hwnd, ref at) ? new PixelRect(at.X, at.Y, at.X + size.Width, at.Y + size.Height) : null;
+    }
+
+    [LibraryImport("user32.dll")]
     private static partial nint MonitorFromWindow(nint hwnd, uint flags);
 
     [LibraryImport("dwmapi.dll")]
@@ -135,6 +163,13 @@ internal static partial class NativeMethods
     {
         char* buffer = stackalloc char[256];
         return new string(buffer, 0, GetClassNameW(hwnd, buffer, 256));
+    }
+
+    /// <summary>Windows'un sakladığı ad okunur; program yanıt vermese de beklenmez.</summary>
+    public static unsafe string GetTitle(nint hwnd)
+    {
+        char* buffer = stackalloc char[256];
+        return new string(buffer, 0, GetWindowTextW(hwnd, buffer, 256));
     }
 
     public static string ProcessName(nint hwnd)

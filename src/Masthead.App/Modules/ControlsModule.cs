@@ -8,9 +8,10 @@ using Windows.Devices.Radios;
 
 namespace Masthead.App.Modules;
 
-/// <summary>Wi-Fi, Bluetooth, mikrofon, parlaklık, ses çıkışı, ekran görüntüsü ve kilit. Yalnızca kullanıcı basınca değiştirir.</summary>
+/// <summary>Wi-Fi, Bluetooth, mikrofon, oyun modu, parlaklık, ses çıkışı, ekran görüntüsü ve kilit. Yalnızca kullanıcı basınca değiştirir.</summary>
+/// <param name="game">Oyun modu; okumak her thread'den, değiştirmek arayüz thread'ine bırakılarak.</param>
 /// <param name="closePanel">Açık ada ekran görüntüsüne girmesin.</param>
-internal sealed partial class ControlsModule(Microphones microphones, Action closePanel) : IIslandModule
+internal sealed partial class ControlsModule(Microphones microphones, GameModeSwitch game, Action closePanel) : IIslandModule
 {
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(2), ConfirmTime = TimeSpan.FromSeconds(4), CloseTime = TimeSpan.FromMilliseconds(450);
 
@@ -33,6 +34,7 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
         if (LaptopBrightness.CanSet)
             _brightness = new LaptopBrightness(level => { _level = level; Wake(); });
         microphones.Changed += Wake;
+        game.Changed += Wake;
         while (true)
         {
             if (_newRadios)
@@ -52,7 +54,7 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
         {
             if (_confirm is not null && Stopwatch.GetElapsedTime(_confirmAt) > ConfirmTime)
                 _confirm = null;
-            var state = new ControlsState(IsOn(RadioKind.WiFi), IsOn(RadioKind.Bluetooth), ReadMicrophone(), _brightness is null ? null : _level, _confirm);
+            var state = new ControlsState(IsOn(RadioKind.WiFi), IsOn(RadioKind.Bluetooth), ReadMicrophone(), _brightness is null ? null : _level, _confirm) { Game = game.IsOn };
             if (state == _shown)
                 return;
             _shown = state;
@@ -122,6 +124,9 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
                 case ControlsContent.Microphone:
                     microphones.Set(mute: _shown?.Microphone == true);
                     break;
+                case ControlsContent.Game:
+                    game.Toggle();
+                    break;
                 case ControlsContent.Output:
                     _outputs = !_outputs;
                     ShowOutputs();
@@ -190,6 +195,7 @@ internal sealed partial class ControlsModule(Microphones microphones, Action clo
     public ValueTask DisposeAsync()
     {
         microphones.Changed -= Wake;
+        game.Changed -= Wake;
         _brightness?.Dispose();
         return ValueTask.CompletedTask;
     }

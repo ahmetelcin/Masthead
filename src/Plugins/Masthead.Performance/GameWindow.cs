@@ -93,6 +93,14 @@ internal static partial class GameWindow
         if (r.Left > screen.Left || r.Top > screen.Top || r.Right < screen.Right || r.Bottom < screen.Bottom)
             return null;
         _ = GetWindowThreadProcessId(window, out uint process);
+        return Of(process);
+    }
+
+    /// <returns>Süreç kapanmışsa veya oyun olamayacak bir programsa <c>null</c>.</returns>
+    public static (uint Process, string Name)? Of(uint process)
+    {
+        if (process == 0)
+            return null;
         try
         {
             using var program = Process.GetProcessById((int)process);

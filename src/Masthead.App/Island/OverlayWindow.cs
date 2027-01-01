@@ -50,6 +50,14 @@ internal sealed class OverlayWindow : Window
     }
 
     private PixelRect _target;
+    private bool _uncaptured;
+
+    /// <summary>Oyunu büyüten programın görüntüsüne girmez.</summary>
+    public void SetUncaptured(bool on)
+    {
+        if (_uncaptured != on)
+            NativeMethods.SetUncaptured(_handle, _uncaptured = on);
+    }
 
     /// <summary>Temanın rengi; oyunun üstünde okunsun diye hiçbir temada tam saydam olmaz.</summary>
     public void Paint()
@@ -176,7 +184,7 @@ internal sealed class Overlays
     public Overlays(IslandScreens screens, Func<ContentKey, OverlayPlace> place)
     {
         (_screens, _place) = (screens, place);
-        screens.BlockedChanged += _ => Arrange();
+        screens.PlayChanged += Arrange;
         screens.AvailableChanged += Arrange;
         Looks.Changed += () =>
         {
@@ -218,7 +226,7 @@ internal sealed class Overlays
         foreach (var (id, (key, overlay, open)) in _shown.ToArray())
         {
             var place = _place(key);
-            if (_hidden || overlay.OnlyInGame && !_screens.AnyBlocked || place.Pick(_screens.Available, _screens.Blocked, _screens.HomeId) is not { } screen)
+            if (_hidden || overlay.OnlyInGame && !_screens.Play.IsPlaying || place.Pick(_screens.Available, _screens.Playing, _screens.HomeId) is not { } screen)
             {
                 open?.Hide();
                 continue;
@@ -236,12 +244,16 @@ internal sealed class Overlays
         {
             var (screen, position) = group.Key;
             var windows = group.Select(p => p.Window).ToArray();
-            // Oyun yokken görev çubuğunun üstüne binmez.
-            var area = _screens.IsBlocked(screen) ? screen.Bounds : screen.Work ?? screen.Bounds;
+            // Oyun yokken görev çubuğunun üstüne binmez; pencerede oynanan oyunda onun içinde durur.
+            var app = _screens.Play.Apps.GetValueOrDefault(screen.Id);
+            var area = app is { Full: true } ? screen.Bounds : app?.Window is { } window ? window : screen.Work ?? screen.Bounds;
             var targets = OverlayPlace.Stack(area, position, [.. windows.Select(w => w.Measure(screen.Scale))],
                 Pixels(Margin), Pixels(Gap), Pixels(IslandTop));
             for (int i = 0; i < windows.Length; i++)
+            {
+                windows[i].SetUncaptured(app is { Scaled: true });
                 windows[i].Place(targets[i]);
+            }
             int Pixels(double size) => (int)Math.Round(size * screen.Scale);
         }
     }

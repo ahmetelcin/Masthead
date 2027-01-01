@@ -72,8 +72,13 @@ internal sealed class IslandController : IDisposable
 
     private void Apply(IslandSnapshot snapshot)
     {
-        if (_screens.IsBlocked(Screen))
+        var island = _screens.IslandOn(Screen);
+        if (_screens.IsAnnouncing(Screen))
+            snapshot = snapshot.InGame(new()); // Oyun moduna geçildiğini yazar, sonra gizlenir.
+        else if (island == GameIsland.Hidden)
             snapshot = snapshot.InGame(_state.GameOptions);
+        else if (island == GameIsland.Slim)
+            snapshot = snapshot.Slim(_state.GameOptions);
         else if (_screens.IsExtra(this))
             snapshot = snapshot.InGame(new()); // Oyun kapandı; öteki ekrandaki ada birazdan buraya döner.
         else if (_screens.Active != this && snapshot.Elsewhere is { } closed)
@@ -83,7 +88,8 @@ internal sealed class IslandController : IDisposable
         if (_screens.IsCovered(Screen) && _state.Lyrics.Mode == LyricsMode.WhenClear && snapshot.ClosedLyrics is not null)
             snapshot = snapshot with { ClosedLyrics = null };
         // Oyunun üstünde görünen hap fareyi ve tıklamayı oyundan almaz.
-        Window.SetPassive(_screens.IsBlocked(Screen));
+        Window.SetPassive(island != GameIsland.Normal);
+        Window.SetUncaptured(_screens.IsScaled(Screen));
         Window.Apply(snapshot);
     }
 

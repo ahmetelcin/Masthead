@@ -2,25 +2,32 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using Masthead.App.Island;
 using Masthead.App.Modules;
 using Masthead.Core.Languages;
 using Masthead.Core.State;
 
 namespace Masthead.App.Tray;
 
-public sealed class TrayIcon : IDisposable
+internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu;
 
-    public TrayIcon(IslandStateMachine state, TestModule test, Action openSettings, Action exit)
+    public TrayIcon(IslandStateMachine state, IslandScreens screens, TestModule test, Action openSettings, Action exit)
     {
         var show = new ToolStripMenuItem(Texts.Get("general.show"), null,
             (_, _) => state.SetHidden(HideReasons.User, !state.Hidden.HasFlag(HideReasons.User)));
+        // Ada oyunda gizliyken de ulaşılabilen yer.
+        var game = new ToolStripMenuItem(Texts.Get("game.mode"), null, (_, _) => screens.ToggleGame());
         _menu = new ContextMenuStrip();
-        _menu.Items.AddRange([show, new ToolStripMenuItem(Texts.Get("menu.settings"), null, (_, _) => openSettings()), new ToolStripSeparator(),
+        _menu.Items.AddRange([show, game, new ToolStripMenuItem(Texts.Get("menu.settings"), null, (_, _) => openSettings()), new ToolStripSeparator(),
             new ToolStripMenuItem(Texts.Get("tray.exit"), null, (_, _) => exit())]);
-        _menu.Opening += (_, _) => show.Checked = !state.Hidden.HasFlag(HideReasons.User);
+        _menu.Opening += (_, _) =>
+        {
+            show.Checked = !state.Hidden.HasFlag(HideReasons.User);
+            game.Checked = screens.Play.IsOn(state.GameOptions);
+        };
         AddTests(state, test);
 
         _icon = new NotifyIcon { Icon = DrawIcon(), Text = "Masthead", ContextMenuStrip = _menu, Visible = true };
@@ -42,7 +49,7 @@ public sealed class TrayIcon : IDisposable
         tests.DropDownItems.Add("Volume channels", null, (_, _) => test.ShowMixer());
         tests.DropDownItems.Add("Merge", null, (_, _) => test.Merge());
         tests.DropDownItems.Add("Open or close the island", null, (_, _) => state.TogglePinned());
-        _menu.Items.Insert(2, tests);
+        _menu.Items.Insert(3, tests);
     }
 
     /// <summary>Açık ve koyu görev çubuğunda seçilebilen, beyaz çerçeveli siyah hap.</summary>

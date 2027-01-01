@@ -14,6 +14,7 @@ using Masthead.App.Island;
 using Masthead.App.Logging;
 using Masthead.App.Modules;
 using Masthead.App.Platform;
+using Masthead.Core.Apps;
 using Masthead.App.Updates;
 using Masthead.Core.Calendar;
 using Masthead.Core.Clipboard;
@@ -56,7 +57,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly GoogleAccount _google;
     private readonly WeatherCity _city;
     private readonly LanguageOption _language;
-    private readonly HotKey _hotKey;
+    private readonly HotKey _hotKey, _gameKey;
     private readonly IslandScreens _screens;
     private readonly ClipOptions _clips;
     private readonly Updater _updater;
@@ -71,14 +72,14 @@ internal sealed partial class SettingsWindow : Window
     private readonly ContentControl _parts = new() { Focusable = false };
     private readonly double _width;
     private Section _section;
-    private bool _choosingPrograms;
+    private bool _choosingPrograms, _choosingGames;
     /// <summary>Pencereyi kapatıp yeniden açar.</summary>
     private readonly Action _reopen;
     private IslandTint? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, IslandScreens screens, ClipOptions clips, PinOptions pins, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, HotKey gameKey, IslandScreens screens, ClipOptions clips, PinOptions pins, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen, _store) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, updater, crash, openPage, setup, reopen, store);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _gameKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen, _store) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, screens, clips, updater, crash, openPage, setup, reopen, store);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -176,6 +177,8 @@ internal sealed partial class SettingsWindow : Window
             _autoStart?.IsChecked = AutoStart.IsEnabled;
             if (_choosingPrograms)
                 RebuildSoon(ClipPage); // Listeye eklemek için programı şimdi açmış olabilir.
+            if (_choosingGames)
+                RebuildSoon(GamePage);
         };
         state.Changed += SetColor;
         state.Changed += ShowHidden;
@@ -546,7 +549,8 @@ internal sealed partial class SettingsWindow : Window
                         Rebuild();
                 }) { Note = Texts.Get("game.onlyThereNote") },
             ]));
-        return Stack(
+        // "Her zamanki gibi" seçiliyken ada zaten her şeyi gösterir; "Sade" yerinden ayrılmaz.
+        var over = game.Island == GameIsland.Normal ? new StackPanel() : Stack(
             Heading(Texts.Get("game.over")),
             Tiles(3,
             [
@@ -554,15 +558,57 @@ internal sealed partial class SettingsWindow : Window
                 new SettingsTile(Texts.Get("game.brightness"), "\uE706", game.Brightness, on => _state.SetGameOptions(_state.GameOptions with { Brightness = on })),
                 new SettingsTile(Texts.Get("game.notices"), "\uEA8F", game.Messages, on => _state.SetGameOptions(_state.GameOptions with { Messages = on })),
             ]),
-            Note(Texts.Get("game.note")),
-            // Tek ekranda seçecek bir şey yok.
-            _screens.Available.Count > 1 ? screens : new StackPanel(),
+            Note(Texts.Get("game.note")));
+        void SetIsland(GameIsland island)
+        {
+            _state.SetGameOptions(_state.GameOptions with { Island = island });
+            Rebuild();
+        }
+        return Stack(
+            Tiles(2,
+            [
+                new SettingsTile(Texts.Get("game.auto"), "\uE7FC", game.Auto, on => _state.SetGameOptions(_state.GameOptions with { Auto = on })),
+                new SettingsTile(Texts.Get("game.announce"), "\uE8BD", game.Announce, on => _state.SetGameOptions(_state.GameOptions with { Announce = on })),
+            ]),
+            Note(Texts.Get("game.autoNote")),
+            Games(),
+            Heading(Texts.Get("game.island")),
+            Chips(Texts.Get("game.island"), [(GameIsland.Hidden, Texts.Get("game.hidden")), (GameIsland.Slim, Texts.Get("game.slim")), (GameIsland.Normal, Texts.Get("game.normal"))], game.Island, SetIsland),
+            Note(Texts.Get($"game.{game.Island}Note")),
+            over,
+            // Tek ekranda seçecek bir şey yok; ada yalnızca gizlenecekse öteki ekrana geçer.
+            _screens.Available.Count > 1 && game.Island == GameIsland.Hidden ? screens : new StackPanel(),
             Heading(Texts.Get("game.background")),
             Tiles(1,
             [
                 new SettingsTile(Texts.Get("game.quiet"), "\uE708", game.Quiet, on => _state.SetGameOptions(_state.GameOptions with { Quiet = on }))
                     { Note = Texts.Get("game.quietNote") },
-            ]));
+            ]),
+            Heading(Texts.Get("game.shortcut")),
+            new ShortcutField(_gameKey, Texts.Get("game.shortcut"), Texts.Get("game.shortcutNote")));
+    }
+
+    /// <summary>Açık programlardan hangileri oyun? Yanlış bilinen burada düzeltilir.</summary>
+    private UIElement Games()
+    {
+        if (!_choosingGames)
+        {
+            return TextButton(Texts.Get("game.choose"), () =>
+            {
+                _choosingGames = true;
+                Rebuild();
+            });
+        }
+        var programs = GameList.Programs;
+        var open = InstalledApps.Running();
+        // Kullanıcının seçtikleri kapalıyken de listede kalır.
+        var chosen = programs.Games.Concat(programs.Others).Where(p => open.All(a => !a.Target.Equals(p, StringComparison.OrdinalIgnoreCase)))
+            .Select(p => new AppPin(Path.GetFileNameWithoutExtension(p), p));
+        return Stack(Note(Texts.Get("game.chooseNote")), Tiles(3, open.Concat(chosen).Select(app =>
+        {
+            bool known = GameList.IsKnown(app.Target, full: true);
+            return new SettingsTile(app.Name, null, programs.Choice(app.Target) ?? known, on => GameList.Set(GameList.Programs.Set(app.Target, on, known)));
+        })));
     }
 
     private static StackPanel MotionSection() => Stack(

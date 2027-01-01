@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
+using Masthead.Core.State;
 using Microsoft.Win32;
 
 namespace Masthead.App.Platform;
@@ -11,38 +13,56 @@ internal static unsafe partial class GameList
     private const string Games = @"System\GameConfigStore\Children", PathValue = "MatchedExeFullPath";
     private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
-    /// <summary>Son bakılan program; Windows oyunu ilk açılışta biraz geç tanıyabildiği için "oyun değil" yanıtı saklanmaz.</summary>
-    private static string? _known;
+    /// <summary>Windows oyunu ilk açılışta biraz geç tanıyabilir; liste bundan uzun saklanmaz.</summary>
+    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(3);
 
-    public static bool Contains(nint hwnd)
+    private static HashSet<string> _listed = [];
+    private static long _readAt;
+
+    /// <summary>Kullanıcının seçtikleri; Windows'un listesinden önce gelir.</summary>
+    public static GamePrograms Programs { get; private set; } = GamePrograms.None;
+
+    /// <summary>Arayüz thread'inde gelir.</summary>
+    public static event Action? Changed;
+
+    public static void Set(GamePrograms programs)
     {
-        if (ProgramPath(hwnd) is not { } path)
-            return false;
-        if (path.Equals(_known, StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (!path.Contains(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) && !IsListed(path))
-            return false;
-        _known = path;
-        return true;
+        Programs = programs;
+        Changed?.Invoke();
     }
+
+    /// <param name="full">Ekranı kaplıyor.</param>
+    public static bool Contains(nint hwnd, bool full) => ProgramPath(hwnd) is { } path && (Programs.Choice(path) ?? IsKnown(path, full));
+
+    /// <summary>Kullanıcının seçimi olmadan oyun sayılır mıydı?</summary>
+    public static bool IsKnown(string path, bool full) =>
+        !GameRule.IsTool(path) && (full && GameRule.IsInSteam(path) || IsListed(path));
 
     private static bool IsListed(string path)
     {
+        if (_readAt == 0 || Stopwatch.GetElapsedTime(_readAt) > Fresh)
+            (_listed, _readAt) = (ReadList(), Stopwatch.GetTimestamp());
+        return _listed.Contains(path);
+    }
+
+    private static HashSet<string> ReadList()
+    {
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             using var games = Registry.CurrentUser.OpenSubKey(Games);
             foreach (string name in games?.GetSubKeyNames() ?? [])
             {
                 using var game = games!.OpenSubKey(name);
-                if (path.Equals(game?.GetValue(PathValue) as string, StringComparison.OrdinalIgnoreCase))
-                    return true;
+                if (game?.GetValue(PathValue) is string path)
+                    found.Add(path);
             }
         }
         catch (Exception e) when (e is IOException or SecurityException or UnauthorizedAccessException)
         {
             // Liste okunamıyorsa yalnızca pencerenin biçimine bakılır.
         }
-        return false;
+        return found;
     }
 
     /// <summary>Yönetici olarak çalışan ve hile korumalı oyunlarda da çalışan en dar yetkiyle okunur.</summary>

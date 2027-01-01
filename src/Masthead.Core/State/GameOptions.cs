@@ -11,6 +11,15 @@ public sealed record GameOptions(bool Volume = false, bool Messages = false, boo
     /// <summary>Oyun adanın durduğu ekrandaysa bunlar yalnızca orada görünür, öteki ekrandaki ada göstermez.</summary>
     public bool OnlyThere { get; init; }
 
+    /// <summary>Oyun açılınca oyun modu kendiliğinden açılır.</summary>
+    public bool Auto { get; init; } = true;
+
+    /// <summary>Oyun modunda ada, oyunun ekranında nasıl durur?</summary>
+    public GameIsland Island { get; init; }
+
+    /// <summary>Oyun moduna geçilince kısaca yazar.</summary>
+    public bool Announce { get; init; } = true;
+
     /// <summary>Acelesi olmayan ağ işleri oyun bitene kadar bekler, yoklamalar seyrekleşir.</summary>
     public bool Quiet { get; init; } = true;
 
@@ -19,6 +28,7 @@ public sealed record GameOptions(bool Volume = false, bool Messages = false, boo
 
     public bool Shows(NotificationEntry notice) => notice switch
     {
+        { Key.ModuleId: GameNotice.ModuleId } => Announce,
         { Transient: false } => Messages && notice.Key.ModuleId is MessageModule or TestModule,
         { Key: { ModuleId: IndicatorContent.ModuleId, ContentId: IndicatorContent.BrightnessId } } => Brightness,
         _ => Volume && notice.Key.ModuleId is VolumeModule or SonarModule or TestModule,

@@ -13,7 +13,7 @@ internal sealed class IslandScreens
     /// Fare bu arayla iki kez aynı yeni ekranda görülürse ada oraya geçer; yoldan geçerken oynamaz.
     /// "Anında" seçiliyken bir kez yeter. Oyun açıkken daha seyrek bakılır.
     /// </summary>
-    private TimeSpan FollowCheck => TimeSpan.FromMilliseconds((Choice.Speed, AnyBlocked) switch
+    private TimeSpan FollowCheck => TimeSpan.FromMilliseconds((Choice.Speed, Play.IsPlaying) switch
     {
         (FollowSpeed.Calm, false) => 80, (FollowSpeed.Calm, true) => 250,
         (FollowSpeed.Fast, false) => 40, (FollowSpeed.Fast, true) => 90,
@@ -29,7 +29,11 @@ internal sealed class IslandScreens
     private readonly DispatcherTimer _follow = new(DispatcherPriority.Background);
     /// <summary>Tam ekran, ada o ekranda olmasa da izlenir: ada oraya ne zaman dönebileceğini bilsin.</summary>
     private readonly Dictionary<string, Watch> _watches = [];
+    /// <summary>Adanın gizlendiği ekranlar.</summary>
     private readonly HashSet<string> _blocked = [], _covered = [];
+    /// <summary>Oyun moduna geçildiğini yazan ekran; ada orada yazı bitince gizlenir.</summary>
+    private string? _announcing;
+    private readonly DispatcherTimer _announced = new() { Interval = GameNotice.Time };
     private string? _next;
     /// <summary>Oyun olmasa adanın duracağı ekran.</summary>
     private string? _home;
@@ -49,6 +53,13 @@ internal sealed class IslandScreens
         (_state, Choice, _create, _read, _mouse, _testing, _watch) = (state, choice, create, read, mouse, testing, watch);
         _follow.Interval = FollowCheck;
         _follow.Tick += (_, _) => Follow();
+        _announced.Tick += (_, _) =>
+        {
+            _announced.Stop();
+            _announcing = null;
+            _state.Remove(GameNotice.Build(on: true, null).Key);
+            Reconsider();
+        };
         _ = new IslandTimers(state);
         Available = read();
         // Ekran hiç yoksa (ör. uyanırken) pencere yine kurulur; ekran gelince yerine geçer.
@@ -56,7 +67,16 @@ internal sealed class IslandScreens
         Active = Add(picked.Count > 0 ? picked[0] : new ScreenInfo("", 0, 0, new(0, 0, 1920, 1080), 1, true));
         Active.Window.DisplayChanged += Arrange;
         Arrange();
-        state.GameOptionsChanged += Arrange;
+        state.GameOptionsChanged += () =>
+        {
+            FindBlocked();
+            Arrange();
+        };
+        GameList.Changed += () =>
+        {
+            foreach (var screen in _watches.Values)
+                screen.Watcher?.Refresh();
+        };
     }
 
     public ScreenChoice Choice { get; private set; }
@@ -110,17 +130,23 @@ internal sealed class IslandScreens
         island.Refresh();
     }
 
-    /// <summary>Bu ekranda tam ekran bir pencere var.</summary>
-    public bool IsBlocked(ScreenInfo screen) => _blocked.Contains(screen.Id);
+    public GamePlay Play { get; } = new();
 
-    /// <summary>Tam ekran pencere olan ekranların kimlikleri.</summary>
-    public IReadOnlySet<string> Blocked => _blocked;
+    /// <summary>Tam ekran program veya oyun olan ekranların kimlikleri.</summary>
+    public IReadOnlySet<string> Playing => Play.Apps.Keys.ToHashSet();
+
+    /// <summary>Oyun yüzünden ada bu ekranda nasıl durmalı?</summary>
+    public GameIsland IslandOn(ScreenInfo screen) => Play.Island(screen.Id, _state.GameOptions);
+
+    public bool IsAnnouncing(ScreenInfo screen) => _announcing == screen.Id;
+
+    /// <summary>Bu ekranda başka bir program oyunu büyütüyor.</summary>
+    public bool IsScaled(ScreenInfo screen) => Play.Apps.GetValueOrDefault(screen.Id) is { Scaled: true };
+
+    private bool IsBlocked(ScreenInfo screen) => _blocked.Contains(screen.Id);
 
     /// <summary>Oyun olmasa adanın duracağı ekran.</summary>
     public string? HomeId => _home;
-
-    /// <summary>Herhangi bir ekranda tam ekran bir pencere var.</summary>
-    public bool AnyBlocked => _blocked.Count > 0;
 
     /// <summary>Ada oyun yüzünden öteki ekrana geçti; bu, oyunun ekranında bildirim için kalandır.</summary>
     public bool IsExtra(IslandController island) => _islands.IndexOf(island) >= _picked;
@@ -131,14 +157,64 @@ internal sealed class IslandScreens
     /// <summary>Bu ekranda kapalı adanın çevresinde bir pencere var.</summary>
     public bool IsCovered(ScreenInfo screen) => _covered.Contains(screen.Id);
 
-    /// <summary>Bir ekranda tam ekran pencere açıldı veya kapandı.</summary>
-    internal void SetBlocked(string id, bool blocked)
+    /// <summary>Bir ekranda tam ekran program veya oyun açıldı, değişti veya kapandı.</summary>
+    internal void SetApp(string id, ScreenApp? app)
     {
-        if (!(blocked ? _blocked.Add(id) : _blocked.Remove(id)))
+        var before = Play.Apps.GetValueOrDefault(id);
+        if (!Play.Set(id, app))
             return;
-        if (blocked && Active.Screen.Id == id)
+        if (before is not null && app is not null && app with { Window = before.Window } == before)
+        {
+            PlayChanged?.Invoke();
+            return;
+        }
+        if (Play.Tells(app, _state.GameOptions))
+            Announce(id, on: true, app!.Game);
+        Reconsider();
+    }
+
+    /// <summary>Kullanıcı oyun modunu açtı veya kapattı.</summary>
+    public void ToggleGame()
+    {
+        // Oyun yokken ada o an durduğu ekranda sayılır.
+        string screen = Play.Apps.FirstOrDefault(a => a.Value.Game is not null).Key ?? Home()?.Id ?? Main.Screen.Id;
+        bool on = Play.Toggle(_state.GameOptions, screen);
+        Announce(screen, on, Play.Game?.Game);
+        Reconsider();
+    }
+
+    /// <summary>Gizlenecek ada önce nedenini yazar. Oyunun ekranında ada yoksa yazı adanın durduğu yerde çıkar.</summary>
+    private void Announce(string id, bool on, string? game)
+    {
+        _announced.Stop();
+        _announcing = null;
+        if (on && Play.Island(id, _state.GameOptions) == GameIsland.Hidden && _islands.Exists(i => i.Screen.Id == id && !IsExtra(i)) && !_blocked.Contains(id))
+        {
+            _announcing = id;
+            _announced.Start();
+        }
+        // Açık adada kısa yazı görünmez.
+        if (on && Active.Screen.Id == id && Play.Island(id, _state.GameOptions) != GameIsland.Normal)
             _state.Close();
-        if (blocked && _state.GameOptions.OnlyThere && Home()?.Id == id)
+        _state.Notify(GameNotice.Build(on, game), transient: true);
+    }
+
+    /// <returns>Adanın yeni gizlendiği ekranlar.</returns>
+    private string[] FindBlocked()
+    {
+        string[] hidden = [.. Available.Select(s => s.Id).Where(id => id != _announcing && Play.Island(id, _state.GameOptions) == GameIsland.Hidden)];
+        string[] added = [.. hidden.Where(id => !_blocked.Contains(id))];
+        _blocked.Clear();
+        _blocked.UnionWith(hidden);
+        return added;
+    }
+
+    private void Reconsider()
+    {
+        string[] added = FindBlocked();
+        if (added.Contains(Active.Screen.Id) || IslandOn(Active.Screen) == GameIsland.Slim && _state.Current.Mode == IslandMode.Expanded)
+            _state.Close();
+        if (_state.GameOptions.OnlyThere && Home()?.Id is { } home && added.Contains(home))
         {
             Arrange();
             return;
@@ -160,14 +236,14 @@ internal sealed class IslandScreens
             UpdateHidden();
     }
 
-    /// <summary>Bir ekranda tam ekran program var veya artık yok.</summary>
-    public event Action<bool>? BlockedChanged;
+    /// <summary>Oynanan oyun, tam ekran program veya oyun modu değişti.</summary>
+    public event Action? PlayChanged;
 
     /// <summary>Bir ekrandaki tam ekran pencere öteki ekrandaki adayı etkilemez.</summary>
     private void UpdateHidden()
     {
         _state.SetCovered(_islands.Take(_picked).All(i => IsCovered(i.Screen)));
-        BlockedChanged?.Invoke(AnyBlocked);
+        PlayChanged?.Invoke();
         var check = FollowCheck;
         if (_follow.Interval != check)
             _follow.Interval = check;
@@ -182,6 +258,7 @@ internal sealed class IslandScreens
         {
             _watches[gone].Watcher?.Dispose();
             _watches.Remove(gone);
+            Play.Set(gone, null);
             _blocked.Remove(gone);
             _covered.Remove(gone);
         }
@@ -196,7 +273,7 @@ internal sealed class IslandScreens
                 continue;
             }
             var watch = _watches[screen.Id] = new Watch(screen);
-            watch.Watcher = new FullscreenWatcher(blocked => SetBlocked(screen.Id, blocked), () => watch.Screen,
+            watch.Watcher = new FullscreenWatcher(app => SetApp(screen.Id, app), () => watch.Screen,
                 // Sözün durabileceği bant: üst orta, kapalı adanın altı ve iki yanı.
                 (bounds, scale) => IslandPlacement.TopCenter(bounds, scale, 700, 76),
                 covered => SetCovered(screen.Id, covered),
@@ -278,6 +355,7 @@ internal sealed class IslandScreens
     public void Close()
     {
         _follow.Stop();
+        _announced.Stop();
         foreach (var watch in _watches.Values)
             watch.Watcher?.Dispose();
         foreach (var island in _islands)

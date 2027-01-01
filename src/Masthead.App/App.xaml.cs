@@ -45,7 +45,7 @@ namespace Masthead.App;
 
 public partial class App : System.Windows.Application
 {
-    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, string? todoFile, Microphones microphones, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips, PinOptions pins) =>
+    private static ModuleChoice[] Modules(Func<bool> wantsLyrics, NoticeOptions notices, string? noticeApp, string? timerFile, string? todoFile, Microphones microphones, GameModeSwitch game, Action closePanel, FileDrops drops, Func<CalendarModule> calendar, Func<WeatherModule> weather, ClipOptions clips, PinOptions pins) =>
     [
         new(ClockModule.ModuleId, Texts.Get("page.clock"), () => new ClockModule()),
         new(MediaModule.ModuleId, Texts.Get("page.music"), () => new MediaModule(wantsLyrics)),
@@ -58,7 +58,7 @@ public partial class App : System.Windows.Application
         new(BluetoothModule.ModuleId, "Bluetooth", () => new BluetoothModule()),
         new(PrivacyContent.ModuleId, Texts.Get("page.sensors"), () => new PrivacyModule(microphones)),
         new(IndicatorContent.ModuleId, Texts.Get("page.indicators"), () => new IndicatorModule()),
-        new(ControlsContent.ModuleId, Texts.Get("page.controls"), () => new ControlsModule(microphones, closePanel)),
+        new(ControlsContent.ModuleId, Texts.Get("page.controls"), () => new ControlsModule(microphones, game, closePanel)),
         new(ShelfContent.ModuleId, Texts.Get("page.shelf"), () => new ShelfModule(drops)),
         new(AppContent.ModuleId, Texts.Get("page.apps"), () => new AppsModule(pins, closePanel)),
         new(CalendarContent.ModuleId, Texts.Get("page.calendar"), calendar),
@@ -70,7 +70,7 @@ public partial class App : System.Windows.Application
     private static (PluginList Plugins, HashSet<string> Taken) Plugins(string root)
     {
         // Kimlikler yerleşik modüllerinkiyle karışmasın diye onların tamamı ayrılır.
-        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, null, new Microphones(null), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default), new PinOptions([])).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var taken = Modules(() => false, new NoticeOptions(NoticeSettings.Default), null, null, null, new Microphones(null), new GameModeSwitch(() => { }), () => { }, new FileDrops(), () => throw new InvalidOperationException(), () => throw new InvalidOperationException(), new ClipOptions(ClipSettings.Default), new PinOptions([])).Select(m => m.Id).Append(TestModule.ModuleId).ToHashSet(StringComparer.Ordinal);
         var found = PluginLoader.Scan(root, taken);
         foreach (var bad in found.Where(p => p.Error is not null))
             FileLog.Write("plugins", $"{bad.Folder} can't be used: {bad.Error}");
@@ -190,7 +190,7 @@ public partial class App : System.Windows.Application
         var pluginOptions = new PluginOptions(settings.PluginOptionsOff, settings.PluginOptionsOn, settings.PluginChoices, settings.OverlayPlaces);
         foreach (var plugin in plugins.Usable)
             pluginOptions.Learn(plugin);
-        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice, InGame = () => GameMode.Active };
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice, InGame = () => GameMode.Active, GameProcess = () => GameMode.Process };
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;
@@ -213,6 +213,8 @@ public partial class App : System.Windows.Application
         (int X, int Y) testMouse = default;
         // "live": deneme adasını kullanıcı kendi faresiyle dener.
         bool realMouse = test is null || test.Contains("live");
+        state.SetGameOptions(settings.Game);
+        GameList.Set(settings.GamePrograms);
         var screens = _screens = new IslandScreens(state, settings.Screen, () => new IslandWindow(new IslandTheme(), input),
             test?.Contains("halves") == true ? Halves : Screens.Read, () => realMouse ? NativeMethods.CursorPosition() : testMouse,
             testing: !realMouse, watch: test is null || test.Contains("covered"));
@@ -221,8 +223,14 @@ public partial class App : System.Windows.Application
         Passing.Set(settings.PassKey);
         Looks.Set(settings.Look);
         Looks.Changed += screens.Refresh;
-        screens.BlockedChanged += GameMode.Set;
-        state.SetGameOptions(settings.Game);
+        var gameSwitch = new GameModeSwitch(() => Dispatcher.BeginInvoke(screens.ToggleGame));
+        void Play()
+        {
+            GameMode.Set(screens.Play.IsPlaying, screens.Play.IsBusy(state.GameOptions), screens.Play.Game?.Process ?? 0);
+            gameSwitch.Show(screens.Play.IsOn(state.GameOptions));
+        }
+        screens.PlayChanged += Play;
+        Play();
         GameMode.Allow(state.GameOptions.Quiet);
         state.GameOptionsChanged += () => GameMode.Allow(state.GameOptions.Quiet);
         var overlays = _overlays = new Overlays(screens, key => pluginOptions.Place(key.ModuleId, key.ContentId));
@@ -238,6 +246,7 @@ public partial class App : System.Windows.Application
         bool useKeys = test is null || test.Contains("hotkey");
         var hotKey = new HotKey(keyWindow, 1, settings.Shortcut, useKeys, state.ToggleHidden);
         var overlayKey = new HotKey(keyWindow, 2, settings.OverlayShortcut, useKeys, overlays.ToggleHidden);
+        var gameKey = new HotKey(keyWindow, 3, settings.GameShortcut, useKeys, screens.ToggleGame);
 
         var drops = new FileDrops();
         void Attach(IslandController island) => drops.Attach(island.Window, state, ShelfContent.Page,
@@ -263,7 +272,7 @@ public partial class App : System.Windows.Application
         var choices = Modules(() => state.Lyrics.Mode != LyricsMode.Off, notices, Option("noticeapp="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "timer.json") : Option("timerfile="),
             test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "todo.bin") : Option("todofile="),
-            new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")),
+            new Microphones(test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "microphones.json") : Option("micfile=")), gameSwitch,
             () => Dispatcher.BeginInvoke(state.Close), drops,
             () => new CalendarModule(calendar, google, test is null ? Path.Combine(Path.GetDirectoryName(SettingsFile.DefaultPath)!, "events.bin") : Option("eventsfile="), OpenPage),
             () => new WeatherModule(city, () => Dispatcher.BeginInvoke(() =>
@@ -371,7 +380,7 @@ public partial class App : System.Windows.Application
         };
         if (file is not null)
         {
-            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, OverlayShortcut = overlayKey.Shortcut, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
+            _save = () => file.Save(new IslandSettings(state.Order, state.LastPage, switches.Disabled, state.Layouts, state.Lyrics, notices.Settings, state.Choices, switches.EnabledPlugins) { Language = language.Selected, Motion = Motion.Mode, PassKey = Passing.Key, Look = Looks.Current, Shortcut = hotKey.Shortcut, OverlayShortcut = overlayKey.Shortcut, GameShortcut = gameKey.Shortcut, GamePrograms = GameList.Programs, Screen = screens.Choice, Clips = clips.Settings, PluginHashes = trust.Approved, Updates = updater.Mode, UpdateAlerts = updater.Alerts, SetupPending = setup.Pending, Game = state.GameOptions, Quality = Quality.Current, PluginOptionsOff = pluginOptions.Off, PluginOptionsOn = pluginOptions.On, PluginChoices = pluginOptions.Choices, OverlayPlaces = pluginOptions.Places, Homes = state.Homes, Apps = pins.Pins });
             pluginOptions.Changed += _save;
             notices.Changed += _save;
             language.Changed += _save;
@@ -381,6 +390,8 @@ public partial class App : System.Windows.Application
             Looks.Changed += _save;
             hotKey.Changed += _save;
             overlayKey.Changed += _save;
+            gameKey.Changed += _save;
+            GameList.Changed += _save;
             screens.Changed += _save;
             clips.Changed += _save;
             pins.Changed += _save;
@@ -397,7 +408,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
             new StoreLinks(store, account, plugins, switches, pluginOptions, overlayKey, screens, state, OpenPage, language.Restart))
             { ShowActivated = test is null, OnMainScreen = test is not null };
         switches.StartEnabled();
@@ -435,7 +446,13 @@ public partial class App : System.Windows.Application
                 if (msg == 0x8000 + 13)
                     testMouse = ((short)lParam, (short)(lParam >> 16));
                 if (msg == 0x8000 + 14 && screens.Available.ElementAtOrDefault((int)wParam) is { } blocked)
-                    screens.SetBlocked(blocked.Id, lParam != 0);
+                {
+                    // 1 tam ekran video, 2 tam ekran oyun, 3 pencerede oyun, 4 büyütülen oyun.
+                    screens.SetApp(blocked.Id, lParam == 0 ? null : lParam == 1 ? new ScreenApp()
+                        : new ScreenApp(1, "Deneme oyunu", lParam != 3, lParam == 4, lParam == 3 ? blocked.Bounds with { Bottom = blocked.Bounds.Bottom - 300 } : null));
+                }
+                if (msg == 0x8000 + 17)
+                    screens.ToggleGame();
                 if (msg == 0x8000 + 12)
                     controller.CheckKey(wParam is 1 or 2, (short)lParam, (short)(lParam >> 16), wParam == 2, wParam == 3);
                 if (msg == 0x8000 + 9)
@@ -449,7 +466,7 @@ public partial class App : System.Windows.Application
                 state.TogglePinned();
             return;
         }
-        _tray = new TrayIcon(state, testModule, () => OpenSettings(), Quit);
+        _tray = new TrayIcon(state, screens, testModule, () => OpenSettings(), Quit);
         FileLog.Write("app", "Started");
     }
 
@@ -557,7 +574,7 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>WM_APP + 1: sayfayı taşı (wParam adım), + 2: modülü aç/kapat (wParam sıra), + 3: paneli aç/kapat, + 4: bildirim, + 5: satırın üstünde dur (wParam sıra), + 6: ses göstergesi (wParam yüzde), + 7: yanıt kutusuna tıkla, + 8: ayarları aç, + 9: ayarlarda kutu sürükle (wParam 0 bas, 1 taşı, 2 bırak; lParam: kutuların içindeki konum), + 10: fare adaya geldi veya ayrıldı (wParam 1/0, son ekrandaki ada için 3/2; lParam: pencere içi konum), + 11: "dropfiles=a|b" dosyaları (wParam 0 üstüne gel, 1 bırak, 2 vazgeç; lParam: ekran konumu), + 12: fare ekranda bu noktada (wParam 0 adada değil, 1 adada, 2 adada ve Ctrl basılı, 3 adada değil ve fare düğmesi basılı), + 13: farenin ekrandaki yeri (lParam),
-    /// + 14: ekranda (wParam: sırası) tam ekran program açıldı veya kapandı (lParam 1/0), + 15: çök, + 16: büyük menü (wParam: sayfanın sırası).</summary>
+    /// + 14: ekranda (wParam: sırası) program açıldı veya kapandı (lParam: 0 yok, 1 tam ekran video, 2 tam ekran oyun, 3 pencerede oyun, 4 büyütülen oyun), + 15: çök, + 16: büyük menü (wParam: sayfanın sırası), + 17: oyun modunu aç veya kapat.</summary>
     private static nint TestCommand(int msg, nint wParam, nint lParam, IslandStateMachine state, ModuleSwitches switches, TestModule test, ModuleHost modules)
     {
         switch (msg - 0x8000)

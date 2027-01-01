@@ -1,11 +1,12 @@
 using System.Windows.Threading;
 using Masthead.App.Logging;
 using Masthead.Core.Display;
+using Masthead.Core.State;
 
 namespace Masthead.App.Platform;
 
 /// <summary>
-/// Adanın ekranında tam ekran pencere olup olmadığını izler. Yoklama yapmaz; konum olaylarını
+/// Ekranda tam ekran pencere veya oyun olup olmadığını izler. Yoklama yapmaz; konum olaylarını
 /// yalnızca öndeki pencerenin (ve adayı gizleyen pencerenin) thread'inden dinler, çünkü genel
 /// dinlenirse her fare hareketi olay üretir.
 /// </summary>
@@ -29,7 +30,16 @@ internal sealed class FullscreenWatcher : IDisposable
         "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow", "TopLevelWindowForOverflowXamlIsland",
     ];
 
-    private readonly Action<bool> _changed, _coveredChanged;
+    /// <summary>
+    /// Lossless Scaling penceredeki oyunu, oyunun önünde duran ve tıklamayı geçiren kendi penceresiyle büyütür; öndeki pencere
+    /// oyun olarak kalır. Bu pencereler (ikincisi kenarlardaki siyah bant) görünürken oyun ekranı kaplıyor demektir.
+    /// </summary>
+    private static readonly string[] ScalerClasses = ["LosslessScaling", "LosslessScalingBlk"];
+
+    private const string ScalerTitle = "Lossless Scaling";
+
+    private readonly Action<ScreenApp?> _changed;
+    private readonly Action<bool> _coveredChanged;
     private readonly Action _windowsMoved;
     private readonly Func<ScreenInfo> _screen;
     private readonly Func<PixelRect, double, PixelRect> _area;
@@ -39,12 +49,16 @@ internal sealed class FullscreenWatcher : IDisposable
     private int _rechecks;
     private readonly nint _foregroundHook;
     private WindowWatch? _foreground, _hiding;
+    private ScreenApp? _app;
+    private uint _scaler;
+    private nint _scalerHook;
 
-    /// <param name="screen">Adanın o an durduğu ekran.</param>
+    /// <param name="changed">Ekrandaki tam ekran program veya oyun; yoksa <c>null</c>.</param>
+    /// <param name="screen">İzlenen ekran.</param>
     /// <param name="area">Monitör ve ölçeğinden, sözün duracağı yer.</param>
     /// <param name="coveredChanged">O yerde bir pencere var mı.</param>
     /// <param name="windowsMoved">Öndeki pencere değişti veya oynadı.</param>
-    public FullscreenWatcher(Action<bool> changed, Func<ScreenInfo> screen, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged, Action windowsMoved)
+    public FullscreenWatcher(Action<ScreenApp?> changed, Func<ScreenInfo> screen, Func<PixelRect, double, PixelRect> area, Action<bool> coveredChanged, Action windowsMoved)
     {
         _changed = changed;
         _screen = screen;
@@ -56,11 +70,42 @@ internal sealed class FullscreenWatcher : IDisposable
         _recheck.Tick += (_, _) =>
         {
             Recheck(_rechecks + 1);
+            WatchScaler();
             Evaluate();
         };
         _foregroundHook = NativeMethods.HookEvents(
             NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND, _callback);
+        WatchScaler();
         Evaluate();
+    }
+
+    /// <summary>Büyütme başlayınca öndeki pencere değişmez; bu yüzden programın kendi pencereleri de izlenir.</summary>
+    private void WatchScaler()
+    {
+        nint window = NativeMethods.FindWindowEx(0, 0, null, ScalerTitle);
+        uint process = 0;
+        if (window != 0)
+            NativeMethods.GetWindowThreadProcessId(window, out process);
+        if (process == 0 || process == _scaler)
+            return;
+        if (_scalerHook != 0)
+            NativeMethods.UnhookWinEvent(_scalerHook);
+        _scaler = process;
+        _scalerHook = NativeMethods.HookEvents(NativeMethods.EVENT_OBJECT_DESTROY, NativeMethods.EVENT_OBJECT_HIDE, _callback, process);
+    }
+
+    private static nint ScalerOn(nint monitor)
+    {
+        foreach (string name in ScalerClasses)
+        {
+            nint window = 0;
+            while ((window = NativeMethods.FindWindowEx(0, window, name, null)) != 0)
+            {
+                if (NativeMethods.IsWindowVisible(window) && NativeMethods.MonitorOf(window) == monitor)
+                    return window;
+            }
+        }
+        return 0;
     }
 
     private void Recheck(int step)
@@ -81,8 +126,9 @@ internal sealed class FullscreenWatcher : IDisposable
         if (evt == NativeMethods.EVENT_SYSTEM_FOREGROUND)
         {
             Recheck(0);
+            WatchScaler();
         }
-        else if (objectId != NativeMethods.OBJID_WINDOW || (hwnd != _foreground?.Hwnd && hwnd != _hiding?.Hwnd))
+        else if (objectId != NativeMethods.OBJID_WINDOW || (hook != _scalerHook && hwnd != _foreground?.Hwnd && hwnd != _hiding?.Hwnd))
         {
             return;
         }
@@ -97,24 +143,50 @@ internal sealed class FullscreenWatcher : IDisposable
         var (monitor, bounds) = (_screen().Handle, _screen().Bounds);
         _coveredChanged(IsCovered(_area(bounds, _screen().Scale)));
         nint front = NativeMethods.GetForegroundWindow();
-        bool wasHidden = _hiding is not null;
+        nint scaler = ScalerOn(monitor);
 
-        nint hiding;
-        if (IsAppOn(front, monitor))
-            hiding = IsFullscreen(front, bounds) ? front : 0;
-        else // Odak öteki monitörde veya kabukta: video hâlâ açık olabilir.
-            hiding = _hiding is { } h && IsFullscreen(h.Hwnd, bounds) ? h.Hwnd : 0;
+        // Odak öteki monitörde veya kabuktaysa video veya oyun hâlâ açık olabilir.
+        nint hiding = IsAppOn(front, monitor) ? front : _hiding?.Hwnd ?? 0;
+        var app = hiding == 0 ? null : Read(hiding, bounds, scaler != 0);
+        if (app is null)
+            hiding = 0;
+        // Oyunun penceresi bulunamasa da ekranı büyütülmüş oyun kaplıyor.
+        if (app is null && scaler != 0)
+            app = new ScreenApp(_app is { Scaled: true } ? _app.Process : _scaler, _app is { Scaled: true } ? _app.Game : ScalerTitle, Scaled: true);
 
         Watch(ref _hiding, hiding, withLifetime: true);
         Watch(ref _foreground, front == hiding ? 0 : front, withLifetime: false);
 
-        if (wasHidden == (hiding != 0))
+        if (app == _app)
             return;
-        if (hiding != 0)
-            FileLog.Write("fullscreen", $"Hiding: program {NativeMethods.ProcessName(hiding)}, class {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
+        var (before, last) = (_app, _app = app);
+        if (last is not null && before is not null && last with { Window = before.Window } == before)
+        {
+            _changed(last); // Pencere yalnızca oynadı.
+            return;
+        }
+        if (last is not null)
+            FileLog.Write("fullscreen", $"{(last.Full ? "Hiding" : "Game in a window")}: program {NativeMethods.ProcessName(hiding)}, game {last.Game is not null}, scaled {last.Scaled}, class {NativeMethods.GetClassName(hiding)}, {ReadFacts(hiding)}");
         else
             FileLog.Write("fullscreen", $"Showing: in front {(front == 0 ? "nothing" : $"{NativeMethods.ProcessName(front)}, class {NativeMethods.GetClassName(front)}, {ReadFacts(front)}")}");
-        _changed(hiding != 0);
+        _changed(last);
+    }
+
+    /// <returns>Pencere ekranı kaplamıyor ve oyun da değilse <c>null</c>.</returns>
+    private ScreenApp? Read(nint hwnd, PixelRect monitor, bool scaled)
+    {
+        bool full = IsFullscreen(hwnd, monitor);
+        if (!full && (NativeMethods.MonitorOf(hwnd) != _screen().Handle || !NativeMethods.IsWindowVisible(hwnd) || NativeMethods.IsIconic(hwnd) || NativeMethods.IsCloaked(hwnd)
+            || !NativeMethods.GetWindowRect(hwnd, out var bounds) || !GameRule.IsPlayable(bounds)))
+            return null;
+        bool game = scaled || GameList.Contains(hwnd, full);
+        if (!full && !game)
+            return null;
+        NativeMethods.GetWindowThreadProcessId(hwnd, out uint process);
+        // Oyunların başlığı oynarken değişebilir; ilk ad kalır.
+        string? name = !game ? null : _app is { Game: { } known } && _app.Process == process ? known
+            : GameRule.Name(NativeMethods.GetTitle(hwnd), NativeMethods.ProcessName(hwnd));
+        return new ScreenApp(process, name, full || scaled, scaled, full || scaled ? null : NativeMethods.ClientArea(hwnd));
     }
 
     private static bool IsCovered(PixelRect area)
@@ -149,7 +221,7 @@ internal sealed class FullscreenWatcher : IDisposable
         if (ReadFacts(hwnd) is not { } facts || !FullscreenRule.Covers(facts, monitor))
             return false;
         // Oyun listesine yalnızca pencerenin biçimi yetmeyince bakılır.
-        if (FullscreenRule.IsFullscreen(facts, monitor) || FullscreenRule.IsFullscreen(facts with { IsGame = GameList.Contains(hwnd) }, monitor))
+        if (FullscreenRule.IsFullscreen(facts, monitor) || FullscreenRule.IsFullscreen(facts with { IsGame = GameList.Contains(hwnd, full: true) }, monitor))
             return true;
         if (Passed.Count < 50 && Passed.Add($"{NativeMethods.GetClassName(hwnd)} {facts}"))
             FileLog.Write("fullscreen", $"Not hiding: program {NativeMethods.ProcessName(hwnd)}, class {NativeMethods.GetClassName(hwnd)}, {facts}");
@@ -180,6 +252,8 @@ internal sealed class FullscreenWatcher : IDisposable
         _settle.Stop();
         _recheck.Stop();
         NativeMethods.UnhookWinEvent(_foregroundHook);
+        if (_scalerHook != 0)
+            NativeMethods.UnhookWinEvent(_scalerHook);
         _foreground?.Dispose();
         _hiding?.Dispose();
         GC.KeepAlive(_callback);

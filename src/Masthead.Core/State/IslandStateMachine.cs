@@ -77,6 +77,15 @@ public sealed record IslandSnapshot(
         };
     }
 
+    /// <summary>Oyunun ekranında sade duran ada: kapalı hâli, üstünde yalnızca izin verilen bildirim.</summary>
+    public IslandSnapshot Slim(GameOptions allowed)
+    {
+        var closed = Elsewhere ?? this;
+        if (closed.Mode == IslandMode.Notification)
+            closed = closed.InGame(allowed) is { Mode: IslandMode.Notification } notice ? notice : closed.Unnoticed ?? closed;
+        return closed with { ClosedLyrics = null };
+    }
+
     /// <summary>Açık panelde görünen sayfa.</summary>
     public ContentEntry? Page =>
         ShowsNotificationPage && Notification is { } n ? new ContentEntry(n.Key, n.Content, n.ReceivedAt)

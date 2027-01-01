@@ -3,21 +3,25 @@ using System.Windows.Threading;
 namespace Masthead.App.Platform;
 
 /// <summary>
-/// Herhangi bir ekranda tam ekran oyun veya video var. O sürede acelesi olmayan ağ işleri bekler, yoklamalar seyrekleşir.
+/// Herhangi bir ekranda tam ekran oyun veya video ya da pencerede bir oyun var. O sürede acelesi olmayan ağ işleri bekler, yoklamalar seyrekleşir.
 /// </summary>
 internal static class GameMode
 {
     /// <summary>Oyundan kısa süreliğine çıkılınca bekleyen işler hemen başlamasın.</summary>
     private static readonly TimeSpan EndDelay = TimeSpan.FromSeconds(10);
 
-    private static volatile bool _active, _allowed = true;
+    private static volatile bool _active, _busy, _allowed = true;
+    private static volatile uint _process;
     private static DispatcherTimer? _end;
 
     /// <summary>Her thread'den okunabilir.</summary>
     public static bool Active => _active;
 
     /// <summary>Acelesi olmayan işler beklesin. Kullanıcı kapatabilir. Her thread'den okunabilir.</summary>
-    public static bool Quiet => _active && _allowed;
+    public static bool Quiet => _active && _busy && _allowed;
+
+    /// <summary>Tanınan oyunun süreci; yoksa 0. Her thread'den okunabilir.</summary>
+    public static uint Process => _process;
 
     /// <summary>Oyunda sessiz çalışma seçimi; yalnızca arayüz thread'inden çağrılır.</summary>
     public static void Allow(bool quiet)
@@ -33,9 +37,18 @@ internal static class GameMode
     public static event Action? Changed;
 
     /// <summary>Yalnızca arayüz thread'inden çağrılır.</summary>
-    public static void Set(bool on)
+    /// <param name="busy">Kullanıcı oyun modunu kapatmadı.</param>
+    public static void Set(bool on, bool busy, uint process)
     {
         _end?.Stop();
+        // Oyundan kısa süreliğine çıkılınca son oyun hatırlanır.
+        if (on)
+        {
+            bool changed = busy != _busy;
+            (_busy, _process) = (busy, process);
+            if (changed && _active)
+                Changed?.Invoke();
+        }
         if (on == _active)
             return;
         if (on)
@@ -54,6 +67,8 @@ internal static class GameMode
     private static void Apply(bool on)
     {
         _active = on;
+        if (!on)
+            _process = 0;
         Changed?.Invoke();
     }
 

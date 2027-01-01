@@ -139,8 +139,114 @@ public class GameTests
     public void Choice_is_saved_and_off_by_default()
     {
         Assert.Equal(new GameOptions(), IslandSettings.Parse("{}")!.Game);
-        foreach (var choice in new GameOptions[] { new(true), new(false, true), new(true, true), new(Brightness: true) { OnlyThere = true }, new() { Quiet = false } })
+        foreach (var choice in new GameOptions[] { new(true), new(false, true), new(true, true), new(Brightness: true) { OnlyThere = true }, new() { Quiet = false }, new() { Auto = false, Island = GameIsland.Slim, Announce = false } })
             Assert.Equal(choice, IslandSettings.Parse((IslandSettings.Empty with { Game = choice }).Serialize())!.Game);
+    }
+
+    private static readonly ScreenApp Game = new(7, "Metin2"), Video = new(3);
+
+    [Fact]
+    public void Game_hides_the_island_only_on_its_own_screen_and_only_while_the_mode_is_on()
+    {
+        var play = new GamePlay();
+        var options = new GameOptions();
+        Assert.Equal((false, false), (play.IsOn(options), play.IsPlaying));
+        play.Set("a", Game with { Full = false });
+        Assert.Equal((GameIsland.Hidden, GameIsland.Normal), (play.Island("a", options), play.Island("b", options)));
+        Assert.Equal(GameIsland.Slim, play.Island("a", options with { Island = GameIsland.Slim }));
+        Assert.Equal((GameIsland.Normal, false), (play.Island("a", options with { Auto = false }), play.IsOn(options with { Auto = false })));
+    }
+
+    [Fact]
+    public void Full_screen_video_hides_the_island_without_game_mode()
+    {
+        var play = new GamePlay();
+        var options = new GameOptions { Auto = false, Island = GameIsland.Normal };
+        play.Set("a", Video);
+        Assert.Equal((GameIsland.Hidden, false, true), (play.Island("a", options), play.IsOn(options), play.IsBusy(options)));
+        Assert.False(play.Tells(Video, options));
+    }
+
+    [Fact]
+    public void Turning_it_off_lasts_for_that_game_only()
+    {
+        var play = new GamePlay();
+        var options = new GameOptions();
+        play.Set("a", Game);
+        Assert.False(play.Toggle(options, "a"));
+        // Oyundan çıkıp dönmek seçimi bozmaz; göstergeler için oyun hâlâ oyundur.
+        play.Set("a", null);
+        play.Set("a", Game);
+        Assert.Equal((false, GameIsland.Normal, true, false), (play.IsOn(options), play.Island("a", options), play.IsPlaying, play.IsBusy(options)));
+        play.Set("a", new(8, "Half-Life"));
+        Assert.True(play.IsOn(options));
+    }
+
+    [Fact]
+    public void Turned_on_without_a_game_it_covers_the_given_screen_until_turned_off()
+    {
+        var play = new GamePlay();
+        var options = new GameOptions { Auto = false };
+        Assert.True(play.Toggle(options, "a"));
+        Assert.Equal((GameIsland.Hidden, GameIsland.Normal, true), (play.Island("a", options), play.Island("b", options), play.IsPlaying));
+        Assert.False(play.Toggle(options, "a"));
+        Assert.Equal((GameIsland.Normal, false), (play.Island("a", options), play.IsPlaying));
+    }
+
+    [Fact]
+    public void Each_game_is_announced_once()
+    {
+        var play = new GamePlay();
+        var options = new GameOptions();
+        play.Set("a", Game);
+        Assert.True(play.Tells(Game, options));
+        Assert.False(play.Tells(Game with { Scaled = true }, options));
+        Assert.False(play.Tells(new(8, "Half-Life"), options with { Announce = false }));
+        // Kullanıcı kapatıp açınca düğme zaten söyler.
+        play.Set("a", new(9, "CS"));
+        play.Toggle(options, "a");
+        play.Toggle(options, "a");
+        Assert.False(play.Tells(play.Game, options));
+    }
+
+    [Fact]
+    public void Announcement_shows_alone_and_messages_stay_out_of_a_simple_island()
+    {
+        var m = new IslandStateMachine(new ContentOrder([]));
+        m.Notify(GameNotice.Build(on: true, "Metin2"), transient: true);
+        Assert.Equal((IslandMode.Notification, "Metin2"), (m.Current.InGame(new()).Mode, m.Current.InGame(new()).Notification!.Content.Text));
+        Assert.Equal(IslandMode.Hidden, m.Current.InGame(new() { Announce = false }).Mode);
+        m.NotificationExpired();
+        m.Notify(Note("notices"));
+        Assert.Equal((IslandMode.Closed, null), (m.Current.Slim(new()).Mode, m.Current.Slim(new()).Notification));
+        Assert.Equal(IslandMode.Notification, m.Current.Slim(new(Messages: true)).Mode);
+        m.TogglePinned();
+        Assert.Equal((IslandMode.Expanded, IslandMode.Closed), (m.Current.Mode, m.Current.Slim(new()).Mode));
+    }
+
+    [Theory]
+    [InlineData(@"D:\SteamLibrary\steamapps\common\Blender\blender.exe", true)]
+    [InlineData(@"C:\Riot Games\League of Legends\LeagueClientUx.exe", true)]
+    [InlineData(@"C:\Riot Games\League of Legends\Game\League of Legends.exe", false)]
+    public void Tools_and_launchers_are_not_games(string path, bool tool) => Assert.Equal(tool, GameRule.IsTool(path));
+
+    [Theory]
+    [InlineData("METIN2", "METIN2")]
+    [InlineData("Minecraft 1.21 - Tek oyunculu", "Minecraft 1.21")]
+    [InlineData("Counter-Strike 2", "Counter-Strike 2")]
+    [InlineData("  ", "program")]
+    public void Game_name_comes_from_its_window(string title, string expected) => Assert.Equal(expected, GameRule.Name(title, "program"));
+
+    [Fact]
+    public void Users_choice_of_games_wins_and_is_saved_only_when_it_differs()
+    {
+        var chosen = GamePrograms.None.Set(@"C:\a.exe", game: true, known: false).Set(@"C:\b.exe", game: false, known: true);
+        Assert.Equal((true, false, null), (chosen.Choice(@"c:\A.exe"), chosen.Choice(@"C:\b.exe"), chosen.Choice(@"C:\c.exe")));
+        var read = IslandSettings.Parse((IslandSettings.Empty with { GamePrograms = chosen, GameShortcut = Shortcut.Default }).Serialize())!;
+        Assert.Equal((chosen.Games.Single(), chosen.Others.Single(), Shortcut.Default), (read.GamePrograms.Games.Single(), read.GamePrograms.Others.Single(), read.GameShortcut));
+        chosen = chosen.Set(@"C:\A.exe", game: false, known: false).Set(@"C:\b.exe", game: true, known: true);
+        Assert.Empty(chosen.Games.Concat(chosen.Others));
+        Assert.Null(IslandSettings.Parse("{}")!.GameShortcut);
     }
 
     [Fact]

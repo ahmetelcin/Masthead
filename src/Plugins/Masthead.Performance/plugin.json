@@ -4,9 +4,9 @@
   "names": {
     "tr": "Performans"
   },
-  "version": "1.1",
+  "version": "1.2",
   "api": 1,
-  "app": "1.0.4",
+  "app": "1.0.7",
   "file": "Masthead.Performance.dll",
   "author": "Ahmet Elçin",
   "description": "FPS, temperatures, usage and power of your PC, over games too.",
@@ -219,9 +219,9 @@
     {
       "id": "overlay-in-game",
       "group": "overlay",
-      "name": "Only while a game is full screen",
+      "name": "Only during games",
       "names": {
-        "tr": "Yalnızca oyun tam ekranken"
+        "tr": "Yalnızca oyun sırasında"
       }
     },
     {
