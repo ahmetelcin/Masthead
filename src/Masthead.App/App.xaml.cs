@@ -245,13 +245,27 @@ public partial class App : System.Windows.Application
         Looks.WatchWindows(read => Dispatcher.BeginInvoke(read));
         var keyWindow = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
         bool useKeys = test is null || test.Contains("hotkey");
-        var hotKey = new HotKey(keyWindow, 1, settings.Shortcut, useKeys, state.ToggleHidden);
-        var overlayKey = new HotKey(keyWindow, 2, settings.OverlayShortcut, useKeys, overlays.ToggleHidden) { AllowsSingle = true };
-        var gameKey = new HotKey(keyWindow, 3, settings.GameShortcut, useKeys, screens.ToggleGame) { AllowsSingle = true };
+        var keyHelper = new KeyHelper(keyWindow.Handle);
+        var hotKey = new HotKey(keyWindow, 1, settings.Shortcut, useKeys, state.ToggleHidden) { Helper = keyHelper };
+        var overlayKey = new HotKey(keyWindow, 2, settings.OverlayShortcut, useKeys, overlays.ToggleHidden) { AllowsSingle = true, Helper = keyHelper };
+        var gameKey = new HotKey(keyWindow, 3, settings.GameShortcut, useKeys, screens.ToggleGame) { AllowsSingle = true, Helper = keyHelper };
+        HotKey[] keys = [hotKey, overlayKey, gameKey];
         // Tek tuş yalnızca oyun öndeyken kısayoldur; yoksa Home yazı yazarken çalışmazdı.
         var gameFront = _gameFront = new GameFront(() => screens.Play.Game);
-        gameFront.Changed += on => { overlayKey.SetInGame(on); gameKey.SetInGame(on); };
-        overlayKey.Unreachable = gameKey.Unreachable = () => gameFront.Elevated;
+        gameFront.Changed += (on, elevated) =>
+        {
+            if (elevated && useKeys)
+                keyHelper.Start();
+            foreach (var key in keys)
+                key.SetInGame(on, elevated);
+        };
+        keyHelper.Ready += () =>
+        {
+            foreach (var key in keys)
+                key.Refresh();
+        };
+        foreach (var key in keys)
+            key.Unreachable = () => KeyHelper.IsInstalled ? null : gameFront.Elevated;
         screens.PlayChanged += gameFront.Update;
         gameFront.Update();
 
@@ -415,7 +429,7 @@ public partial class App : System.Windows.Application
             // Sayfa ve sıra panel açıkken sık değişebilir; kapanınca bir kez yazılır.
             state.PanelChanged += open => { if (!open) _save(); };
         }
-        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
+        _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, keyHelper, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
             new StoreLinks(store, account, plugins, switches, pluginOptions, overlayKey, screens, state, OpenPage, language.Restart))
             { ShowActivated = test is null, OnMainScreen = test is not null };
         switches.StartEnabled();

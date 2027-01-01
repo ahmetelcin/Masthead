@@ -121,6 +121,10 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     private static unsafe partial int GetWindowTextW(nint hwnd, char* buffer, int length);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindow(nint window);
+
     [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint FindWindowEx(nint parent, nint after, string? className, string? title);
 

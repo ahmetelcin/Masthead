@@ -58,6 +58,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly WeatherCity _city;
     private readonly LanguageOption _language;
     private readonly HotKey _hotKey, _gameKey;
+    private readonly KeyHelper _keyHelper;
     private readonly IslandScreens _screens;
     private readonly ClipOptions _clips;
     private readonly Updater _updater;
@@ -77,9 +78,9 @@ internal sealed partial class SettingsWindow : Window
     private readonly Action _reopen;
     private IslandTint? _color;
 
-    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, HotKey gameKey, IslandScreens screens, ClipOptions clips, PinOptions pins, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
+    public SettingsWindow(IslandStateMachine state, ModuleSwitches switches, NoticeOptions notices, PluginList plugins, CalendarLink calendar, GoogleAccount google, WeatherCity city, LanguageOption language, HotKey hotKey, HotKey gameKey, KeyHelper keyHelper, IslandScreens screens, ClipOptions clips, PinOptions pins, Updater updater, CrashFile crash, Action<Uri> openPage, SetupFlow setup, Action reopen, StoreLinks store)
     {
-        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _gameKey, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen, _store) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, screens, clips, updater, crash, openPage, setup, reopen, store);
+        (_state, _switches, _notices, _plugins, _calendar, _google, _city, _language, _hotKey, _gameKey, _keyHelper, _screens, _clips, _updater, _crash, _openPage, _setup, _reopen, _store) = (state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, keyHelper, screens, clips, updater, crash, openPage, setup, reopen, store);
         Title = Texts.Get("settings.title");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -585,7 +586,14 @@ internal sealed partial class SettingsWindow : Window
                     { Note = Texts.Get("game.quietNote") },
             ]),
             Heading(Texts.Get("game.shortcut")),
-            new ShortcutField(_gameKey, Texts.Get("game.shortcut"), Texts.Get("game.shortcutNote")));
+            new ShortcutField(_gameKey, Texts.Get("game.shortcut"), Texts.Get("game.shortcutNote")),
+            Tiles(1, [new SettingsTile(Texts.Get("game.elevated"), "\uE7EF", KeyHelper.IsInstalled, SetElevated) { Note = Texts.Get("game.elevatedNote") }]));
+        async void SetElevated(bool on)
+        {
+            // Vazgeçilirse kutu eski hâline döner.
+            await _keyHelper.InstallAsync(on);
+            Rebuild();
+        }
     }
 
     /// <summary>Açık programlardan hangileri oyun? Yanlış bilinen burada düzeltilir.</summary>

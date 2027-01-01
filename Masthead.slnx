@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Masthead.App/Masthead.App.csproj" />
     <Project Path="src/Masthead.Core/Masthead.Core.csproj" />
+    <Project Path="src/Masthead.Keys/Masthead.Keys.csproj" />
     <Project Path="src/Masthead.Sensor/Masthead.Sensor.csproj" />
   </Folder>
   <Folder Name="/src/Plugins/">

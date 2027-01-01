@@ -49,6 +49,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Masthead.Core\Masthead.Core.csproj" />
+    <!-- İsteyenin kurduğu tuş yardımcısı; keys klasöründe durur. -->
+    <ProjectReference Include="..\Masthead.Keys\Masthead.Keys.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="RuntimeIdentifier;SelfContained" OutputItemType="KeysProgram" />
+    <Compile Include="..\Masthead.Keys\Shared\*.cs" LinkBase="Keys" />
   </ItemGroup>
+  <Target Name="CopyKeys" AfterTargets="Build">
+    <Copy SourceFiles="@(KeysProgram)" DestinationFolder="$(OutDir)keys" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishKeys" AfterTargets="Publish" DependsOnTargets="ResolveReferences">
+    <Copy SourceFiles="@(KeysProgram)" DestinationFolder="$(PublishDir)keys" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

@@ -14,7 +14,7 @@ internal sealed partial class HotKey
     private readonly nint _window;
     private readonly int _id;
     private readonly bool _register;
-    private bool _registered, _paused, _inGame, _pressed;
+    private bool _registered, _paused, _inGame, _elevated, _sent, _pressed;
 
     /// <param name="register">Denemede <c>false</c>: açık olan asıl adanın kısayoluyla çakışmasın.</param>
     /// <param name="id">Aynı penceredeki her kısayolda farklı.</param>
@@ -46,6 +46,9 @@ internal sealed partial class HotKey
     /// <summary>Home gibi tek bir tuş da seçilebilir; o yalnızca oyun öndeyken çalışır.</summary>
     public bool AllowsSingle { get; init; }
 
+    /// <summary>Yönetici olarak çalışan oyunda kısayolu adanın yerine dinleyen.</summary>
+    public KeyHelper? Helper { get; init; }
+
     /// <summary>Kısayolun ulaşmayabileceği, yönetici olarak çalışan oyunun adı.</summary>
     public Func<string?> Unreachable { get; set; } = () => null;
 
@@ -61,12 +64,16 @@ internal sealed partial class HotKey
     }
 
     /// <summary>Oyun öne geldi veya arkada kaldı.</summary>
-    public void SetInGame(bool on)
+    /// <param name="elevated">Oyun yönetici olarak çalışıyor; Windows onun önündeyken basılan tuşu adaya vermez.</param>
+    public void SetInGame(bool on, bool elevated)
     {
-        _inGame = on;
-        if (Shortcut is { IsSingle: true })
+        (_inGame, _elevated) = (on, elevated);
+        if (Shortcut is { IsSingle: true } || elevated || _sent)
             Register();
     }
+
+    /// <summary>Yardımcı açıldı.</summary>
+    public void Refresh() => Register();
 
     /// <summary>Yeni kısayol beklenirken eskisi çalışmasın, tuşlar ayarlara gelsin.</summary>
     public void Pause(bool paused)
@@ -81,9 +88,17 @@ internal sealed partial class HotKey
     {
         if (_registered)
             UnregisterHotKey(_window, _id);
-        _registered = IsTaken = false;
+        if (_sent)
+            Helper?.Set(_id, null);
+        _registered = _sent = IsTaken = false;
         if (Shortcut is not { } shortcut || _paused || !_register || shortcut.IsSingle && !_inGame)
             return;
+        if (_elevated && Helper is { IsReady: true })
+        {
+            Helper.Set(_id, shortcut);
+            _sent = true;
+            return;
+        }
         _registered = RegisterHotKey(_window, _id, (uint)shortcut.Modifiers | NoRepeat, (uint)shortcut.Key);
         IsTaken = !_registered;
         if (IsTaken)

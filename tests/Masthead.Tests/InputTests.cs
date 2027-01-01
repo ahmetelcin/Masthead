@@ -53,6 +53,22 @@ public class InputTests
     }
 
     [Fact]
+    public void Key_helper_takes_only_what_can_be_a_shortcut()
+    {
+        for (int modifiers = -1; modifiers <= 17; modifiers++)
+        {
+            for (int key = 0; key <= 0x100; key++)
+            {
+                var shortcut = new Shortcut((ShortcutModifiers)modifiers, key);
+                Assert.Equal(modifiers is >= 0 and <= 15 && (shortcut.IsUsable || shortcut.IsSingle), Masthead.Keys.KeySignal.IsAllowed(modifiers, key));
+            }
+        }
+        Assert.Equal((3, 0x24), Masthead.Keys.KeySignal.Unpack(Masthead.Keys.KeySignal.Pack(3, 0x24)));
+        // Bırakma mesajı bir kısayol sayılmaz.
+        Assert.False(Masthead.Keys.KeySignal.IsAllowed(0, 0));
+    }
+
+    [Fact]
     public void Shortcut_and_animations_are_saved()
     {
         var saved = IslandSettings.Parse((IslandSettings.Empty with { Motion = MotionMode.Reduced, Shortcut = Shortcut.Parse("Ctrl+F2") }).Serialize())!;

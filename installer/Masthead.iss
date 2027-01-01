@@ -84,6 +84,8 @@ en.DeleteData=Do you also want to delete your settings and plugins?%n%nIf you ch
 tr.DeleteData=Ayarların ve eklentilerin de silinsin mi?%n%nHayır dersen Masthead'i yeniden kurduğunda yerinde olurlar.
 en.RemoveSensor=Do you also want to remove Masthead Sensor, the service that reads the processor's temperature?%n%nOnly Masthead uses it. Windows will ask for administrator approval.
 tr.RemoveSensor=İşlemci sıcaklığını okuyan Masthead Sensor hizmeti de kaldırılsın mı?%n%nOnu yalnızca Masthead kullanır. Windows yönetici onayı ister.
+en.RemoveKeys=Do you also want to remove Masthead Keys, the helper for shortcuts in administrator games?%n%nOnly Masthead uses it. Windows will ask for administrator approval.
+tr.RemoveKeys=Yönetici oyunlarda kısayolları dinleyen Masthead Keys yardımcısı da kaldırılsın mı?%n%nOnu yalnızca Masthead kullanır. Windows yönetici onayı ister.
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -188,16 +190,16 @@ begin
     Exec(ExpandConstant('{app}\Masthead.exe'), '{#TestRun}', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
-{ The Performance plugin's service is a program of its own; without Masthead it would only be left behind. }
-procedure RemoveSensor;
+{ The temperature service and the key helper are programs of their own; without Masthead they would only be left behind. }
+procedure RemoveProgram(Id, Question: String);
 var
   Folder: String;
   Code: Integer;
 begin
-  if not RegQueryStringValue({#SensorRoot}, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MastheadSensor', 'InstallLocation', Folder) then
+  if not RegQueryStringValue({#SensorRoot}, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Id, 'InstallLocation', Folder) then
     Exit;
-  if SuppressibleMsgBox(CustomMessage('RemoveSensor'), mbConfirmation, MB_YESNO, {#Answer}) = IDYES then
-    ShellExec('', AddBackslash(Folder) + 'MastheadSensor.exe', 'uninstall', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+  if SuppressibleMsgBox(CustomMessage(Question), mbConfirmation, MB_YESNO, {#Answer}) = IDYES then
+    ShellExec('', AddBackslash(Folder) + Id + '.exe', 'uninstall', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
 end;
 
 function InitializeUninstall: Boolean;
@@ -223,5 +225,6 @@ begin
 #endif
   if DirExists(Data) and (SuppressibleMsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, {#Answer}) = IDYES) then
     DelTree(Data, True, True, True);
-  RemoveSensor;
+  RemoveProgram('MastheadSensor', 'RemoveSensor');
+  RemoveProgram('MastheadKeys', 'RemoveKeys');
 end;

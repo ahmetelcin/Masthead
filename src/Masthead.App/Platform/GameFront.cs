@@ -10,7 +10,8 @@ internal sealed partial class GameFront : IDisposable
     private readonly Func<ScreenApp?> _game;
     private readonly NativeMethods.WinEventProc _callback;
     private readonly nint _hook;
-    private bool _on;
+    private bool _on, _elevated;
+    private uint _front;
 
     public GameFront(Func<ScreenApp?> game)
     {
@@ -19,7 +20,8 @@ internal sealed partial class GameFront : IDisposable
         _hook = NativeMethods.HookEvents(NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND, _callback);
     }
 
-    public event Action<bool>? Changed;
+    /// <summary>Oyun önde mi, yönetici olarak mı çalışıyor.</summary>
+    public event Action<bool, bool>? Changed;
 
     /// <summary>
     /// Ada açıldığından beri oynanan, yönetici olarak çalışan son oyun. Metin2'de ölçüldü: oyun öndeyken basılan tuş ne kısayol kaydından,
@@ -31,15 +33,15 @@ internal sealed partial class GameFront : IDisposable
     {
         NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out uint front);
         bool on = front != 0 && _game()?.Process == front;
-        if (on == _on)
+        if (on == _on && (!on || front == _front))
             return;
-        _on = on;
-        if (on && IsElevated(front) && _game()!.Game is { } name && name != Elevated)
+        (_on, _front, _elevated) = (on, front, on && IsElevated(front));
+        if (_elevated && _game()!.Game is { } name && name != Elevated)
         {
             Elevated = name;
             FileLog.Write("shortcut", "The game runs as administrator, so shortcuts may not reach the island");
         }
-        Changed?.Invoke(on);
+        Changed?.Invoke(on, _elevated);
     }
 
     private static bool IsElevated(uint process)
