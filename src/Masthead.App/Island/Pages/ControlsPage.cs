@@ -8,15 +8,18 @@ using Masthead.Core.State;
 
 namespace Masthead.App.Island.Pages;
 
-/// <summary>Altında adı yazan simge düğmeleri ve onların altında tek kaydırıcı. Açık olan parlar.</summary>
+/// <summary>Simge düğmeleri ve onların altında tek kaydırıcı. Açık olan parlar. Düğmenin adı, yer varsa altında, yoksa üstüne gelince yazar.</summary>
 public sealed class ControlsPage : Page
 {
+    private const double NameWidth = 58;
+
     private readonly List<(ActionButton Button, TextBlock Label)> _buttons = [];
     private readonly DragBar? _bar;
     private readonly TextBlock? _value;
 
     public ControlsPage(ContentEntry entry, ContentView view, IslandInput input) : base(entry, view, input)
     {
+        bool named = view.Theme.Wide && view.Theme.PageWidth / entry.Content.Actions!.Count >= NameWidth;
         var tiles = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 0, -3, 0) };
         foreach (var _ in entry.Content.Actions!)
         {
@@ -24,6 +27,7 @@ public sealed class ControlsPage : Page
             var label = view.Text(10, ContentView.Secondary, FontWeights.Normal);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.Margin = new Thickness(0, 4, 0, 0);
+            label.Visibility = named ? Visibility.Visible : Visibility.Collapsed;
             tiles.Children.Add(new StackPanel { Children = { button, label } });
             _buttons.Add((button, label));
         }

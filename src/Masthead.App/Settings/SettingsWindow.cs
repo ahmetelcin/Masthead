@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -259,15 +260,18 @@ internal sealed partial class SettingsWindow : Window
 
     private bool IsShown(Func<UIElement> build) => _section.Parts[_section.Part].Build == build;
 
-    /// <summary>Deneme penceresi kullanıcının çalıştığı ekranda değil, ana ekranda açılır.</summary>
-    public bool OnMainScreen
+    /// <summary>Gösterilmeden önce çağrılır: pencere, ayarların açıldığı adanın ekranında ortalanır.</summary>
+    internal void PlaceOn(ScreenInfo screen)
     {
-        init
+        var area = screen.Work ?? screen.Bounds;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Height = Math.Min(PageHeight, area.Height / screen.Scale - 24);
+        nint handle = new WindowInteropHelper(this).EnsureHandle();
+        // Ölçeği farklı ekrana geçerken Windows pencereyi yeniden boyutlar ve kaydırır; ikinci sefer yerine oturtur.
+        for (int i = 0; i < 2; i++)
         {
-            if (!value)
-                return;
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            (Left, Top) = ((SystemParameters.PrimaryScreenWidth - _width) / 2, (SystemParameters.PrimaryScreenHeight - Height) / 2);
+            NativeMethods.SetWindowPos(handle, 0, area.Left + (area.Width - (int)(_width * screen.Scale)) / 2, area.Top + (area.Height - (int)(Height * screen.Scale)) / 2,
+                0, 0, NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOZORDER);
         }
     }
 

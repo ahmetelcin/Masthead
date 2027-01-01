@@ -28,6 +28,7 @@ internal static partial class NativeMethods
     public const nint HWND_TOPMOST = -1;
     public const uint SWP_NOSIZE = 0x1;
     public const uint SWP_NOMOVE = 0x2;
+    public const uint SWP_NOZORDER = 0x4;
     public const uint SWP_NOACTIVATE = 0x10;
 
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;

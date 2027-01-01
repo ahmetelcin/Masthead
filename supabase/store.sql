@@ -108,7 +108,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 begin
   -- Two requests at the same moment would both see room.
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
-  delete from store.actions x where x.at < now() - interval '1 day';
+  delete from store.actions x where x.user_id = me and x.at < now() - interval '1 day';
   if (select count(*) >= a_day or count(*) filter (where x.at > now() - interval '1 hour') >= ceil(a_day / 3.0)
       from store.actions x where x.user_id = me and x.what = action) then
     raise exception 'too_many';
@@ -193,7 +193,7 @@ create or replace function public.store_count(plugin_id text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   today date := (now() at time zone 'utc')::date;
-  address inet := (nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip')::inet;
+  address inet := nullif(nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip', '')::inet;
   day_salt uuid;
 begin
   if not exists (select 1 from store.plugins p where p.id = plugin_id) then
@@ -219,9 +219,9 @@ create or replace function public.store_send_feedback(new_body text, new_contact
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   today date := (now() at time zone 'utc')::date;
-  address inet := (nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip')::inet;
+  address inet := nullif(nullif(current_setting('request.headers', true), '')::json ->> 'cf-connecting-ip', '')::inet;
   day_salt uuid;
-  clean text := btrim(coalesce(new_body, ''), E' \n\t');
+  clean text := btrim(coalesce(new_body, ''), E' \n\r\t');
 begin
   if char_length(clean) not between 5 and 2000 or char_length(new_contact) > 100 then
     raise exception 'text_length';
@@ -282,7 +282,7 @@ create or replace function public.store_save_review(plugin_id text, new_stars in
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   me uuid := store.need_user();
-  clean text := btrim(coalesce(new_body, ''));
+  clean text := btrim(coalesce(new_body, ''), E' \n\r\t');
 begin
   if not exists (select 1 from store.profiles p where p.user_id = me) then
     raise exception 'name_first';

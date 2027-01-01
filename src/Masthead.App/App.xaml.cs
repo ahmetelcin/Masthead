@@ -435,7 +435,7 @@ public partial class App : System.Windows.Application
         }
         _settings = () => new SettingsWindow(state, switches, notices, plugins, calendar, google, city, language, hotKey, gameKey, keyHelper, screens, clips, pins, updater, crash, OpenPage, setup, ReopenSettings,
             new StoreLinks(store, account, plugins, switches, pluginOptions, overlayKey, screens, state, OpenPage, language.Restart))
-            { ShowActivated = test is null, OnMainScreen = test is not null };
+            { ShowActivated = test is null };
         switches.StartEnabled();
         WarmSettings();
         _ = updater.RunAsync();
@@ -527,6 +527,7 @@ public partial class App : System.Windows.Application
         {
             long start = Stopwatch.GetTimestamp();
             _settingsWindow = _settings!();
+            _settingsWindow.PlaceOn(_screens!.Active.Screen);
             bool setup = _setup!.Pending;
             _settingsWindow.Closed += (_, _) =>
             {
