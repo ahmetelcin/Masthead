@@ -83,6 +83,7 @@ There can be 40 settings, 12 options in a choice and 8 groups. A setting with an
 
 `context.InGame` tells whether a game is open, full screen or in a window (a full-screen browser counts too), so costly readings can wait for one.
 `context.GameProcess` is the process id of the game the island recognized, or 0; it needs `"app": "1.0.7"`.
+`context.ScalerProcess` is the program that enlarges the game (such as Lossless Scaling), or 0. Frames it generates are drawn by it, not by the game.
 
 An overlay is a small table shown over a game: `context.ShowOverlay(new IslandOverlay("score", rows) { Title = "…", OnlyInGame = true })`.
 Calling it again with the same id updates it; `HideOverlay` removes it. Declare each one in `plugin.json`, so the user can choose its

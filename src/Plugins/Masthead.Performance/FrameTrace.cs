@@ -102,13 +102,22 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     private Thread? _reader;
     private GCHandle _self;
     private volatile bool _ended;
-    private volatile uint _process;
+    private volatile Source _game = new(0);
+    /// <summary>Oyunu büyüten program; kare üretiyorsa ekrana giden kareler onunkilerdir.</summary>
+    private volatile Source? _scaler;
     private long? _tried;
-    private volatile FrameStats _stats = new(Stopwatch.Frequency);
-    /// <summary>Oyunun çizim sisteminden gelen son kare; yalnızca okuyan thread kullanır.</summary>
-    private long _runtime;
     /// <summary>Oyunun önde olmadığı görülen son an.</summary>
     private long _away;
+
+    /// <summary>Kareleri sayılan bir program.</summary>
+    private sealed class Source(uint process)
+    {
+        public uint Process { get; } = process;
+        public FrameStats Stats { get; } = new(Stopwatch.Frequency);
+        /// <summary>Programın çizim sisteminden gelen son kare; yalnızca okuyan thread kullanır.</summary>
+        public long Runtime { get; set; }
+        public bool IsFresh => Stats.Newest is { } at && Stopwatch.GetElapsedTime(at) < TimeSpan.FromSeconds(3);
+    }
 
     /// <summary>Windows izin vermedi. İzin ancak yeni oturumda geçerli olacağı için yeniden denenmez.</summary>
     public bool IsDenied { get; private set; }
@@ -126,18 +135,18 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     }
 
     /// <summary>Bu programın karelerini saymaya baştan başlar; aynı programsa sürdürür.</summary>
-    public void Watch(uint process)
+    /// <param name="scaler">Oyunu büyüten programın süreci; yoksa 0.</param>
+    public void Watch(uint process, uint scaler = 0)
     {
         // Oturumu başkası (ikinci bir ada) kapattıysa hemen geri alınmaz, yoksa ikisi birbirini kapatıp dururdu.
         if (!IsRunning && (IsDenied || _tried is { } tried && Stopwatch.GetElapsedTime(tried) < (Fault is null ? Retry : RetryFailed)))
             return;
         if (!IsRunning)
             Close();
-        if (process != _process)
-        {
-            _stats = new(Stopwatch.Frequency);
-            _process = process;
-        }
+        if (process != _game.Process)
+            _game = new(process);
+        if (scaler != (_scaler?.Process ?? 0))
+            _scaler = scaler == 0 ? null : new(scaler);
         if (IsRunning)
             return;
         _tried = Stopwatch.GetTimestamp();
@@ -172,12 +181,13 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     }
 
     /// <returns>Program son saniyelerde kare çizmediyse <c>null</c>.</returns>
-    public FrameRates? Read() => IsFresh ? _stats.Read() : null;
+    public FrameRates? Read() => IsRunning && _game.IsFresh ? _game.Stats.Read() : null;
+
+    /// <summary>Büyüten programın ekrana gönderdiği kare hızı, ürettiği karelerle birlikte; yoksa <c>null</c>.</summary>
+    public float? ReadScaled() => IsRunning && _scaler is { IsFresh: true } scaler ? scaler.Stats.Read()?.Fps : null;
 
     /// <summary>Son karelerin süreleri (ms), eskiden yeniye.</summary>
-    public float[] Times(int most) => IsFresh ? _stats.Times(most) : [];
-
-    private bool IsFresh => IsRunning && _stats.Newest is { } at && Stopwatch.GetElapsedTime(at) < TimeSpan.FromSeconds(3);
+    public float[] Times(int most) => IsRunning && _game.IsFresh ? _game.Stats.Times(most) : [];
 
     private bool Open()
     {
@@ -220,31 +230,35 @@ internal sealed unsafe partial class FrameTrace : IDisposable
     [UnmanagedCallersOnly]
     private static void Receive(Record* record)
     {
-        if (GCHandle.FromIntPtr(record->Context).Target is FrameTrace trace && record->Process == trace._process)
-            trace.Count(record);
+        if (GCHandle.FromIntPtr(record->Context).Target is not FrameTrace trace)
+            return;
+        if (trace._game is var game && record->Process == game.Process)
+        {
+            if (IsFrame(record, game))
+                game.Stats.Add(record->Time, trace.IsInFront(record->Time));
+        }
+        else if (trace._scaler is { } scaler && record->Process == scaler.Process && IsFrame(record, scaler))
+            scaler.Stats.Add(record->Time);
     }
 
-    private void Count(Record* record)
+    private static bool IsFrame(Record* record, Source source)
     {
         if (record->Provider == Kernel)
         {
             // Aynı kare çizim sisteminden de gelir; iki kez sayılmaz.
-            if (record->Id != KernelPresent || record->Time - _runtime < Stopwatch.Frequency)
-                return;
+            return record->Id == KernelPresent && record->Time - source.Runtime >= Stopwatch.Frequency;
         }
         else if (record->Provider == Dxgi && record->Id is DxgiPresent or DxgiPresentOverlay)
         {
             // Bayraklar, boyu programın 32 veya 64 bit oluşuna bağlı olan adresten sonra gelir.
             int at = (record->Flags & 0x20) != 0 ? 4 : 8;
             if (record->DataLength >= at + 4 && (*(uint*)(record->Data + at) & PresentTest) != 0)
-                return;
-            _runtime = record->Time;
+                return false;
         }
-        else if (record->Provider == Direct3D9 && record->Id == Direct3D9Present)
-            _runtime = record->Time;
-        else
-            return;
-        _stats.Add(record->Time, IsInFront(record->Time));
+        else if (record->Provider != Direct3D9 || record->Id != Direct3D9Present)
+            return false;
+        source.Runtime = record->Time;
+        return true;
     }
 
     /// <summary>Dinlenen oyun arkada; çoğu oyun bu sırada kendini yavaşlatır.</summary>
@@ -253,7 +267,7 @@ internal sealed unsafe partial class FrameTrace : IDisposable
         get
         {
             _ = GetWindowThreadProcessId(GetForegroundWindow(), out uint front);
-            return front != _process;
+            return front != _game.Process;
         }
     }
 
@@ -286,9 +300,9 @@ internal sealed unsafe partial class FrameTrace : IDisposable
         }
         _self = default;
         _reader = null;
-        _process = 0;
-        _runtime = _away = 0;
-        _stats = new(Stopwatch.Frequency);
+        _game = new(0);
+        _scaler = null;
+        _away = 0;
     }
 
     /// <summary>Oyun bitti. Hata olmadığı için sonraki oyun bekletilmez.</summary>

@@ -74,6 +74,17 @@ public class PerformancePluginTests
         Assert.False(Read([new(0x00, 50)]).HasFps);
     }
 
+    [Theory]
+    [InlineData(100f, "50 → 100")]
+    [InlineData(52f, "50")]
+    [InlineData(null, "50")]
+    public void Generated_frames_are_written_next_to_the_games_own(float? scaled, string expected)
+    {
+        var r = new PerformanceReadings().WithFrames(new(50, 20, 50, null, null), scaled: scaled).FilledFrom(Read(Game));
+        Assert.Equal(expected, Assert.Single(PerformanceContent.Overlay(r, id => id == "fps")).Text);
+        Assert.Null(r.WithFrames(null).ShownFps);
+    }
+
     [Fact]
     public void Cpu_totals_are_made_from_cores_when_missing()
     {

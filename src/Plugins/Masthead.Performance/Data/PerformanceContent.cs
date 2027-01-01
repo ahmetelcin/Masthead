@@ -123,7 +123,7 @@ public static class PerformanceContent
 
         string? When(string setting, float? value, Func<float, string> format) => value is { } v && isOn(setting) ? format(v) : null;
 
-        string? fps = When("fps", r.Fps, Frames);
+        string? fps = When("fps", r.Fps, v => r.ShownFps is { } shown ? $"{Frames(v)} → {Frames(shown)}" : Frames(v));
         string? average = When("fps-average", r.AverageFps, v => Texts.Format("average", ("value", Frames(v))));
         // Masaüstünde kare hızı yoktur; sayfa bunu söyler, katman yer kaplamaz.
         if (page && r.HasFps && r.Fps is null && isOn("fps"))

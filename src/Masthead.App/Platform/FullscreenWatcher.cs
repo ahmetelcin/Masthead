@@ -151,8 +151,13 @@ internal sealed class FullscreenWatcher : IDisposable
         if (app is null)
             hiding = 0;
         // Oyunun penceresi bulunamasa da ekranı büyütülmüş oyun kaplıyor.
-        if (app is null && scaler != 0)
-            app = new ScreenApp(_app is { Scaled: true } ? _app.Process : _scaler, _app is { Scaled: true } ? _app.Game : ScalerTitle, Scaled: true);
+        uint scaling = 0;
+        if (scaler != 0)
+            NativeMethods.GetWindowThreadProcessId(scaler, out scaling);
+        if (app is not null)
+            app = app with { Scaler = scaling };
+        else if (scaler != 0)
+            app = new ScreenApp(_app is { Scaled: true } ? _app.Process : _scaler, _app is { Scaled: true } ? _app.Game : ScalerTitle, Scaled: true) { Scaler = scaling };
 
         Watch(ref _hiding, hiding, withLifetime: true);
         Watch(ref _foreground, front == hiding ? 0 : front, withLifetime: false);

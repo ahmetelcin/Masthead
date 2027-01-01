@@ -222,7 +222,7 @@ public sealed record IslandSettings(
                             Announce = !saved.NoGameNotice,
                         },
                         GamePrograms = new GamePrograms(Ids(saved.Games), Ids(saved.NotGames)),
-                        GameShortcut = saved.GameShortcut is { } gameKeys ? Shortcut.Parse(gameKeys) : null,
+                        GameShortcut = saved.GameShortcut is { } gameKeys ? Shortcut.Parse(gameKeys, single: true) : null,
                         Quality = new QualityOptions(QualityOptions.Rates.Contains(saved.MaxFps) ? saved.MaxFps : 0, !saved.NoBlur, !saved.NoShadow),
                         Homes = ReadHomes(saved.Homes, saved.SharedCards),
                         Apps = [.. (saved.Apps ?? []).Where(a => AppPin.IsValid(a?.Target) && !string.IsNullOrWhiteSpace(a!.Name)).Select(a => new AppPin(a!.Name!, a.Target!)).DistinctBy(a => a.Target, StringComparer.OrdinalIgnoreCase).Take(AppContent.Max)],
@@ -242,7 +242,7 @@ public sealed record IslandSettings(
                         PassKey = ReadName(saved.PassKey, State.PassKey.Ctrl),
                         Motion = ReadName(saved.Motion, MotionMode.Windows),
                         Shortcut = saved.Shortcut is "" ? null : saved.Shortcut is { } keys ? Shortcut.Parse(keys) ?? Shortcut.Default : Shortcut.Default,
-                        OverlayShortcut = saved.OverlayShortcut is { } overlayKeys ? Shortcut.Parse(overlayKeys) : null,
+                        OverlayShortcut = saved.OverlayShortcut is { } overlayKeys ? Shortcut.Parse(overlayKeys, single: true) : null,
                     }
                 : null;
         }

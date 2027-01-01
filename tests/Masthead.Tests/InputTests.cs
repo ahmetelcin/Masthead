@@ -36,6 +36,22 @@ public class InputTests
     [InlineData("", null)]
     public void Shortcuts_are_read_and_written(string text, string? expected) => Assert.Equal(expected, Shortcut.Parse(text)?.ToString());
 
+    [Theory]
+    [InlineData("Home", "Home")]
+    [InlineData("Shift + F10", "Shift + F10")]
+    [InlineData("Ctrl + Home", "Ctrl + Home")]
+    [InlineData("M", null)]
+    [InlineData("Space", null)]
+    [InlineData("Up", null)]
+    public void Single_keys_are_only_for_games(string text, string? expected)
+    {
+        Assert.Equal(expected, Shortcut.Parse(text, single: true)?.ToString());
+        var saved = IslandSettings.Parse($$"""{"overlayShortcut":"{{text}}","gameShortcut":"{{text}}","shortcut":"{{text}}"}""")!;
+        Assert.Equal((expected, expected), (saved.OverlayShortcut?.ToString(), saved.GameShortcut?.ToString()));
+        // Adayı gizleyen kısayol her programda çalışır; tek tuş olamaz.
+        Assert.Equal(text == "Ctrl + Home" ? text : Shortcut.Default.ToString(), saved.Shortcut!.ToString());
+    }
+
     [Fact]
     public void Shortcut_and_animations_are_saved()
     {

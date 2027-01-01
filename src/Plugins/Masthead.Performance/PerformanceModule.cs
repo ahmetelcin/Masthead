@@ -71,12 +71,12 @@ public sealed class PerformanceModule : IIslandModule
         while (true)
         {
             bool warns = context.IsOn("heat-warning"), overlay = context.IsOn("overlay"), report = context.IsOn("report");
-            bool playing = FollowGame(context.InGame && (overlay || report), context.GameProcess);
+            bool playing = FollowGame(context.InGame && (overlay || report), context.GameProcess, context.ScalerProcess);
             bool full = _open || playing || context.InGame && (overlay || warns) || overlay && !context.IsOn("overlay-in-game") || readings is null;
             if (full)
             {
                 readings = (await _own.ReadAsync(ct).ConfigureAwait(false) with { HasFps = _frames.IsRunning })
-                    .WithFrames(_frames.Read(), _frames.IsRunning && _frames.IsAway).FilledFrom(Read(context, clock.Elapsed));
+                    .WithFrames(_frames.Read(), _frames.IsRunning && _frames.IsAway, _frames.ReadScaled()).FilledFrom(Read(context, clock.Elapsed));
             }
             else
             {
@@ -141,11 +141,12 @@ public sealed class PerformanceModule : IIslandModule
     /// <summary>Öndeki oyunun karelerini dinler. Oyundan kısa süreliğine çıkılınca, oyun çizdikçe bırakmaz.</summary>
     /// <returns>Bir oyun dinleniyor.</returns>
     /// <param name="known">Adanın tanıdığı oyunun süreci; pencerede de oynanıyor olabilir. Yoksa 0.</param>
-    private bool FollowGame(bool wanted, uint known)
+    /// <param name="scaler">Oyunu büyüten programın süreci. Yoksa 0.</param>
+    private bool FollowGame(bool wanted, uint known, uint scaler)
     {
         if (wanted && (GameWindow.Of(known) ?? GameWindow.Find(anywhere: !_frames.IsRunning)) is var (process, name))
         {
-            _frames.Watch(process);
+            _frames.Watch(process, scaler);
             _game = name;
         }
         else if (!wanted && _frames.IsRunning && _frames.Read() is null)

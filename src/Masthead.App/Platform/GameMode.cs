@@ -11,7 +11,7 @@ internal static class GameMode
     private static readonly TimeSpan EndDelay = TimeSpan.FromSeconds(10);
 
     private static volatile bool _active, _busy, _allowed = true;
-    private static volatile uint _process;
+    private static volatile uint _process, _scaler;
     private static DispatcherTimer? _end;
 
     /// <summary>Her thread'den okunabilir.</summary>
@@ -22,6 +22,9 @@ internal static class GameMode
 
     /// <summary>Tanınan oyunun süreci; yoksa 0. Her thread'den okunabilir.</summary>
     public static uint Process => _process;
+
+    /// <summary>Oyunu büyüten programın süreci; yoksa 0. Her thread'den okunabilir.</summary>
+    public static uint Scaler => _scaler;
 
     /// <summary>Oyunda sessiz çalışma seçimi; yalnızca arayüz thread'inden çağrılır.</summary>
     public static void Allow(bool quiet)
@@ -38,14 +41,14 @@ internal static class GameMode
 
     /// <summary>Yalnızca arayüz thread'inden çağrılır.</summary>
     /// <param name="busy">Kullanıcı oyun modunu kapatmadı.</param>
-    public static void Set(bool on, bool busy, uint process)
+    public static void Set(bool on, bool busy, uint process, uint scaler)
     {
         _end?.Stop();
         // Oyundan kısa süreliğine çıkılınca son oyun hatırlanır.
         if (on)
         {
             bool changed = busy != _busy;
-            (_busy, _process) = (busy, process);
+            (_busy, _process, _scaler) = (busy, process, scaler);
             if (changed && _active)
                 Changed?.Invoke();
         }
@@ -68,7 +71,7 @@ internal static class GameMode
     {
         _active = on;
         if (!on)
-            _process = 0;
+            _process = _scaler = 0;
         Changed?.Invoke();
     }
 

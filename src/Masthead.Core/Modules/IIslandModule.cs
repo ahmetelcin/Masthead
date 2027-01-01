@@ -75,6 +75,9 @@ public interface IIslandContext
     /// <summary>Oynanan oyunun süreci; pencerede oynanan da olabilir. Tanınan bir oyun yoksa 0. Gerektiği anda sorulur.</summary>
     uint GameProcess => 0;
 
+    /// <summary>Oyunu büyüten programın (ör. Lossless Scaling) süreci; yoksa 0. Ürettiği kareleri oyun değil o çizer.</summary>
+    uint ScalerProcess => 0;
+
     /// <summary>Tam ekran bir oyun veya program ya da pencerede bir oyun açık. Oyundan kısa süreliğine çıkılınca hemen değişmez; gerektiği anda sorulur.</summary>
     bool InGame => false;
 

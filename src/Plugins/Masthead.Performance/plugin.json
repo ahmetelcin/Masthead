@@ -111,9 +111,9 @@
       "names": {
         "tr": "FPS"
       },
-      "note": "Windows asks for permission once. The button is on the plugin's page.",
+      "note": "With Lossless Scaling frame generation: 50 → 100. Windows asks for permission once, from the plugin's page.",
       "notes": {
-        "tr": "Windows bir kez izin ister. Düğmesi eklentinin sayfasında."
+        "tr": "Lossless Scaling kare üretiyorsa 50 → 100 yazar. Windows bir kez izin ister, düğmesi eklentinin sayfasında."
       }
     },
     {

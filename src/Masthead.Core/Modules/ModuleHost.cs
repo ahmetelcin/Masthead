@@ -50,6 +50,8 @@ public sealed class ModuleHost(
 
     public Func<uint> GameProcess { get; init; } = () => 0;
 
+    public Func<uint> ScalerProcess { get; init; } = () => 0;
+
     /// <summary>Katman gösterildi veya yenilendi; <c>null</c> ise kaldırıldı. Arayüz thread'inde gelir.</summary>
     public event Action<ContentKey, IslandOverlay?>? OverlayChanged;
 
@@ -297,6 +299,8 @@ public sealed class ModuleHost(
         public bool InGame => host.InGame();
 
         public uint GameProcess => host.GameProcess();
+
+        public uint ScalerProcess => host.ScalerProcess();
 
         public void ShowOverlay(IslandOverlay overlay)
         {

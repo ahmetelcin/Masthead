@@ -26,12 +26,19 @@ public sealed record Shortcut(ShortcutModifiers Modifiers, int Key)
     /// <summary>Tek başına veya yalnızca Shift ile basılan tuş yazı yazmayı bozardı.</summary>
     public bool IsUsable => (Modifiers & ~ShortcutModifiers.Shift) != 0 && Named.Any(n => n.Key == Key);
 
+    /// <summary>
+    /// Tek başına (veya Shift ile) basılan, oyunların hareket için kullanmadığı bir tuş: Home, End, PageUp, PageDown, Insert, Delete ve F tuşları.
+    /// Yalnızca oyun öndeyken kısayol olabilir.
+    /// </summary>
+    public bool IsSingle => (Modifiers & ~ShortcutModifiers.Shift) == 0 && Key is (>= 0x21 and <= 0x24) or 0x2D or 0x2E or (>= 0x70 and <= 0x87);
+
     public override string ToString() => string.Join(" + ",
         Written.Where(m => Modifiers.HasFlag(m)).Select(m => m.ToString())
             .Append(Named.FirstOrDefault(n => n.Key == Key).Name ?? "?"));
 
+    /// <param name="single">Tek başına basılan tuş da olur.</param>
     /// <returns>Yazılış tanınmıyorsa <c>null</c>.</returns>
-    public static Shortcut? Parse(string text)
+    public static Shortcut? Parse(string text, bool single = false)
     {
         var modifiers = ShortcutModifiers.None;
         string[] parts = text.Split('+', StringSplitOptions.TrimEntries);
@@ -43,6 +50,7 @@ public sealed record Shortcut(ShortcutModifiers Modifiers, int Key)
             modifiers |= modifier;
         }
         int key = Named.FirstOrDefault(n => n.Name.Equals(parts[^1], StringComparison.OrdinalIgnoreCase)).Key;
-        return new Shortcut(modifiers, key) is { IsUsable: true } shortcut ? shortcut : null;
+        var shortcut = new Shortcut(modifiers, key);
+        return shortcut.IsUsable || single && shortcut.IsSingle ? shortcut : null;
     }
 }

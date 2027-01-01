@@ -10,6 +10,8 @@ public sealed record PerformanceReadings
     private const uint Total = uint.MaxValue;
     /// <summary>Kartlar arasında gidip gelmemek için gereken kullanım farkı.</summary>
     private const float Switch = 15;
+    /// <summary>Ekrana giden kareler oyununkinden en az bu kadar çoksa kare üretiliyordur.</summary>
+    private const float Generated = 1.15f;
 
     public int? Gpu { get; init; }
     public string? GpuName { get; init; }
@@ -29,6 +31,8 @@ public sealed record PerformanceReadings
     /// <summary>Kare hızı izleniyor; masaüstünde değeri yoktur.</summary>
     public bool HasFps { get; init; }
     public float? Fps { get; init; }
+    /// <summary>Kare üreten programla (ör. Lossless Scaling) ekrana giden kare hızı; üretmiyorsa <c>null</c>.</summary>
+    public float? ShownFps { get; init; }
     /// <summary>Oyun çiziyor ama önde değil; hızı oyunun ortalamasına katılmaz.</summary>
     public bool IsAway { get; init; }
     public float? AverageFps { get; init; }
@@ -64,6 +68,7 @@ public sealed record PerformanceReadings
             Ram = Ram ?? other.Ram,
             HasFps = HasFps || other.HasFps,
             Fps = frames.Fps,
+            ShownFps = frames.ShownFps,
             IsAway = frames.IsAway,
             AverageFps = frames.AverageFps,
             Low1 = frames.Low1,
@@ -72,9 +77,11 @@ public sealed record PerformanceReadings
         };
     }
 
-    public PerformanceReadings WithFrames(FrameRates? rates, bool away = false) => this with
+    /// <param name="scaled">Oyunu büyüten programın kare hızı.</param>
+    public PerformanceReadings WithFrames(FrameRates? rates, bool away = false, float? scaled = null) => this with
     {
-        Fps = rates?.Fps, AverageFps = rates?.Average, Low1 = rates?.Low1, Low01 = rates?.Low01, FrameTime = rates?.FrameTime,
+        // Kare üretmeyen büyütücü de oyunla aynı hızda çizer; yakın değer ikinci kez yazılmaz.
+        Fps = rates?.Fps, ShownFps = scaled > rates?.Fps * Generated ? scaled : null, AverageFps = rates?.Average, Low1 = rates?.Low1, Low01 = rates?.Low01, FrameTime = rates?.FrameTime,
         IsAway = away && rates is not null,
     };
 

@@ -65,9 +65,9 @@ internal sealed class ShortcutField : StackPanel
             (pressed.HasFlag(ModifierKeys.Alt) ? ShortcutModifiers.Alt : 0) | (pressed.HasFlag(ModifierKeys.Control) ? ShortcutModifiers.Ctrl : 0)
             | (pressed.HasFlag(ModifierKeys.Shift) ? ShortcutModifiers.Shift : 0) | (pressed.HasFlag(ModifierKeys.Windows) ? ShortcutModifiers.Win : 0),
             KeyInterop.VirtualKeyFromKey(key));
-        if (!shortcut.IsUsable)
+        if (!_hotKey.Accepts(shortcut))
         {
-            _note.Text = Texts.Get("shortcut.unusable");
+            _note.Text = _hotKey.AllowsSingle ? Texts.Get("shortcut.unusableSingle") : Texts.Get("shortcut.unusable");
             return;
         }
         _hotKey.Set(shortcut);
@@ -79,6 +79,7 @@ internal sealed class ShortcutField : StackPanel
         _keys.Content = _waiting ? Texts.Get("shortcut.waiting") : _hotKey.Shortcut?.ToString() ?? Texts.Get("shortcut.choose");
         AutomationProperties.SetName(_keys, $"{_name}: {_keys.Content}");
         _remove.Visibility = _hotKey.Shortcut is null || _waiting ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
-        _note.Text = _waiting ? Texts.Get("shortcut.waitingNote") : _hotKey.IsTaken ? Texts.Get("shortcut.taken") : _about;
+        _note.Text = _waiting ? _hotKey.AllowsSingle ? Texts.Get("shortcut.waitingSingle") : Texts.Get("shortcut.waitingNote") : _hotKey.IsTaken ? Texts.Get("shortcut.taken")
+            : _hotKey.Shortcut is { IsSingle: true } ? $"{_about} {Texts.Get("shortcut.singleNote")}" : _about;
     }
 }

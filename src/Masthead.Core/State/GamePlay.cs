@@ -10,7 +10,11 @@ namespace Masthead.Core.State;
 /// <param name="Full">Ekranı kaplıyor; değilse pencerede oynanıyor.</param>
 /// <param name="Scaled">Penceredeki oyunu başka bir program (ör. Lossless Scaling) ekrana büyütüyor.</param>
 /// <param name="Window">Pencerede oynanan oyunun görüntüsünün yeri (fiziksel piksel).</param>
-public sealed record ScreenApp(uint Process = 0, string? Game = null, bool Full = true, bool Scaled = false, PixelRect? Window = null);
+public sealed record ScreenApp(uint Process = 0, string? Game = null, bool Full = true, bool Scaled = false, PixelRect? Window = null)
+{
+    /// <summary>Oyunu büyüten programın süreci; yoksa 0.</summary>
+    public uint Scaler { get; init; }
+}
 
 /// <summary>Oyun modunda adanın o ekrandaki hâli.</summary>
 public enum GameIsland

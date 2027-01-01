@@ -90,6 +90,7 @@ public partial class App : System.Windows.Application
     private IslandScreens? _screens;
     private Overlays? _overlays;
     private WindowsFlyout? _flyout;
+    private GameFront? _gameFront;
     private Guard? _guard;
     private TrayIcon? _tray;
     private Action? _save;
@@ -190,7 +191,7 @@ public partial class App : System.Windows.Application
         var pluginOptions = new PluginOptions(settings.PluginOptionsOff, settings.PluginOptionsOn, settings.PluginChoices, settings.OverlayPlaces);
         foreach (var plugin in plugins.Usable)
             pluginOptions.Learn(plugin);
-        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice, InGame = () => GameMode.Active, GameProcess = () => GameMode.Process };
+        _modules = new ModuleHost(state, action => Dispatcher.BeginInvoke(action), FileLog.Write) { Settings = pluginOptions.IsOn, Choices = pluginOptions.Choice, InGame = () => GameMode.Active, GameProcess = () => GameMode.Process, ScalerProcess = () => GameMode.Scaler };
         state.SliderChanged += _modules.ChangeSlider;
         state.Seeked += _modules.Seek;
         state.PanelChanged += _modules.SetPanelOpen;
@@ -226,7 +227,7 @@ public partial class App : System.Windows.Application
         var gameSwitch = new GameModeSwitch(() => Dispatcher.BeginInvoke(screens.ToggleGame));
         void Play()
         {
-            GameMode.Set(screens.Play.IsPlaying, screens.Play.IsBusy(state.GameOptions), screens.Play.Game?.Process ?? 0);
+            GameMode.Set(screens.Play.IsPlaying, screens.Play.IsBusy(state.GameOptions), screens.Play.Game?.Process ?? 0, screens.Play.Game?.Scaler ?? 0);
             gameSwitch.Show(screens.Play.IsOn(state.GameOptions));
         }
         screens.PlayChanged += Play;
@@ -245,8 +246,13 @@ public partial class App : System.Windows.Application
         var keyWindow = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())!;
         bool useKeys = test is null || test.Contains("hotkey");
         var hotKey = new HotKey(keyWindow, 1, settings.Shortcut, useKeys, state.ToggleHidden);
-        var overlayKey = new HotKey(keyWindow, 2, settings.OverlayShortcut, useKeys, overlays.ToggleHidden);
-        var gameKey = new HotKey(keyWindow, 3, settings.GameShortcut, useKeys, screens.ToggleGame);
+        var overlayKey = new HotKey(keyWindow, 2, settings.OverlayShortcut, useKeys, overlays.ToggleHidden) { AllowsSingle = true };
+        var gameKey = new HotKey(keyWindow, 3, settings.GameShortcut, useKeys, screens.ToggleGame) { AllowsSingle = true };
+        // Tek tuş yalnızca oyun öndeyken kısayoldur; yoksa Home yazı yazarken çalışmazdı.
+        var gameFront = _gameFront = new GameFront(() => screens.Play.Game);
+        gameFront.Changed += on => { overlayKey.SetInGame(on); gameKey.SetInGame(on); };
+        screens.PlayChanged += gameFront.Update;
+        gameFront.Update();
 
         var drops = new FileDrops();
         void Attach(IslandController island) => drops.Attach(island.Window, state, ShelfContent.Page,
@@ -651,6 +657,7 @@ public partial class App : System.Windows.Application
         _overlays?.Close();
         _screens?.Close();
         _flyout?.Dispose();
+        _gameFront?.Dispose();
         // Modüller havuzda kapanır; arayüz thread'ini beklemedikleri için burada beklemek güvenli.
         _modules?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
         _guard?.Dispose();
