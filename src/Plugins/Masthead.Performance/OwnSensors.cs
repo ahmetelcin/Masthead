@@ -95,7 +95,8 @@ internal sealed partial class OwnSensors : IDisposable
         var (usage, used) = (_load, _used);
         // Uyuyan kart uyandırılmaz, öteki gösterilir.
         var (asleep, heat, stats) = _adapters.Any(a => a.IsNvidia) ? _nvidia.Read(Everything) : (true, null, null);
-        var cards = _adapters.Where(a => !a.IsNvidia || !asleep).ToArray();
+        // Eco modunda tamamen kapanan kart da gösterilmez; onu ne kendisi ne Windows'un sayaçları bilir.
+        var cards = _adapters.Where(a => !a.IsNvidia || !asleep && (stats is not null || usage.ContainsKey(a.Id))).ToArray();
         if (cards.Length == 0)
             return readings;
         float most = cards.Max(a => usage.GetValueOrDefault(a.Id));

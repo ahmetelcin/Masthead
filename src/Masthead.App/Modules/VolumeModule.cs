@@ -114,7 +114,8 @@ public sealed class VolumeModule : IIslandModule
 
     public ValueTask DisposeAsync()
     {
-        _output?.Dispose();
+        lock (_gate)
+            _output?.Dispose();
         return ValueTask.CompletedTask;
     }
 }

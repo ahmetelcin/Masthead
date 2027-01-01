@@ -72,6 +72,9 @@ public sealed class PlayLog(GameStore store, GameState state)
             if (state.Announced >= week)
                 return null;
             games = Week(week);
+            // Pazar akşamı ilk kez oynanacak olabilir; hafta bitene kadar beklenir.
+            if (over && games.Count == 0)
+                return null;
             state.Announced = week;
             store.Write(state);
         }

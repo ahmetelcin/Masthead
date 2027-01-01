@@ -47,12 +47,16 @@ internal sealed partial class GameFront : IDisposable
     private static bool IsElevated(uint process)
     {
         const uint queryLimited = 0x1000, tokenQuery = 8;
-        const int tokenElevation = 20;
+        const int tokenElevation = 20, accessDenied = 5;
         nint handle = OpenProcess(queryLimited, false, process), token = 0;
         try
         {
-            return handle != 0 && OpenProcessToken(handle, tokenQuery, out token)
-                && GetTokenInformation(token, tokenElevation, out int elevated, sizeof(int), out _) && elevated != 0;
+            if (handle == 0 || !OpenProcessToken(handle, tokenQuery, out token))
+            {
+                // Hile korumasının sakladığı veya başka hesapla açılan oyun adaya hiç göstermez; tuşlar da oradan gelmez.
+                return Marshal.GetLastPInvokeError() == accessDenied;
+            }
+            return GetTokenInformation(token, tokenElevation, out int elevated, sizeof(int), out _) && elevated != 0;
         }
         finally
         {
@@ -63,10 +67,10 @@ internal sealed partial class GameFront : IDisposable
         }
     }
 
-    [LibraryImport("kernel32.dll")]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint process);
 
-    [LibraryImport("advapi32.dll")]
+    [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool OpenProcessToken(nint process, uint access, out nint token);
 

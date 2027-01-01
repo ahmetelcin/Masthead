@@ -66,6 +66,8 @@ internal sealed class SetupIntro : Grid
     public async void Play(FrameworkElement logo)
     {
         await Task.Delay(250);
+        if (_finished)
+            return;
         Animate(_pill, OpacityProperty, 0, 1, 220);
         // Köşe her karede yüksekliğin yarısı kalmalı.
         _pill.SizeChanged += (_, e) => _pill.CornerRadius = new CornerRadius(e.NewSize.Height / 2);

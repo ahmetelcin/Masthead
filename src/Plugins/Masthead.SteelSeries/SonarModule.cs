@@ -44,7 +44,7 @@ internal sealed class SonarModule
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<FileSystemWatcher> _watchers = [];
     private volatile IIslandContext? _context;
-    private volatile bool _open, _volumeChanged, _addressChanged, _reloadPresets, _lineOpen, _lineClosed;
+    private volatile bool _open, _volumeChanged, _addressChanged, _reloadPresets, _newOutputs, _lineOpen, _lineClosed;
     private int _retry;
     private SonarState? _state;
     /// <summary>Ses tuşları şu an Sonar'ı mı değiştiriyor; ses sayfası ayarı kapalı olsa da.</summary>
@@ -128,6 +128,11 @@ internal sealed class SonarModule
                     if (!await _client.ConnectAsync(ct))
                         break;
                     _reloadPresets = true;
+                    _newOutputs = true;
+                }
+                if (_newOutputs)
+                {
+                    _newOutputs = false;
                     WatchOutputs();
                 }
                 var state = await _client.ReadAsync(_presets, _context!.IsOn("streamer"), ct);
@@ -349,11 +354,18 @@ internal sealed class SonarModule
     public Task OnPanelAsync(bool open, CancellationToken ct)
     {
         _open = open;
-        if (!open)
-            _routed = null;
+        // Seçilen kanal unutulunca sayfa da onu göstermesin; yoksa sonraki açılışta bir kanal seçili görünürken hepsi taşınırdı.
+        if (!open && _routed is not null)
+        {
+            return SelectAsync(() =>
+            {
+                _routed = null;
+                PublishOutputs();
+            }, ct);
+        }
         if (open)
         {
-            WatchOutputs();
+            _newOutputs = true;
             if (DateTime.UtcNow - _presetsAt > PresetInterval)
                 _reloadPresets = true;
             Wake();

@@ -1,5 +1,6 @@
 # Builds the plugins and writes their packages and the signed catalog to docs\plugins, where Masthead looks for them.
 # Asks for the signing key's passphrase. Nothing is published until you commit and push.
+#Requires -Version 7
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $out = Join-Path $root 'artifacts\plugins'

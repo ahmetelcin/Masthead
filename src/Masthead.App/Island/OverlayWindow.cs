@@ -44,7 +44,14 @@ internal sealed class OverlayWindow : Window
         {
             // WPF kendi boyutlandırmasını bitirdikten sonra yerine konur.
             if (msg == NativeMethods.WM_DPICHANGED)
-                Dispatcher.BeginInvoke(() => Place(_target));
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    // Bu arada gizlenen veya kapanan yazı geri gelmesin.
+                    if (IsVisible)
+                        Place(_target);
+                });
+            }
             return 0;
         });
     }

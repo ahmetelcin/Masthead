@@ -353,7 +353,9 @@ public partial class App : System.Windows.Application
         trust.Refused += id => Dispatcher.BeginInvoke(() =>
         {
             FileLog.Write("plugins", $"{id} didn't start: its files changed since it was approved");
-            state.Notify(PluginNotice.Changed(id, plugins.Usable.First(p => p.Id == id).Name));
+            // Bu arada kaldırılmış olabilir.
+            if (plugins.Usable.FirstOrDefault(p => p.Id == id) is { } changed)
+                state.Notify(PluginNotice.Changed(id, changed.Name));
         });
         answers[PluginNotice.ModuleId] = (id, action) => switches.Set(id, action == PluginNotice.TrustAction);
         answers[CrashNotice.ModuleId] = (_, action) =>
@@ -500,7 +502,8 @@ public partial class App : System.Windows.Application
     private async void WarmSettings()
     {
         await Task.Delay(TimeSpan.FromSeconds(1));
-        await Dispatcher.InvokeAsync(() =>
+        // Beklenmez: ada hemen kapanırsa sıradaki iş iptal olur ve bu, çökme gibi görünürdü.
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
             if (_settingsWindow is not null)
                 return;
@@ -515,7 +518,7 @@ public partial class App : System.Windows.Application
             window.ShowActivated = window.ShowInTaskbar = false;
             window.ContentRendered += (_, _) => window.Close();
             window.Show();
-        }, DispatcherPriority.ApplicationIdle);
+        });
     }
 
     private void OpenSettings(bool updates = false, bool news = false)

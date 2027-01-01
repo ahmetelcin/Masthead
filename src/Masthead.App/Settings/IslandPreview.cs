@@ -28,7 +28,11 @@ internal sealed class IslandPreview : Border
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(Looks.Current.Radius);
         IsHitTestVisible = false;
-        Unloaded += (_, _) => _big.Stop();
+        Unloaded += (_, _) =>
+        {
+            _big.Stop();
+            _animator.Stop();
+        };
         AutomationProperties.SetName(this, Texts.Get("name.preview"));
     }
 

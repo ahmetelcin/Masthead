@@ -289,6 +289,11 @@ public sealed class IslandStateMachine(
             _inGame = null;
             withdrawn = true;
         }
+        if (_under?.Key == key)
+        {
+            _under = null;
+            withdrawn = true;
+        }
         if (_contents.Remove(key) || withdrawn)
             Update();
     }

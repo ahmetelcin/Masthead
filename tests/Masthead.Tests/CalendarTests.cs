@@ -27,6 +27,16 @@ public class CalendarTests
     }
 
     [Fact]
+    public void Dates_at_the_ends_of_time_do_not_break_the_calendar()
+    {
+        string good = Event("DTSTART:20260310T120000Z");
+        string[] edges = ["DTSTART:00010101T000000Z", "DTSTART:99991231T235959Z", "DTSTART:20260311T120000Z\r\nDTEND:99991231T235959Z", "DTSTART:20250101T120000Z\r\nDURATION:P999999D"];
+        foreach (string edge in edges)
+            Assert.Contains("03-10 12:00", Utc(Read($"{good}\r\n{Event(edge).Replace("UID:a", "UID:b", StringComparison.Ordinal)}")));
+        Assert.Null(CalendarReminders.Next([new("a", "x", DateTimeOffset.MinValue, DateTimeOffset.MinValue)], Year));
+    }
+
+    [Fact]
     public void Web_page_is_not_a_calendar()
     {
         Assert.Null(IcalReader.Parse("<!DOCTYPE html><html></html>"));

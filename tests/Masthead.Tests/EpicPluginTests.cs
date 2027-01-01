@@ -37,6 +37,7 @@ public sealed class EpicPluginTests
         var install = EpicFiles.Manifest(item)!;
         Assert.Equal(("Old", "Old Game", 1L << 30), (install.Id, install.Name, install.Size));
         Assert.Null(EpicFiles.Manifest(item.Replace("\"bIsIncompleteInstall\":false", "\"bIsIncompleteInstall\":true", StringComparison.Ordinal)));
+        Assert.Equal(0, EpicFiles.Manifest(item.Replace("1073741824", "\"1073741824\"", StringComparison.Ordinal))!.Size);
         Assert.Null(EpicFiles.Manifest("no"));
     }
 
@@ -64,7 +65,7 @@ public sealed class EpicPluginTests
     public void Only_what_finishes_after_the_start_is_announced_and_only_once()
     {
         var start = DateTimeOffset.FromUnixTimeMilliseconds(1_000_000);
-        const string text = """{"acc":[{"key":"n:i:a","kind":"installed","at":999999},{"key":"n:i:b","kind":"installed","at":1000001},{"key":"n:i:c","kind":"updated","at":1000002.5},{"key":"n:i:d","kind":"removed","at":1000003},{"at":"x"},4]}""";
+        const string text = """{"acc":[{"key":"n:i:a","kind":"installed","at":999999},{"key":"n:i:b","kind":"installed","at":1000001},{"key":"n:i:c","kind":"updated","at":1000002.5},{"key":"n:i:d","kind":"removed","at":1000003},{"key":"n:i:e","kind":"installed","at":"x"},{"at":"x"},4]}""";
         var downloads = new EpicDownloads(start);
         Assert.Equal([("n:i:b", false), ("n:i:c", true)], downloads.New(EpicFiles.Finished(text)));
         Assert.Empty(downloads.New(EpicFiles.Finished(text)));
@@ -114,6 +115,14 @@ public sealed class EpicPluginTests
         Assert.Null(page.Rows![1].Note);
         Assert.Equal(["m"], FreeGames.Content(games, Nothing, Now.AddDays(1))!.Rows!.Select(r => r.Id));
         Assert.Null(FreeGames.Content(games, Nothing, Now.AddDays(30)));
+    }
+
+    [Fact]
+    public void A_giveaway_without_an_end_is_shown()
+    {
+        var game = FreeGames.Parse(Free)![0] with { Until = new DateTimeOffset(9999, 12, 31, 23, 59, 59, TimeSpan.Zero) };
+        Assert.NotNull(FreeGames.Content([game], Nothing, Now)!.Rows![0].Text);
+        Assert.Empty(FreeGames.Parse(Free.Replace("\"discountPercentage\":0", "\"discountPercentage\":\"0\"", StringComparison.Ordinal))!);
     }
 
     [Fact]

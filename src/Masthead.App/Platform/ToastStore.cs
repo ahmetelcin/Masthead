@@ -14,6 +14,8 @@ internal sealed partial class ToastStore : IDisposable
     private const string Library = "winsqlite3.dll";
     private const int ReadOnly = 1, FullMutex = 0x10000, HasRow = 100;
 
+    /// <summary>Modül kapanırken veritabanı, başka thread'deki okumanın altından kapatılmasın.</summary>
+    private readonly Lock _gate = new();
     private nint _db;
     private long _version;
 
@@ -47,7 +49,7 @@ internal sealed partial class ToastStore : IDisposable
     /// <returns>Bildirimi gönderen uygulamanın kimliği ve bildirimin tanımı.</returns>
     public (string AppId, string Xml)? Read(uint id) => Query(
         $"SELECT h.PrimaryId, n.Payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Id = {id} AND n.Type = 'toast'",
-        row => (Text(row, 0), Text(row, 1)));
+        row => ((string, string)?)(Text(row, 0), Text(row, 1)));
 
     /// <summary>Son <paramref name="age"/> içinde gelenler, en yenisi başta.</summary>
     public IReadOnlyList<RecentToast> Recent(TimeSpan age)
@@ -69,17 +71,21 @@ internal sealed partial class ToastStore : IDisposable
 
     private long? Version() => Query("PRAGMA data_version", row => (long?)sqlite3_column_int64(row, 0));
 
+    /// <returns>Satır yoksa <c>default</c>; değer türünde <c>null</c> olsun diye <typeparamref name="T"/> boş değer alabilen tür olmalı.</returns>
     private T? Query<T>(string sql, Func<nint, T?> read)
     {
-        if (sqlite3_prepare_v2(_db, sql, -1, out nint statement, 0) != 0)
-            return default;
-        try
+        lock (_gate)
         {
-            return sqlite3_step(statement) == HasRow ? read(statement) : default;
-        }
-        finally
-        {
-            _ = sqlite3_finalize(statement);
+            if (_db == 0 || sqlite3_prepare_v2(_db, sql, -1, out nint statement, 0) != 0)
+                return default;
+            try
+            {
+                return sqlite3_step(statement) == HasRow ? read(statement) : default;
+            }
+            finally
+            {
+                _ = sqlite3_finalize(statement);
+            }
         }
     }
 
@@ -92,8 +98,11 @@ internal sealed partial class ToastStore : IDisposable
 
     public void Dispose()
     {
-        _ = sqlite3_close_v2(_db);
-        _db = 0;
+        lock (_gate)
+        {
+            _ = sqlite3_close_v2(_db);
+            _db = 0;
+        }
     }
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]

@@ -66,8 +66,9 @@ public sealed class JobTracker
         {
             if (bar.Value is >= 1 && bar.State == BarState.Normal)
             {
+                // Duraklatılıp sürdürülen iş iki okuma arasında bitmiş olabilir.
                 if (_jobs.TryGetValue(bar.Key, out var filled))
-                    filled.Full = true;
+                    (filled.Full, filled.State) = (true, BarState.Normal);
                 continue;
             }
             if (!active.Add(bar.Key))

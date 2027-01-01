@@ -9,6 +9,8 @@ namespace Masthead.Core.Calendar;
 public sealed class IcalReader
 {
     private const int MaxEvents = 50_000, MaxTitle = 200;
+    /// <summary>Daha uzunu takvimdeki bir hatadır.</summary>
+    private static readonly TimeSpan Longest = TimeSpan.FromDays(3660);
 
     /// <param name="Zone">Bütün gün süren veya saat dilimi yazmayan etkinlikte bu bilgisayarınki.</param>
     private sealed record Entry(string Uid, string Title, string? Place, DateTime Start, TimeSpan Length, bool AllDay, TimeZoneInfo Zone,
@@ -97,7 +99,8 @@ public sealed class IcalReader
     private static Entry? ToEntry(List<Line> lines)
     {
         Line? Find(string name) => lines.Exists(l => l.Name == name) ? lines.Find(l => l.Name == name) : null;
-        if (Find("DTSTART") is not { } startLine || When(startLine) is not { } start)
+        // Takvimin iki ucundaki gün, saat dilimine çevrilince taşar.
+        if (Find("DTSTART") is not { } startLine || When(startLine) is not { Local.Year: > 1 and < 9900 } start)
             return null;
         bool allDay = startLine.Value.Length == 8;
         var length = Find("DTEND") is { } endLine && When(endLine) is { } end
@@ -108,7 +111,7 @@ public sealed class IcalReader
             .SelectMany(l => l.Value.Split(',').Select(v => When(l with { Value = v }, start.Zone)))
             .Where(t => t is not null).Select(t => ToOffset(t!.Value.Local, t.Value.Zone));
         return new Entry(Find("UID")?.Value ?? $"{startLine.Value} {Find("SUMMARY")?.Value}", Clean(Find("SUMMARY")?.Value) ?? Texts.Get("calendar.untitled"), Clean(Find("LOCATION")?.Value),
-            start.Local, length > TimeSpan.Zero ? length : TimeSpan.Zero, allDay, start.Zone,
+            start.Local, length > Longest ? Longest : length > TimeSpan.Zero ? length : TimeSpan.Zero, allDay, start.Zone,
             Find("RRULE") is { } rule ? RecurrenceRule.Parse(rule.Value) : null, [.. skipped],
             Find("RECURRENCE-ID") is { } replaces && When(replaces, start.Zone) is { } at ? ToOffset(at.Local, at.Zone) : null,
             Find("STATUS")?.Value.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase) == true);

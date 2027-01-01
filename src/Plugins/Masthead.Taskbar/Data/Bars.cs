@@ -30,5 +30,5 @@ public static class BarStates
     };
 
     /// <summary>Değer tek duyarlıklı sayıdan gelir: %40, 0.3999908 görünür.</summary>
-    public static double Fraction(double value, double max) => value >= max ? 1 : Math.Min(Math.Round(value / max, 4), 0.9999);
+    public static double Fraction(double value, double max) => value >= max ? 1 : value > 0 ? Math.Min(Math.Round(value / max, 4), 0.9999) : 0;
 }

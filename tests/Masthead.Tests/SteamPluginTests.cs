@@ -201,6 +201,13 @@ public sealed class SteamPluginTests
         new(app, "Oyun", new SteamManifest("Oyun", total, downloaded, 0, 0), new SteamStart(0, total), run);
 
     [Fact]
+    public void An_almost_stopped_download_has_no_time_left()
+    {
+        var run = Read(Started("19:00:00", 0, 1L << 50), Rate("19:01:00", "0.001")).Run(730)!;
+        Assert.DoesNotContain("kaldı", DownloadContent.Build([View(730, 1L << 50, run)], All, At("19:01:00"))!.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Estimated_values_are_marked()
     {
         var run = Read(Started("19:00:00", 0, Total), Rate("19:01:00", "8.000")).Run(730)!;

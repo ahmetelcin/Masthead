@@ -477,6 +477,9 @@ public sealed class IslandWindow : Window
     {
         if (_next is not null)
             Arrive();
+        // Kapanan hapın düğmeleri ekran okuyucuda görünmeye devam etmesin.
+        foreach (var pill in new[] { _mini, _side, _lyric, _bubble })
+            pill.Fresh();
         if (_snapshot?.Mode == IslandMode.Hidden)
         {
             Hide();
@@ -517,6 +520,8 @@ public sealed class IslandWindow : Window
     {
         _clock.Set(null);
         _menu.Stop();
+        _next = null;
+        _animator.Stop();
         Hide();
         Close();
         _shadow.Close();

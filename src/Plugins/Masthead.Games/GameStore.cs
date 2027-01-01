@@ -27,7 +27,7 @@ public sealed class GameStore(string folder)
         try
         {
             if (File.Exists(_path) && JsonSerializer.Deserialize<GameState>(File.ReadAllText(_path)) is { Pins: not null, Played: not null } state
-                && state.Played.Values.All(day => day is not null))
+                && state.Played.Values.All(day => day is not null && day.Values.All(m => m is >= 0 and < 1e6)))
                 return state;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)

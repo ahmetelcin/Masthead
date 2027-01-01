@@ -78,6 +78,9 @@ internal sealed class PinsPage : StackPanel
             switches.Changed += ShowTurnOn;
             // Liste ve simgeler diskten gelir, pencereyi bekletmez.
             (_start, _running) = await Task.Run(() => (InstalledApps.Start(), InstalledApps.Running()));
+            // Okunurken başka sayfaya geçildiyse simgeler boşuna yüklenmesin.
+            if (!IsLoaded)
+                return;
             ShowFound();
         };
         Unloaded += (_, _) =>

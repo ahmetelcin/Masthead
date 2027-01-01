@@ -195,6 +195,15 @@ public class UnderTests
     }
 
     [Fact]
+    public void A_removed_notice_also_leaves_from_below()
+    {
+        _m.Notify(Entry("volume"), transient: true);
+        _m.Notify(Entry("chat"));
+        _m.Remove(new("m", "volume"));
+        Assert.Equal(("chat", null), Shown);
+    }
+
+    [Fact]
     public void Next_notice_keeps_the_volume_under_it()
     {
         _m.Notify(Entry("a"));

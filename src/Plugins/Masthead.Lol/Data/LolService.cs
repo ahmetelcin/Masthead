@@ -18,6 +18,7 @@ public sealed class LolService(Func<CancellationToken, Task<string?>> fetch, str
     private readonly LolHistory _history = new(folder);
     private readonly Dictionary<string, string> _shown = [];
     private readonly SemaphoreSlim _wake = new(0, 1);
+    private readonly Lock _gate = new();
     private IIslandContext? _context;
     private string? _over;
 
@@ -35,6 +36,12 @@ public sealed class LolService(Func<CancellationToken, Task<string?>> fetch, str
     {
         _context = context;
         var data = LolParser.Parse(await fetch(ct).ConfigureAwait(false));
+        lock (_gate)
+            return Step(context, data);
+    }
+
+    private TimeSpan Step(IIslandContext context, LolData? data)
+    {
         var at = _clock();
         if (data is null)
             Record(_tracker.Lost(at));
@@ -115,7 +122,8 @@ public sealed class LolService(Func<CancellationToken, Task<string?>> fetch, str
 
     public ValueTask DisposeAsync()
     {
-        Record(_tracker.Lost(_clock(), closing: true));
+        lock (_gate)
+            Record(_tracker.Lost(_clock(), closing: true));
         return ValueTask.CompletedTask;
     }
 }

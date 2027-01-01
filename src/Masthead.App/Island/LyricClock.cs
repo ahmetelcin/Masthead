@@ -9,7 +9,7 @@ namespace Masthead.App.Island;
 public sealed class LyricClock
 {
     /// <summary>Satır geçişi biraz sürer; söz, söylenirken okunur durumda olsun.</summary>
-    private static readonly TimeSpan Lead = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan Lead = TimeSpan.FromMilliseconds(200), LongestWait = TimeSpan.FromMinutes(10);
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Render);
     private readonly Action<int> _show;
@@ -38,7 +38,9 @@ public sealed class LyricClock
         _show(index);
         if (timeline.Rate > 0 && index + 1 < lyrics.Lines.Count)
         {
-            _timer.Interval = (lyrics.Lines[index + 1].At - position) / timeline.Rate + TimeSpan.FromMilliseconds(5);
+            // Çok yavaş çalan parçada süre, zamanlayıcının taşıyabileceğini aşabilir; erken uyanmanın zararı yoktur.
+            double wait = (lyrics.Lines[index + 1].At - position).TotalMilliseconds / timeline.Rate + 5;
+            _timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(wait, 5, LongestWait.TotalMilliseconds));
             _timer.Start();
         }
     }

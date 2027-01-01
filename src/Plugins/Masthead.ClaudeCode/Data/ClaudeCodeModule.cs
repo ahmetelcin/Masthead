@@ -215,7 +215,16 @@ public sealed class ClaudeCodeModule : IIslandModule
             _disposed = true;
         // Önce istekler karar verilmeden yanıtlanır, sonra sunucu kapanır.
         _sessions.Close();
-        if (_server is { } server)
-            await server.DisposeAsync().ConfigureAwait(false);
+        // Tam o sırada açılan sunucu da kapansın.
+        await _setup.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_server is { } server)
+                await server.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _setup.Release();
+        }
     }
 }

@@ -599,7 +599,10 @@ internal sealed class StorePage : StackPanel
         {
             _problem = e.Message;
         }
-        _busy = false;
+        finally
+        {
+            _busy = false;
+        }
         Refresh();
     }
 }

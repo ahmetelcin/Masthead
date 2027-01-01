@@ -136,7 +136,7 @@ public sealed class BigMenu
         _top.Measure(free);
         _update.Root.Measure(free);
         var theme = _cards.Theme;
-        return theme.WindowHeight - 2 * theme.TopMargin - 2 * theme.MenuPadding - BodyTop - _top.DesiredSize.Height - _update.Root.DesiredSize.Height;
+        return Math.Max(0, theme.WindowHeight - 2 * theme.TopMargin - 2 * theme.MenuPadding - BodyTop - _top.DesiredSize.Height - _update.Root.DesiredSize.Height);
     }
 
     /// <summary>Menü kapandı: söz saati boşuna çalışmasın, gizliler yeniden toplansın.</summary>

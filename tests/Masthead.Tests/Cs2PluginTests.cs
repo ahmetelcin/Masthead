@@ -293,6 +293,21 @@ public sealed class Cs2PluginTests : IDisposable
         await service.CleanUpAsync();
     }
 
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    public void Game_folder_cannot_lead_out_of_the_library(string folder)
+    {
+        var (steam, _) = FakeSteam();
+        foreach (string manifest in Directory.GetFiles(_root, "appmanifest_730.acf", SearchOption.AllDirectories))
+        {
+            File.WriteAllText(manifest, $"\"AppState\" {{ \"installdir\" \"{folder}\" }}");
+            string outside = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(manifest)!, "common", folder, "game", "csgo", "cfg"));
+            Directory.CreateDirectory(outside);
+        }
+        Assert.Null(GsiConfigFile.FindCfgFolder(steam));
+    }
+
     [Fact]
     public void Cs2_is_not_found_without_it()
     {

@@ -424,6 +424,7 @@ internal sealed class CalendarModule(CalendarLink link, GoogleAccount google, st
     {
         link.Changed -= Wake;
         google.Changed -= OnAccount;
+        GameMode.Changed -= Wake;
         SystemEvents.TimeChanged -= OnTimeChanged;
         _http.Dispose();
         return ValueTask.CompletedTask;

@@ -45,6 +45,8 @@ public sealed record OverlayPlace(OverlayScreen Screen = OverlayScreen.Game, Ove
             OverlayPosition.Left or OverlayPosition.Right => area.Top + (area.Height - total) / 2,
             _ => area.Bottom - margin - total,
         };
+        // Sığmayanların başı görünsün.
+        y = Math.Max(y, area.Top + margin);
         var placed = new List<PixelRect>(sizes.Count);
         foreach (var (width, height) in sizes)
         {

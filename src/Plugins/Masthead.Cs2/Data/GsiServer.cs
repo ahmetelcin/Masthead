@@ -28,6 +28,7 @@ public sealed class GsiServer(int port, string token, Action<GsiState> received,
         }
         catch (SocketException)
         {
+            _listener.Dispose();
             return false;
         }
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;

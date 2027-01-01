@@ -54,6 +54,13 @@ public sealed class IslandAnimator(Action applyFrame, Action settled)
         CompositionTarget.Rendering += OnRendering;
     }
 
+    /// <summary>Pencere kapandı; yarım kalan hareket için kare üretilmesin.</summary>
+    public void Stop()
+    {
+        CompositionTarget.Rendering -= OnRendering;
+        _running = false;
+    }
+
     private void OnRendering(object? sender, EventArgs e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
@@ -91,8 +98,7 @@ public sealed class IslandAnimator(Action applyFrame, Action settled)
         if (!_springs.TrueForAll(s => s.IsSettled))
             return;
 
-        CompositionTarget.Rendering -= OnRendering;
-        _running = false;
+        Stop();
         if (Trace)
             FileLog.Write("anim", string.Create(CultureInfo.InvariantCulture,
                 $"{_frames} frames, {_elapsed.TotalMilliseconds:F0} ms, longest {_longest.TotalMilliseconds:F1} ms, over 20 ms: {_slow}"));

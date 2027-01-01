@@ -23,6 +23,7 @@ internal sealed class WeatherModule(WeatherCity city, Action openCity, string? h
     private WeatherReport? _report;
     private string? _query;
     private long _readAt, _triedAt;
+    private int _edits;
     private TimeSpan _again;
 
     public string Id => WeatherContent.ModuleId;
@@ -35,8 +36,8 @@ internal sealed class WeatherModule(WeatherCity city, Action openCity, string? h
         GameMode.Changed += Wake;
         while (true)
         {
-            if (_query != city.Query)
-                (_query, _report, _again) = (city.Query, null, TimeSpan.Zero);
+            if (_edits != city.Edits || _query != city.Query)
+                (_edits, _query, _report, _again) = (city.Edits, city.Query, null, TimeSpan.Zero);
             if (_report is null)
                 Show();
             if (_query is not null && (!GameMode.Quiet || _again == TimeSpan.Zero) && Stopwatch.GetElapsedTime(_triedAt) >= _again)

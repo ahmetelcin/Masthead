@@ -20,7 +20,7 @@ public static class OpenMeteo
     public const string SearchHost = "https://geocoding-api.open-meteo.com", ForecastHost = "https://api.open-meteo.com";
     private const int DayCount = 6;
 
-    public static Uri Search(string city, string host = SearchHost) => new($"{host}/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=tr&format=json");
+    public static Uri Search(string city, string host = SearchHost) => new($"{host}/v1/search?name={Uri.EscapeDataString(city)}&count=1&language={Languages.Language.Code}&format=json");
 
     public static Uri Forecast(WeatherPlace place, string host = ForecastHost) => new(string.Create(CultureInfo.InvariantCulture,
         $"{host}/v1/forecast?latitude={place.Latitude:0.0#}&longitude={place.Longitude:0.0#}&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days={DayCount}&timeformat=unixtime"));

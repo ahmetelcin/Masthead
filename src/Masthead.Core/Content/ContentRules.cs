@@ -21,7 +21,8 @@ public static class ContentRules
     public const int MaxFactText = 24;
     public const int MaxGraphPoints = 240;
     public const int MaxFiles = 100, MaxPath = 32_767;
-    public const double MaxRate = 16;
+    /// <summary>Bundan yavaş çalan durmuş sayılır.</summary>
+    public const double MinRate = 0.01, MaxRate = 16;
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(99);
     public const int MaxPngBytes = 256 * 1024;
     public const int MaxPngSide = 512;
@@ -86,7 +87,7 @@ public static class ContentRules
             Days = [.. days.Select(d => d with { Label = Clip(d.Label, MaxLabel) ?? "", Name = Clip(d.Name, MaxTitle) ?? "" })],
             DayTitle = Clip(calendar.DayTitle, MaxTitle) ?? "",
             Events = Normalize(calendar.Events, inbox: true) ?? [],
-            Empty = Clip(calendar.Empty, MaxTitle) ?? "",
+            Empty = Clip(calendar.Empty, MaxText) ?? "",
         };
     }
 
@@ -99,7 +100,7 @@ public static class ContentRules
         {
             Duration = duration,
             Position = TimeSpan.FromTicks(Math.Clamp(timeline.Position.Ticks, 0, duration.Ticks)),
-            Rate = double.IsFinite(timeline.Rate) ? Math.Clamp(timeline.Rate, 0, MaxRate) : 0,
+            Rate = double.IsFinite(timeline.Rate) && timeline.Rate >= MinRate ? Math.Min(timeline.Rate, MaxRate) : 0,
         };
     }
 

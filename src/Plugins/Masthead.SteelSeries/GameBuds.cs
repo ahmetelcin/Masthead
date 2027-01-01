@@ -53,6 +53,8 @@ internal static partial class GameBuds
             while (true)
             {
                 int read = await stream.ReadAsync(report, timeout.Token);
+                if (read == 0)
+                    return null; // Alıcı çıkarıldı.
                 if (GameBudsProtocol.Parse(report.AsSpan(0, read)) is { } battery)
                     return battery;
             }

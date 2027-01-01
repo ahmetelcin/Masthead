@@ -33,7 +33,7 @@ public static class FreeGames
             {
                 // Listede yalnızca indirimli oyunlar da olur.
                 if (offer.TryGetProperty("discountSetting", out var discount) && discount.ValueKind == JsonValueKind.Object
-                    && discount.TryGetProperty("discountPercentage", out var left) && left.TryGetInt32(out int percent) && percent == 0
+                    && discount.TryGetProperty("discountPercentage", out var left) && left.ValueKind == JsonValueKind.Number && left.TryGetInt32(out int percent) && percent == 0
                     && Time(offer, "startDate") is { } from && Time(offer, "endDate") is { } until)
                 {
                     games.Add(new(id, title, from, until, Page(item)));
@@ -69,7 +69,8 @@ public static class FreeGames
 
     private static string Day(DateTimeOffset time, DateTimeOffset now)
     {
-        var (local, today) = (time.ToOffset(now.Offset), now.Date);
+        // Süresiz olan 9999'un sonuyla yazılır; saat dilimine çevrilince takvimden taşar.
+        var (local, today) = (time.Year is > 1 and < 9999 ? time.ToOffset(now.Offset) : time, now.Date);
         string clock = local.ToString("t", Language.Culture);
         return local.Date == today ? clock : $"{local.ToString("d MMM", Language.Culture)} {clock}";
     }

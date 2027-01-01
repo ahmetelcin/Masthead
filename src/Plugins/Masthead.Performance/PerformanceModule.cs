@@ -151,6 +151,8 @@ public sealed class PerformanceModule : IIslandModule
         }
         else if (!wanted && _frames.IsRunning && _frames.Read() is null)
             _frames.Release();
+        else if (!wanted && !_frames.IsRunning)
+            _frames.Dispose(); // Kaydı başkası kapattı; kalanı bırakılır.
         return _frames.IsRunning;
     }
 

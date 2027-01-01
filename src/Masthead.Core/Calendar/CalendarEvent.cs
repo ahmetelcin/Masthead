@@ -27,5 +27,5 @@ public static class CalendarReminders
 
     /// <returns>Sıradaki hatırlatmaya kalan süre; yoksa <c>null</c>.</returns>
     public static TimeSpan? Next(IEnumerable<CalendarEvent> events, DateTimeOffset now) =>
-        events.Where(e => !e.AllDay && e.Start - Before > now).Select(e => (TimeSpan?)(e.Start - Before - now)).Min();
+        events.Where(e => !e.AllDay && e.Start > now + Before).Select(e => (TimeSpan?)(e.Start - Before - now)).Min();
 }

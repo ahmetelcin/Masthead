@@ -47,7 +47,7 @@ public static class EpicFiles
             return null;
         var item = doc.RootElement;
         return Install(Text(item, "CatalogNamespace"), Text(item, "CatalogItemId"), Text(item, "AppName"), Text(item, "InstallLocation"), Text(item, "LaunchExecutable")) is { } install
-            ? install with { Name = Text(item, "DisplayName"), Size = item.TryGetProperty("InstallSize", out var size) && size.TryGetInt64(out long bytes) ? bytes : 0 } : null;
+            ? install with { Name = Text(item, "DisplayName"), Size = item.TryGetProperty("InstallSize", out var size) && size.ValueKind == JsonValueKind.Number && size.TryGetInt64(out long bytes) ? bytes : 0 } : null;
     }
 
     private static EpicInstall? Install(string? space, string? item, string? artifact, string? folder, string? program) =>
@@ -100,7 +100,7 @@ public static class EpicFiles
         foreach (var entry in doc.RootElement.EnumerateObject().Where(a => a.Value.ValueKind == JsonValueKind.Array).SelectMany(a => a.Value.EnumerateArray()))
         {
             if (entry.ValueKind == JsonValueKind.Object && Text(entry, "key") is { } key && Text(entry, "kind") is "installed" or "updated"
-                && entry.TryGetProperty("at", out var at) && at.TryGetDouble(out double time) && time is > 0 and < 253402300800000)
+                && entry.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Number && at.TryGetDouble(out double time) && time is > 0 and < 253402300800000)
                 finished.Add((Text(entry, "key")!, Text(entry, "kind") == "updated", DateTimeOffset.FromUnixTimeMilliseconds((long)time)));
         }
         return finished;

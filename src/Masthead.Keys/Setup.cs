@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
 using System.Text;
@@ -86,7 +87,8 @@ internal static class Setup
                 { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = System32 })?.Dispose();
             return Done;
         }
-        File.Delete(Program);
+        if (File.Exists(Program))
+            File.Delete(Program);
         if (Directory.Exists(Folder) && Directory.GetFileSystemEntries(Folder).Length == 0)
             Directory.Delete(Folder);
         return Done;
@@ -101,8 +103,15 @@ internal static class Setup
         {
             using (process)
             {
-                if (process.Id != self.Id && !process.WaitForExit(3000))
-                    process.Kill();
+                try
+                {
+                    if (process.Id != self.Id && !process.WaitForExit(3000))
+                        process.Kill();
+                }
+                catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+                {
+                    // Tam o sırada kapandı.
+                }
             }
         }
     }
@@ -116,7 +125,7 @@ internal static class Setup
                 File.Copy(typeof(Setup).Assembly.Location, Program, overwrite: true);
                 return true;
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) // Yeni kapanan program bir an daha yazılamaz.
             {
                 Thread.Sleep(300);
             }

@@ -1,4 +1,5 @@
 # Builds artifacts\Masthead-Setup.exe. Needs the .NET 10 SDK and Inno Setup 6.7 or later.
+#Requires -Version 7
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $app = Join-Path $root 'artifacts\app'

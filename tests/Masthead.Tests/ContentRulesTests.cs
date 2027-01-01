@@ -27,6 +27,14 @@ public class ContentRulesTests
     public void Clamps_progress(double given, double expected) =>
         Assert.Equal(expected, ContentRules.Normalize(new("a", "x", Progress: given))!.Progress);
 
+    [Theory]
+    [InlineData(1e-9, 0)]
+    [InlineData(0.5, 0.5)]
+    [InlineData(99, 16)]
+    [InlineData(-1, 0)]
+    public void Keeps_the_rate_playable(double given, double expected) => Assert.Equal(expected,
+        ContentRules.Normalize(new("a", "x", Timeline: new(TimeSpan.FromSeconds(9), TimeSpan.Zero) { Rate = given }))!.Timeline!.Rate);
+
     [Fact]
     public void Drops_nan_progress() => Assert.Null(ContentRules.Normalize(new("a", "x", Progress: double.NaN))!.Progress);
 

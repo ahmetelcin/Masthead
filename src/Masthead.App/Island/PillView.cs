@@ -106,7 +106,7 @@ public sealed class PillView : Canvas
 
     private void PlaceDots(Rect pill)
     {
-        double apart = _camera.IsVisible && _microphone.IsVisible ? DotSize * 0.8 : 0;
+        double apart = _camera.Visibility == Visibility.Visible && _microphone.Visibility == Visibility.Visible ? DotSize * 0.8 : 0;
         foreach (var (dot, offset) in new[] { (_camera, -apart), (_microphone, apart) })
         {
             var at = (TranslateTransform)dot.RenderTransform;

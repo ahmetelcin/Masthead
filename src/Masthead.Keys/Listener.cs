@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -41,7 +42,7 @@ internal sealed class Listener : NativeWindow, IDisposable
         ChangeWindowMessageFilterEx(Handle, KeySignal.Set, Allow, IntPtr.Zero);
         _check.Tick += (_, _) =>
         {
-            if (_process is null ? ++_waited >= 10 : _process.HasExited)
+            if (_process is null ? ++_waited >= 10 : IsClosed(_process))
                 Application.ExitThread();
         };
         _check.Start();
@@ -74,11 +75,30 @@ internal sealed class Listener : NativeWindow, IDisposable
         try
         {
             _process = Process.GetProcessById((int)process);
-            _island = island;
+            // Başka program, yöneticinin penceresine bu yoldan mesaj göndertemesin.
+            if (_process.ProcessName.Equals(KeySignal.Island, StringComparison.OrdinalIgnoreCase))
+            {
+                _island = island;
+                return;
+            }
+            _process.Dispose();
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
             // Bu arada kapanmış.
+        }
+        _process = null;
+    }
+
+    private static bool IsClosed(Process process)
+    {
+        try
+        {
+            return process.HasExited;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            return true; // Açılamayan süreç ada değildir.
         }
     }
 

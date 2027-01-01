@@ -116,6 +116,7 @@ public sealed class DownloadRun(long done, long total, DateTime started)
 {
     // Steam hızı yaklaşık dakikada bir yazar.
     private static readonly TimeSpan MaxStep = TimeSpan.FromSeconds(150), MaxAhead = TimeSpan.FromSeconds(90);
+    private static readonly double LongestLeft = TimeSpan.FromDays(30).TotalSeconds;
 
     private double _bytes = done, _mbps, _shown;
     private DateTime _last = started;
@@ -152,7 +153,8 @@ public sealed class DownloadRun(long done, long total, DateTime started)
         double ahead = _bytes + PerSecond(_mbps) * Clamp(now - _last, MaxAhead).TotalSeconds;
         // Geri gitmesin; gerçek değer yoksa bitmiş de görünmesin.
         _shown = Math.Max(_shown, Math.Max(Math.Min(ahead, total * 0.99), _real));
-        TimeSpan? left = mbps > 0 && _shown < total * 0.99 ? TimeSpan.FromSeconds((total - _shown) / PerSecond(mbps)) : null;
+        // Durmuş gibi yavaşlayan indirmenin süresi günlerce, hatta sayıya sığmayacak kadar uzun çıkar.
+        TimeSpan? left = mbps > 0 && _shown < total * 0.99 && (total - _shown) / PerSecond(mbps) is var seconds && seconds < LongestLeft ? TimeSpan.FromSeconds(seconds) : null;
         return new((long)_shown, _shown - _real > total * 0.005, mbps, left);
     }
 

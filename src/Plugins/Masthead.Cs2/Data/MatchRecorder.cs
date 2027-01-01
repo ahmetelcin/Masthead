@@ -91,7 +91,7 @@ public sealed class MatchRecorder
     private void Leave(DateTimeOffset now, List<MatchEntry> done)
     {
         if (_match is { } match && match.CT + match.T >= MinLeftRounds)
-            done.Add(Entry(match, now, left: true));
+            done.Add(Entry(match, now.AddMilliseconds(-1), left: true)); // Aynı iletide biten maçla karışmasın; satırın kimliği zamanıdır.
         _match = null;
     }
 

@@ -35,6 +35,9 @@ public sealed class WeatherCity
 
     public WeatherPlace? Place => _saved?.Place;
 
+    /// <summary>Her yazışta artar: aynı şehir yeniden yazılınca da yeniden aranmalı.</summary>
+    public int Edits { get; private set; }
+
     /// <summary>Ayarlarda görünen durum.</summary>
     public string Status { get; private set; } = Texts.Get("weather.searching");
 
@@ -47,10 +50,11 @@ public sealed class WeatherCity
     public string? Set(string text)
     {
         text = text.Trim();
-        if (text.Length is < 2 or > MaxLength)
+        if (text.Length is < 2 or > MaxLength || !text.Any(char.IsLetterOrDigit))
             return Texts.Get("weather.writeCity");
         Status = Texts.Get("weather.searching");
         Save(new Saved(text, null));
+        Edits++;
         Changed?.Invoke();
         return null;
     }
@@ -58,6 +62,7 @@ public sealed class WeatherCity
     public void Remove()
     {
         Save(null);
+        Edits++;
         Changed?.Invoke();
     }
 

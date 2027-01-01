@@ -250,6 +250,17 @@ public sealed class GameLibraryTests : IDisposable
     }
 
     [Fact]
+    public void First_game_on_a_sunday_evening_still_gets_its_summary()
+    {
+        var store = new GameStore(_folder);
+        var log = new PlayLog(store, store.Read());
+        Assert.Null(log.Summary(At("2027-01-03 20:05:00"), n => n));
+        for (var now = At("2027-01-03 20:10:00"); now < At("2027-01-03 21:30:00"); now += TimeSpan.FromMinutes(1))
+            log.Update("a", now);
+        Assert.NotNull(log.Summary(At("2027-01-03 21:30:00"), n => n));
+    }
+
+    [Fact]
     public void Missed_summary_comes_the_next_week_and_an_empty_week_says_nothing()
     {
         var store = new GameStore(_folder);

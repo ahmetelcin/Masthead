@@ -103,7 +103,7 @@ public sealed class ContentSwitcher(IslandAnimator animator) : Canvas
             double opacity = Math.Clamp(layer.Opacity.Value, 0, 1);
             layer.Host.Opacity = opacity;
             SetBlur(layer, newest && Quality.Current.Blur && !Motion.Reduced ? (1 - opacity) * MaxBlur : 0);
-            double scale = Math.Clamp(Math.Min(width / layer.Host.Width, layer.FromTop ? 1 : height / layer.Host.Height), MinScale, 1);
+            double scale = Math.Clamp(Math.Min(width / Math.Max(layer.Host.Width, 1), layer.FromTop ? 1 : height / Math.Max(layer.Host.Height, 1)), MinScale, 1);
             layer.Scale.ScaleX = layer.Scale.ScaleY = scale;
             layer.Offset.X = centerX - layer.Host.Width / 2 * scale;
             layer.Offset.Y = centerY - (top || layer.FromTop ? height : layer.Host.Height * scale) / 2 + layer.Direction * SlideDistance * (1 - opacity) * (newest && !Motion.Reduced ? 1 : 0);

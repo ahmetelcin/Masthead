@@ -176,7 +176,8 @@ public sealed class ClaudeSessions(Func<string, bool> isOn, ClaudeWaits waits, T
             return false;
         var session = pending.Session;
         session.State = pending.Kind == Kind.Reply ? response is null ? State.Done : State.Working : response is null ? State.Needs : State.Working;
-        session.Unseen = response is null && unseen;
+        // Cevap beklemek bitince, çoktan görülen yanıt yeniden "görülmedi" olmasın.
+        session.Unseen = response is null && unseen && (IsUrgent(pending) || session.Unseen);
         // Sırada başka istek varsa o öne gelsin.
         if (_pending.Any(IsUrgent))
             _selected = null;
@@ -216,7 +217,7 @@ public sealed class ClaudeSessions(Func<string, bool> isOn, ClaudeWaits waits, T
         var session = _sessions.Find(s => s.Id == id);
         if (session is null)
         {
-            if (_sessions.Count >= MaxSessions && _sessions.Where(s => _pending.All(p => p.Session != s)).MinBy(s => s.Seen) is { } oldest)
+            if (_sessions.Count >= MaxSessions && _sessions.Where(s => !_pending.Any(p => p.Session == s && IsUrgent(p))).MinBy(s => s.Seen) is { } oldest)
                 Forget(oldest);
             ++_numbers;
             _sessions.Add(session = new(id, $"s{_numbers.ToString(CultureInfo.InvariantCulture)}", _numbers));

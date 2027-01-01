@@ -35,7 +35,15 @@ public sealed class HookServer(int port, string token, Func<HookCall, Cancellati
     public void Start()
     {
         var listener = new TcpListener(IPAddress.Loopback, Port) { ExclusiveAddressUse = true };
-        listener.Start();
+        try
+        {
+            listener.Start();
+        }
+        catch (SocketException)
+        {
+            listener.Dispose();
+            throw;
+        }
         _listener = listener;
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
         _accepting = AcceptAsync(listener);
@@ -111,8 +119,12 @@ public sealed class HookServer(int port, string token, Func<HookCall, Cancellati
     {
         try
         {
-            if (await stream.ReadAsync(new byte[1], gone.Token).ConfigureAwait(false) == 0)
-                await gone.CancelAsync().ConfigureAwait(false);
+            var rest = new byte[64];
+            while (await stream.ReadAsync(rest, gone.Token).ConfigureAwait(false) > 0)
+            {
+                // İstekten sonra gelen fazlalık okunup atılır; beklenen, bağlantının kapanması.
+            }
+            await gone.CancelAsync().ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or SocketException)
         {

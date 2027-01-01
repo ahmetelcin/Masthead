@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using Masthead.Core.Apps;
+using Masthead.Core.State;
 
 namespace Masthead.App.Platform;
 
@@ -82,18 +83,22 @@ internal static partial class InstalledApps
     public static IReadOnlyList<AppPin> Running()
     {
         var found = new List<AppPin>();
+        string self = Path.GetFileName(Environment.ProcessPath!);
         foreach (var process in Process.GetProcesses())
         {
             using (process)
             {
                 try
                 {
-                    if (process.Id == Environment.ProcessId || process.MainWindowHandle == 0 || process.MainWindowTitle.Length == 0
+                    if (process.MainWindowHandle == 0 || process.MainWindowTitle.Length == 0
                         || GameList.ProgramPath(process.MainWindowHandle) is not { } path || !AppPin.IsValid(path)
+                        || Path.GetFileName(path).Equals(self, StringComparison.OrdinalIgnoreCase)
                         || path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase))
                         continue;
-                    string? name = FileVersionInfo.GetVersionInfo(path).FileDescription;
-                    found.Add(new(string.IsNullOrWhiteSpace(name) ? Path.GetFileNameWithoutExtension(path) : name.Trim(), path));
+                    string file = Path.GetFileNameWithoutExtension(path);
+                    // Java'yla açılan programın (ör. Minecraft) dosyası Java'nın kendisidir; adı yalnızca penceresinde yazar.
+                    string? name = file.ToLowerInvariant() is "java" or "javaw" ? GameRule.Name(process.MainWindowTitle, file) : FileVersionInfo.GetVersionInfo(path).FileDescription;
+                    found.Add(new(string.IsNullOrWhiteSpace(name) ? file : name.Trim(), path));
                 }
                 catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
                 {

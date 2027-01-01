@@ -46,10 +46,13 @@ internal sealed partial class EpicReader(string data, string manifests)
             // Yeni Launcher'ın kaydı yeter.
         }
         // Kaldırılan oyunun kaydı bir süre durabiliyor.
-        Installs = [.. installs.DistinctBy(i => i.Id).Where(i => File.Exists(Path.Combine(i.Folder, i.Program)))];
+        Installs = [.. installs.GroupBy(i => i.Id, (_, same) => Merge([.. same])).Where(i => File.Exists(Path.Combine(i.Folder, i.Program)))];
         var played = EpicFiles.LastPlayed(ReadText(Path.Combine(data, "last-played.json")) ?? "");
         return [.. Installs.Select(i => EpicFiles.Game(i, _titles, played))];
     }
+
+    /// <summary>Yeni kayıt geçerlidir; ad ve boyut yalnızca eskisinde yazar.</summary>
+    private static EpicInstall Merge(EpicInstall[] same) => same[0] with { Name = same.Select(i => i.Name).FirstOrDefault(n => n is not null), Size = same.Max(i => i.Size) };
 
     public (int Count, IReadOnlySet<string> Words) Queue() => EpicFiles.Queue(ReadText(Path.Combine(data, "download", "queue.json")) ?? "");
 

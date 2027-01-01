@@ -100,6 +100,19 @@ public sealed class ClaudeCodePluginTests : IDisposable
     }
 
     [Fact]
+    public async Task An_answer_already_seen_is_not_unseen_again_when_the_reply_box_times_out()
+    {
+        var sessions = Sessions(Waits with { Reply = TimeSpan.FromMilliseconds(200) });
+        var waiting = sessions.HandleAsync(Hook("Stop", extra: new { last_assistant_message = "done" }), default);
+        Assert.NotNull(sessions.View(Connection.Connected).Main);
+        sessions.PanelOpen(true);
+        sessions.PanelOpen(false);
+        string seen = JsonSerializer.Serialize(sessions.View(Connection.Connected).Main);
+        Assert.Null(await waiting);
+        Assert.Equal(seen, JsonSerializer.Serialize(sessions.View(Connection.Connected).Main));
+    }
+
+    [Fact]
     public async Task Stale_click_does_not_answer_the_next_request()
     {
         var sessions = Sessions();

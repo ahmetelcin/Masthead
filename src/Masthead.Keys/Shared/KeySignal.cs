@@ -7,6 +7,8 @@ namespace Masthead.Keys;
 internal static class KeySignal
 {
     public const string Name = "Masthead Keys", Entry = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MastheadKeys";
+    /// <summary>Adanın programı; yardımcı yalnızca onunla konuşur.</summary>
+    public const string Island = "Masthead";
     /// <summary>Yardımcının gizli penceresinin başlığı; dil değişirse sondaki sayı artar.</summary>
     public const string Window = "Masthead Keys 1";
     /// <summary>wParam: basışların gönderileceği pencere. Yardımcı o pencerenin programıyla birlikte kapanır.</summary>

@@ -57,6 +57,7 @@ public sealed class GHelperModule : IIslandModule
 
             bool warns = context.IsOn("heat-warning");
             int? heat = null;
+            bool wanted = _showsHeat && options.CpuTemperature || warns;
             if (_open || first)
             {
                 sensors = hardware.Read(options.Query);
@@ -65,10 +66,11 @@ public sealed class GHelperModule : IIslandModule
                 _canSelect = GHelperShortcut.CanSelect();
                 first = false;
             }
-            else if ((_showsHeat && options.CpuTemperature || warns) && hardware.ReadCpuTemperature() is { } cpu)
+            else if (wanted && sensors is not null)
             {
-                heat = cpu;
-                sensors = sensors is null ? null : sensors with { CpuTemperature = cpu };
+                // Okunamazsa eskisi ekranda donup kalmaz.
+                heat = hardware.ReadCpuTemperature();
+                sensors = sensors with { CpuTemperature = heat };
             }
             if (warns && _heat.Check(heat, TimeSpan.FromMilliseconds(Environment.TickCount64)))
                 context.Notify(AsusContent.HeatNotice(heat!.Value), TimeSpan.FromSeconds(5));

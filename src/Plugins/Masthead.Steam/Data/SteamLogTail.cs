@@ -22,13 +22,13 @@ public sealed class SteamLogTail(string logs)
             {
                 // Günlük yeni yenilendiyse süren indirmenin başlangıcı öncekindedir.
                 if (file.Length < FirstRead)
-                    ReadPrevious(previous, size => Math.Max(0, size - FirstRead), activity);
-                _offset = Math.Max(0, file.Length - FirstRead);
+                    ReadPrevious(previous, old => NextLine(old, old.Length - FirstRead), activity);
+                _offset = NextLine(file, file.Length - FirstRead);
             }
             else if (file.Length < _offset)
             {
                 long read = _offset;
-                ReadPrevious(previous, size => size >= read ? read : size, activity);
+                ReadPrevious(previous, old => Math.Min(read, old.Length), activity);
                 _offset = 0;
             }
             _offset = Feed(file, _offset, activity);
@@ -43,12 +43,25 @@ public sealed class SteamLogTail(string logs)
 
     private static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-    private static void ReadPrevious(string path, Func<long, long> from, SteamActivity activity)
+    private static void ReadPrevious(string path, Func<FileStream, long> from, SteamActivity activity)
     {
         if (!File.Exists(path))
             return;
         using var file = Open(path);
-        Feed(file, from(file.Length), activity);
+        Feed(file, from(file), activity);
+    }
+
+    /// <summary>Satırın ortasından başlanmaz: yarım satır yanlış anlaşılabilir.</summary>
+    private static long NextLine(FileStream file, long at)
+    {
+        if (at <= 0)
+            return 0;
+        file.Position = at;
+        int next;
+        do
+            next = file.ReadByte();
+        while (next is not (-1 or '\n'));
+        return file.Position;
     }
 
     /// <returns>Okunan son tam satırın sonu; yarım satır bir sonrakinde okunur.</returns>

@@ -146,7 +146,7 @@ public class GHelperPluginTests
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder(), "plugin.json")));
         var groups = doc.RootElement.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("id").GetString()).ToHashSet();
         var settings = doc.RootElement.GetProperty("settings").EnumerateArray().ToArray();
-        Assert.Equal("1.1", doc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("1.2", doc.RootElement.GetProperty("version").GetString());
         Assert.All(settings, s => Assert.Contains(s.GetProperty("group").GetString(), groups));
         Assert.Equal(AsusOptions.Ids.Order(StringComparer.Ordinal), settings.Select(s => s.GetProperty("id").GetString()!).Order(StringComparer.Ordinal));
     }

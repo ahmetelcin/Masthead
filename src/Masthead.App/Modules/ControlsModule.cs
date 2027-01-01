@@ -40,11 +40,25 @@ internal sealed partial class ControlsModule(Microphones microphones, GameModeSw
             if (_newRadios)
             {
                 _newRadios = false;
-                _radios = await Radio.RequestAccessAsync() == RadioAccessStatus.Allowed ? await Radio.GetRadiosAsync() : [];
+                _radios = await ReadRadiosAsync();
             }
             Refresh();
             // Panel kapalıyken yalnızca susturulmuş mikrofon izlenir: başka yerden açılırsa kırmızı nokta kalkmalı.
             await _wake.WaitAsync(_open || _shown?.Microphone == false ? Poll : Timeout.InfiniteTimeSpan, ct);
+        }
+    }
+
+    /// <returns>Windows'un radyo hizmeti çalışmıyorsa boş; öteki düğmeler yine çalışır.</returns>
+    private async Task<IReadOnlyList<Radio>> ReadRadiosAsync()
+    {
+        try
+        {
+            return await Radio.RequestAccessAsync() == RadioAccessStatus.Allowed ? await Radio.GetRadiosAsync() : [];
+        }
+        catch (Exception e)
+        {
+            _context!.Log($"Couldn't read Wi-Fi and Bluetooth: {e.Message}");
+            return [];
         }
     }
 

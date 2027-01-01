@@ -74,7 +74,7 @@ public static partial class GsiConfigFile
                 continue;
             string name = InstallFolder().Match(manifest) is { Success: true } m ? m.Groups[1].Value : "Counter-Strike Global Offensive";
             string cfg = Path.Combine(apps, "common", name, "game", "csgo", "cfg");
-            if (name == Path.GetFileName(name) && Directory.Exists(cfg))
+            if (name is not ("." or "..") && name == Path.GetFileName(name) && Directory.Exists(cfg))
                 return cfg;
         }
         return null;

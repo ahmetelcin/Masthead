@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -78,12 +79,15 @@ internal sealed class StoreAccount(string? path, Action<Uri> openPage, string? h
         {
             result = Texts.Get("store.signInUnfinished");
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or SocketException or Win32Exception)
+        catch (Exception e) when (e is HttpRequestException or IOException or JsonException or SocketException or Win32Exception)
         {
             result = Texts.Get("store.signInFailed");
             FileLog.Write("store", $"Sign-in failed: {Reason(e)}");
         }
-        _signingIn = null;
+        finally
+        {
+            _signingIn = null;
+        }
         Report(result);
         if (SignedIn)
             Returned?.Invoke();

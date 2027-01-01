@@ -30,7 +30,7 @@ internal sealed class EarbudModule
             {
                 now = GameBuds.FindReceiver() is { } receiver ? await GameBuds.ReadAsync(receiver, ct) : null;
                 readAt = Stopwatch.GetTimestamp();
-                if (now?.Lowest is { } lowest && _low.Check(lowest) && warn)
+                if (warn && now?.Lowest is { } lowest && _low.Check(lowest))
                     context.Notify(EarbudContent.Low(now), TimeSpan.FromSeconds(6));
             }
             var page = show ? now : null;

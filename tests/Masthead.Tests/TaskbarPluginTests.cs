@@ -27,6 +27,8 @@ public class TaskbarPluginTests
     [InlineData(0.3999908444471572, 0.4)]
     [InlineData(0.99996, 0.9999)]
     [InlineData(1, 1)]
+    [InlineData(double.NaN, 0)]
+    [InlineData(-1, 0)]
     public void Value_is_cleaned_of_float_noise(double raw, double value) => Assert.Equal(value, BarStates.Fraction(raw, 1));
 
     [Theory]
@@ -47,6 +49,18 @@ public class TaskbarPluginTests
             Assert.Equal((JobEventKind.Done, S(40)), (events[0].Kind, events[0].Job.Elapsed));
         Assert.False(tracker.Pending);
         Assert.Empty(At(tracker, 50).Events);
+    }
+
+    [Theory]
+    [InlineData(BarState.Paused)]
+    [InlineData(BarState.Error)]
+    public void A_job_resumed_and_finished_between_two_looks_is_finished(BarState before)
+    {
+        var tracker = new JobTracker();
+        At(tracker, 0, Bar(0.5));
+        At(tracker, 30, Bar(0.9, before));
+        At(tracker, 31, Bar(1));
+        Assert.Equal(JobEventKind.Done, Assert.Single(At(tracker, 34).Events).Kind);
     }
 
     [Fact]
@@ -259,7 +273,7 @@ public class TaskbarPluginTests
     {
         string json = File.ReadAllText(Path.Combine(Folder(), "plugin.json"));
         var manifest = PluginManifest.Parse(json, "taskbar");
-        Assert.Equal("1.2", manifest.Version);
+        Assert.Equal("1.3", manifest.Version);
         string code = File.ReadAllText(Path.Combine(Folder(), "TaskbarModule.cs"));
         var declared = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("settings").EnumerateArray().Select(s => s.GetProperty("id").GetString()!).ToArray();
         // Ada fazlasını okumaz.

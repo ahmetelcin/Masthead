@@ -131,7 +131,7 @@
 
   "general.shortcut": "Adayı gizleme kısayolu",
   "shortcut.choose": "Kısayol seç",
-  "shortcut.remove": "Kapat",
+  "shortcut.remove": "Kaldır",
   "shortcut.waiting": "Yeni tuşlara bas…",
   "shortcut.waitingNote": "Ctrl, Alt veya Win basılıyken bir harfe, rakama ya da F tuşuna bas. Esc vazgeçer.",
   "shortcut.unusable": "Bu olmaz. Ctrl, Alt veya Win basılıyken bir harfe, rakama ya da F tuşuna bas.",

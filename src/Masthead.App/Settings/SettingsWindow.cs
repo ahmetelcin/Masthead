@@ -165,7 +165,12 @@ internal sealed partial class SettingsWindow : Window
         };
 
         // Başlık çubuğu yok: boş yerinden tutulup taşınır.
-        MouseLeftButtonDown += (_, _) => DragMove();
+        MouseLeftButtonDown += (_, e) =>
+        {
+            // Tuş bu arada bırakılmışsa Windows taşımayı hatayla reddeder.
+            if (e.LeftButton == MouseButtonState.Pressed)
+                DragMove();
+        };
         // Kısayol beklerken Esc yalnızca ondan vazgeçer.
         KeyDown += (_, e) =>
         {
@@ -464,14 +469,14 @@ internal sealed partial class SettingsWindow : Window
         }
         SettingsTile Tile(string name, bool on) => new(name, null, on, add =>
         {
-            _clips.Set(_clips.Settings with { Programs = add ? [.. listed, name] : [.. listed.Where(p => p != name)] });
+            _clips.Set(_clips.Settings with { Programs = add ? [.. listed, name] : [.. listed.Where(p => !p.Equals(name, StringComparison.OrdinalIgnoreCase))] });
             Rebuild();
         });
         string[] open = [.. NativeMethods.WindowProcesses().Where(id => id != Environment.ProcessId).Select(NativeMethods.ProcessName).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).Where(p => !ClipSource.IsListed(p, listed) && !ClipSource.IsListed(p, ClipSource.DefaultPrograms) && !ClipSource.IsListed(p, ClipSource.WindowsParts)).Order(StringComparer.CurrentCultureIgnoreCase)];
         return Stack(
             Heading(Texts.Get("clip.programs")),
-            Tiles(3, ClipSource.DefaultPrograms.Union(listed).Select(p => Tile(p, listed.Contains(p)))),
+            Tiles(3, ClipSource.DefaultPrograms.Union(listed, StringComparer.OrdinalIgnoreCase).Select(p => Tile(p, listed.Contains(p, StringComparer.OrdinalIgnoreCase)))),
             open.Length == 0 ? new StackPanel() : Stack(Note(Texts.Get("clip.programsOpen")), Tiles(3, open.Select(p => Tile(p, false)))));
     }
 
@@ -596,7 +601,8 @@ internal sealed partial class SettingsWindow : Window
         {
             // Vazgeçilirse kutu eski hâline döner.
             await _keyHelper.InstallAsync(on);
-            Rebuild();
+            // Onay beklerken başka sayfaya geçilmiş olabilir.
+            RebuildSoon(GamePage);
         }
     }
 

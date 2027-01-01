@@ -16,7 +16,9 @@ internal sealed partial class HeatSensor
 {
     private const uint Connect = 1, QueryStatus = 4, Start = 0x10, Stopped = 1;
     private const int NeedsRestart = 3010;
-    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30);
+    /// <summary>Art arda bu kadar açılıp okuyamayan hizmet seyrek denenir.</summary>
+    private const int MostStarts = 5;
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30), RetryFailed = TimeSpan.FromMinutes(15);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct ServiceStatus
@@ -44,6 +46,8 @@ internal sealed partial class HeatSensor
 
     private long? _tried;
     private bool _started;
+    /// <summary>Son okumadan beri hizmet kaç kez başlatıldı.</summary>
+    private int _starts;
 
     /// <summary>Hizmet çalışamadıysa Windows'un verdiği hata kodu.</summary>
     public uint? Fault { get; private set; }
@@ -79,7 +83,7 @@ internal sealed partial class HeatSensor
             using var view = map.CreateViewAccessor(0, HeatSignal.Size, MemoryMappedFileAccess.Read);
             if (HeatSignal.Unpack(view.ReadInt64(0), HeatSignal.Now) is { } celsius)
             {
-                Fault = null;
+                (Fault, _starts) = (null, 0);
                 return celsius;
             }
         }
@@ -93,7 +97,7 @@ internal sealed partial class HeatSensor
 
     private void Wake()
     {
-        if (_tried is { } at && Stopwatch.GetElapsedTime(at) < Retry)
+        if (_tried is { } at && Stopwatch.GetElapsedTime(at) < (_starts < MostStarts ? Retry : RetryFailed))
             return;
         _tried = Stopwatch.GetTimestamp();
         nint manager = OpenSCManagerW(null, null, Connect), service = manager == 0 ? 0 : OpenServiceW(manager, HeatSignal.Service, QueryStatus | Start);
@@ -103,6 +107,7 @@ internal sealed partial class HeatSensor
             {
                 Fault = _started && status.ExitCode != 0 ? status.ExitCode : null;
                 _started = StartServiceW(service, 0, 0);
+                _starts++;
             }
             CloseServiceHandle(service);
         }
@@ -139,7 +144,9 @@ internal sealed partial class HeatSensor
         }
         finally
         {
-            File.Delete(driver);
+            // PawnIO zaten kuruluysa klasör hiç açılmamıştır; olmayan klasörden silmek hata verir.
+            if (File.Exists(driver))
+                File.Delete(driver);
         }
     }
 

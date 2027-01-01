@@ -222,8 +222,8 @@ public sealed class ModuleHost(
             catch (Exception e)
             {
                 host._log(id, $"{step} failed, stopping the module", e);
-                bool first = _stopped == 0;
-                var stop = StopAsync();
+                bool first = Interlocked.Exchange(ref _stopped, 1) == 0;
+                var stop = first ? CloseAsync() : Task.CompletedTask;
                 // Kapanırken çıkan ikinci hata, asıl nedenin yerine geçmesin.
                 if (first)
                     host._post(() => host.Faulted?.Invoke(id, e));
@@ -231,10 +231,10 @@ public sealed class ModuleHost(
             }
         }
 
-        public async Task StopAsync()
+        public Task StopAsync() => Interlocked.Exchange(ref _stopped, 1) == 0 ? CloseAsync() : Task.CompletedTask;
+
+        private async Task CloseAsync()
         {
-            if (Interlocked.Exchange(ref _stopped, 1) != 0)
-                return;
             host._runners.TryRemove(new(id, this));
             // Daha önce sıraya girmiş yayınlar Send içindeki denetimle elenir.
             host._post(() =>

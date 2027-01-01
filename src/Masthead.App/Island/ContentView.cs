@@ -86,7 +86,7 @@ public sealed class ContentView(IslandTheme theme, ContentView? parent = null)
         }
         else
         {
-            symbol = Text(12, Brushes.White, FontWeights.SemiBold, content.Title.Length > 2 ? content.Title[..1] : content.Title);
+            symbol = Text(12, Brushes.White, FontWeights.SemiBold, content.Title.Length > 2 ? System.Globalization.StringInfo.GetNextTextElement(content.Title) : content.Title);
         }
         symbol.HorizontalAlignment = HorizontalAlignment.Center;
         grid.Children.Add(symbol);

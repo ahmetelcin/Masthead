@@ -11,7 +11,7 @@ namespace Masthead.App.Island.Pages;
 /// <summary>Uygulama simgeleri; yer varsa altlarında adları yazar. Sığmayanlar büyük menüdeki sayfadadır.</summary>
 public sealed class AppsPage : Page
 {
-    private const double Cell = 58, Tight = 48, CellHeight = 49, Bare = 44, Side = 30;
+    private const double Cell = 58, Roomy = 86, Tight = 48, CellHeight = 49, Bare = 44, Side = 30;
 
     private readonly List<(Button Root, IconBox Icon, TextBlock Label)> _apps = [];
 
@@ -19,13 +19,16 @@ public sealed class AppsPage : Page
     {
         double width = view.Theme.PageWidth, height = view.Theme.PageHeight;
         bool named = width >= 2 * Cell;
-        int columns = Math.Max(1, (int)(width / (named ? Cell : Bare))), count = entry.Content.Rows!.Count;
+        int count = entry.Content.Rows!.Count;
+        // Uygulama azken yer bol: adlar kesilmeden sığar.
+        double cell = named ? Math.Clamp(width / Math.Clamp((int)(width / Cell), 1, count), Cell, Roomy) : Bare;
+        int columns = Math.Max(1, (int)(width / cell + 0.01));
         int room = double.IsNaN(height) ? count : columns * Math.Max(1, (int)(height / CellHeight));
         bool more = count > room;
         // Tek başına alt satıra düşen simge kalmasın: ya biraz sıkışıp tek satır olur ya da satırlar eşitlenir.
         if (named && !more && count > columns)
             columns = count * Tight <= width ? count : (int)Math.Ceiling(count / Math.Ceiling((double)count / columns));
-        double label = Math.Min(Cell, width / columns) - 6;
+        double label = Math.Min(cell, width / columns) - 6;
         var grid = new UniformGrid { Columns = columns, VerticalAlignment = double.IsNaN(height) ? VerticalAlignment.Top : VerticalAlignment.Center };
         for (int i = 0; i < (more ? room - 1 : count); i++)
         {

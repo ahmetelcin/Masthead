@@ -19,6 +19,8 @@ public sealed class TimerModule(string? file) : IIslandModule
     private volatile IIslandContext? _context;
     private TimerState? _state;
     private int _attempt;
+    /// <summary>Son yazılan süre anlaşılmadı.</summary>
+    private bool _unclear;
 
     public string Id => TimerContent.ModuleId;
 
@@ -70,6 +72,18 @@ public sealed class TimerModule(string? file) : IIslandModule
             _context.Remove(TimerContent.CustomId);
     }
 
+    /// <summary>Anlaşılmayan yazının uyarısı, ada kapanıp yeniden açılınca durmasın.</summary>
+    public Task OnPanelAsync(bool open, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            if (!open && _unclear && _state is null)
+                _context?.Publish(TimerContent.Custom(_attempt, failed: false));
+            _unclear &= open;
+        }
+        return Task.CompletedTask;
+    }
+
     public Task OnActionAsync(string contentId, string actionId, CancellationToken ct)
     {
         lock (_gate)
@@ -99,6 +113,7 @@ public sealed class TimerModule(string? file) : IIslandModule
                 Set(TimerState.Start(length, DateTimeOffset.UtcNow));
             else
                 _context!.Publish(TimerContent.Custom(_attempt, failed: true));
+            _unclear = _state is null;
         }
         Wake();
         return Task.CompletedTask;

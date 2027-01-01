@@ -29,7 +29,6 @@ internal static class Setup
     {
         Directory.CreateDirectory(Folder);
         int result = Done;
-        bool installedDriver = false;
         if (!PawnRelease.IsInstalled)
         {
             if (driver is null)
@@ -37,7 +36,9 @@ internal static class Setup
             result = InstallDriver(driver);
             if (result == Failed)
                 return Failed;
-            installedDriver = true;
+            // Sonraki adım olmasa da yazılır: kaldırırken sürücüyü de sorabilmek için.
+            using var owner = Registry.LocalMachine.CreateSubKey(Entry);
+            owner.SetValue(OwnsDriver, 1);
         }
         Control("stop " + HeatSignal.Service);
         if (!Replace())
@@ -59,8 +60,6 @@ internal static class Setup
         entry.SetValue("UninstallString", $"\"{Program}\" uninstall");
         entry.SetValue("NoModify", 1);
         entry.SetValue("NoRepair", 1);
-        if (installedDriver)
-            entry.SetValue(OwnsDriver, 1);
         return result;
     }
 

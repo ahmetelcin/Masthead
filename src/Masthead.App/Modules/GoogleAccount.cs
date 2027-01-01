@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -98,12 +99,15 @@ public sealed class GoogleAccount(string? path, GoogleClient? client, Action<Uri
         {
             result = Texts.Get("google.unfinished");
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or SocketException or Win32Exception)
+        catch (Exception e) when (e is HttpRequestException or IOException or JsonException or SocketException or Win32Exception)
         {
             result = Texts.Get("google.tryLater");
             FileLog.Write("google", $"Sign-in failed: {Reason(e)}");
         }
-        _signingIn = null;
+        finally
+        {
+            _signingIn = null;
+        }
         Report(result);
         if (SignedIn)
             Changed?.Invoke();
